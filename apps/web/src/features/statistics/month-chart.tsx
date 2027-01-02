@@ -106,7 +106,8 @@ export function MonthBars({
           </tbody>
         </table>
       ) : (
-        <div className="relative ml-8 md:ml-11">
+        // Above it, room for the number on a bar as high as the chart.
+        <div className="relative mt-5 ml-8 md:ml-11">
           {[0, 50, 100].map((at) => (
             <div
               aria-hidden
@@ -164,7 +165,7 @@ export function MonthBars({
         </div>
       )}
       {!asTable && (
-        <div aria-hidden className="-mt-2 ml-8 flex md:-mt-3 md:ml-11">
+        <div aria-hidden className="mt-1 ml-8 flex md:ml-11">
           {months.map((month) => (
             <span
               key={month.getMonth()}

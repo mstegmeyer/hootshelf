@@ -673,7 +673,16 @@ test("time listened shows once there is some", async ({ page }) => {
   await page.reload();
   const figures = region(page, "Reading and listening");
   await expect(figures).toContainText("30 min listened");
-  await expect(chart(page, "Minutes listened per month")).toBeVisible();
+  const minutes = chart(page, "Minutes listened per month");
+  await expect(minutes).toBeVisible();
+  // The months stand below the chart and not on its lowest line.
+  const bar = await minutes.getByRole("button").boundingBox();
+  const month = await minutes
+    .getByText(/^(Dec|D)$/)
+    .filter({ visible: true })
+    .last()
+    .boundingBox();
+  expect(month?.y).toBeGreaterThanOrEqual((bar?.y ?? 0) + (bar?.height ?? 0));
   await expect(region(page, "What you listened to")).toContainText(
     "30 min so far, you are listening",
   );

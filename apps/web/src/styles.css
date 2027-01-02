@@ -189,6 +189,9 @@
   --animate-sheet-out: sheet-out var(--d-quick) forwards;
   --animate-menu-in:
     menu-in var(--d-snap) var(--ease-snap), fade-in var(--d-quick);
+  --animate-bubble-in:
+    bubble-in var(--d-settle) var(--ease-settle), fade-in var(--d-quick);
+  --animate-bubble-out: bubble-out var(--d-quick) forwards;
   --animate-thumb: thumb var(--d-snap) var(--ease-snap);
   --animate-stand: stand var(--d-bounce) var(--ease-bounce) backwards;
   --animate-pulse: pulse 2s ease-in-out infinite;
@@ -268,6 +271,18 @@
   @keyframes menu-in {
     from {
       scale: 0.82;
+    }
+  }
+  /* Out of what was pressed and back into it, where its arrow points. */
+  @keyframes bubble-in {
+    from {
+      scale: 0.2;
+    }
+  }
+  @keyframes bubble-out {
+    to {
+      opacity: 0;
+      scale: 0.2;
     }
   }
   @keyframes pop {
@@ -594,6 +609,8 @@
     --animate-sheet-in: fade-in var(--d-quick);
     --animate-sheet-out: fade-out var(--d-quick) forwards;
     --animate-menu-in: fade-in var(--d-quick);
+    --animate-bubble-in: fade-in var(--d-quick);
+    --animate-bubble-out: fade-out var(--d-quick) forwards;
   }
   /* Fades with its page. */
   [data-travelling] {

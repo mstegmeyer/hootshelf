@@ -1,11 +1,12 @@
 import { daysBetween } from "@hootshelf/core";
 import { Link } from "@tanstack/react-router";
 import { Bell, Check, Undo2 } from "lucide-react";
+import { Popover } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionReason } from "../../components/ui/action-button";
-import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { HeldRow } from "../../components/ui/held-row";
+import { leaves } from "../../components/ui/leaves";
 import { useToday } from "../../lib/use-today";
 import { BookCover } from "../books/book-cover";
 import { withKept } from "../loans/kept-loans";
@@ -28,7 +29,7 @@ const rowGrid =
   "grid grid-cols-[54px_minmax(0,1fr)] items-center gap-x-5 gap-y-2.5";
 const actions = "col-start-2 flex flex-wrap items-center gap-2";
 
-/** Shows only while something waits for you, and opens what it is. */
+/** Shows only while something waits for you, and opens what it is in a bubble. */
 export function NeedsBell() {
   const { t } = useTranslation("today");
   const { count } = useNeeds();
@@ -37,30 +38,43 @@ export function NeedsBell() {
   return (
     // Takes the focus when the bell has gone with the last of them.
     <div ref={place} tabIndex={-1} className="outline-none">
-      {count > 0 && (
-        <button
-          type="button"
-          aria-label={t("needs.bell", { count })}
-          onClick={() => setOpen(true)}
-          className="relative flex size-11 cursor-pointer items-center justify-center rounded-full hover:bg-white/14"
-        >
-          <Bell aria-hidden size={22} strokeWidth={1.75} />
-          <span
-            aria-hidden
-            className="absolute top-2 right-2 size-2.5 rounded-full bg-amber forced-colors:bg-[Highlight]"
-          />
-        </button>
-      )}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent
-          title={t("needs.title")}
-          layout="sheet"
-          className="max-w-[560px]"
-          returnFocus={() => place.current}
-        >
-          <Needs onDone={() => setOpen(false)} />
-        </DialogContent>
-      </Dialog>
+      <Popover.Root modal open={open} onOpenChange={setOpen}>
+        {/* The bubble hangs on it, also once its last row is done with. */}
+        {(count > 0 || open) && (
+          <Popover.Trigger
+            aria-label={t("needs.bell", { count })}
+            className="relative flex size-11 cursor-pointer items-center justify-center rounded-full hover:bg-white/14"
+          >
+            <Bell aria-hidden size={22} strokeWidth={1.75} />
+            <span
+              aria-hidden
+              className="absolute top-2 right-2 size-2.5 rounded-full bg-amber forced-colors:bg-[Highlight]"
+            />
+          </Popover.Trigger>
+        )}
+        <Popover.Portal>
+          <Popover.Content
+            ref={leaves}
+            aria-label={t("needs.title")}
+            collisionPadding={12}
+            arrowPadding={22}
+            onCloseAutoFocus={(event) => {
+              if (count > 0) return;
+              event.preventDefault();
+              place.current?.focus();
+            }}
+            className="z-50 flex max-h-(--radix-popover-content-available-height) w-[min(26rem,calc(100vw-24px))] origin-(--radix-popover-content-transform-origin) animate-bubble-in flex-col rounded-card bg-surface shadow-float data-leaving:animate-bubble-out forced-colors:border"
+          >
+            <div className="flex flex-col gap-3 overflow-y-auto p-5">
+              <h2 className="font-[560] font-serif text-xl leading-7">
+                {t("needs.title")}
+              </h2>
+              <Needs onDone={() => setOpen(false)} />
+            </div>
+            <Popover.Arrow width={22} height={11} className="fill-surface" />
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
     </div>
   );
 }
