@@ -5,7 +5,6 @@ export default {
   add: "Ajouter un utilisateur",
   addTitle: "Ajouter un utilisateur",
   addSubmit: "Ajouter",
-  emailTaken: "Un utilisateur avec cette adresse e-mail existe déjà.",
   roles: {
     admin: "Admin",
     member: "Membre",
@@ -22,8 +21,6 @@ export default {
   passwordCopyFailed:
     "Le mot de passe n’a pas pu être copié. Il est dans le champ : copiez-le vous-même.",
   detailsTitle: "Identifiants pour {{name}}",
-  detailsIntro:
-    "Transmettez-les à cette personne. Le mot de passe n’est affiché que maintenant et n’est conservé nulle part.",
   detailsAddress: "Adresse",
   detailsEmail: "E-mail",
   detailsPassword: "Mot de passe",
@@ -50,7 +47,6 @@ export default {
   removeTitle: "Supprimer {{name}} ?",
   removeText:
     "{{name}} ne pourra plus se connecter et son historique de lecture sera supprimé. Les livres et exemplaires ajoutés par cette personne restent dans la bibliothèque. Cette action est irréversible.",
-  removeSubmit: "Supprimer l’utilisateur",
   signIn: {
     title: "Qui peut se connecter",
     intro:

@@ -2,13 +2,9 @@ const wishlist = {
   share: "Share wishlist",
   heading: "{{name}}’s wishlist",
   dialog: {
-    lead: "Anyone with the link sees your wishlist without signing in.",
-    surprise:
-      "Others can mark what they buy. You are not shown which, so do not open the link yourself.",
     homeOnly:
       "This address looks like it only works at home. People outside your network cannot open it.",
     linkLabel: "Link to your wishlist",
-    create: "Create link",
     createFailed: "The link could not be created. Try again.",
     copyText: "Copy as text",
     sendText: "Send as text",
@@ -31,11 +27,6 @@ const wishlist = {
     title: "Make a new link?",
     text: "The old link stops working for everyone you sent it to. Books marked as taken stay marked.",
     action: "Make a new link",
-  },
-  switchOff: {
-    title: "Switch off the link?",
-    text: "Nobody can open your wishlist with it any more. Books marked as taken stay marked for your household.",
-    action: "Switch off link",
   },
   preview: {
     open: "Open to anyone with the link",
@@ -93,7 +84,6 @@ const wishlist = {
     hint: "Mark a book you are going to give, so that nobody buys it twice. Nobody sees the marks on their own list.",
     count_one: "{{count}} book",
     count_other: "{{count}} books",
-    empty: "Nobody else in the household has a book on their wishlist.",
     notLoaded: "The wishlists could not be loaded.",
     offline:
       "You are offline. Connect to the server to see what is taken and to mark a book.",

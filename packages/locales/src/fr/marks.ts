@@ -64,8 +64,6 @@ export default {
     "Surlignage supprimé. Les autres le voient jusqu’à ce que ce téléphone soit en ligne.",
   stopSharing: "Ne plus partager",
   sharingStopped: "Partage arrêté",
-  sharingStoppedOffline:
-    "Partage arrêté. Les autres le voient jusqu’à ce que ce téléphone soit en ligne.",
   sharedWithHousehold: "Partagé avec le foyer",
   you: "Vous",
   notSentHighlight: "Surlignage dans {{title}}",

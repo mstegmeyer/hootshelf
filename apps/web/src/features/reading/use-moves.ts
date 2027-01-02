@@ -1,11 +1,10 @@
 import {
   actionTimes,
   finishesBook,
-  outrankedBy,
+  replacedBy,
   todayIso,
 } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
@@ -14,7 +13,9 @@ import { useHeldDeletions } from "../../lib/held";
 import { outlivesPage } from "../../lib/page-left";
 import { randomId } from "../../lib/random-id";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { usePlayer } from "../audiobooks/player";
 import { pageNow } from "../finish/page-now";
+import { removeEntry } from "./log-place";
 import { listMoves } from "./open-moves";
 import { createPlaceSaver, type Entry, type Place } from "./place-saver";
 import {
@@ -53,13 +54,13 @@ export function useMoves({
   placeText,
   typed,
   onSaved,
-  onOutranked,
 }: {
   book: {
     id: string;
     title: string;
     pageCount: number | null;
     duration: number | null;
+    audiobookFileId: string | null;
   };
   /** The read-through that the places belong to, whatever became of it. */
   readingId: string;
@@ -69,17 +70,11 @@ export function useMoves({
   /** A place typed but not confirmed, which is saved when the page is left. */
   typed: number | null;
   onSaved: (place: number) => void;
-  /**
-   * Another entry would stay the latest, so nothing was saved. When the page
-   * is being left, a message says so.
-   */
-  onOutranked: (place: Place, isLeaving: boolean) => void;
 }) {
   const bookId = book.id;
   const { t } = useTranslation(["common", "reading"]);
   const queryClient = useQueryClient();
   const confirmFinished = useConfirmFinished();
-  const router = useRouter();
   const toast = useToast();
   const errorMessage = useErrorMessage();
   const sendRemoved = useSendRemoved();
@@ -108,49 +103,13 @@ export function useMoves({
   });
   const remove = useMutation({
     networkMode: "always",
-    mutationFn: async (id: string) => {
-      try {
-        await unwrap(
-          api.reading.books[":bookId"].progress[":id"].$delete(
-            { param: { bookId: book.id, id } },
-            request(),
-          ),
-        );
-      } catch (error) {
-        if (!(error instanceof ApiError && error.status === 404)) throw error;
-      }
-    },
+    mutationFn: (id: string) => removeEntry(book.id, id, request()),
   });
+
+  const { moveBook } = usePlayer();
 
   const isHere = useRef(false);
   const movedOn = useRef<ReturnType<typeof pageNow>>(undefined);
-  const outranked = (entry: Entry) => {
-    // Another move has begun since, and is what counts now.
-    if (moved.current !== null) return;
-    const { location, resolvedLocation } = router.state;
-    // The page stays for a moment while the next one loads.
-    const isLeaving =
-      !isHere.current || location.pathname !== resolvedLocation?.pathname;
-    onOutranked(entry, isLeaving);
-    if (!isLeaving) return;
-    toast({
-      message: t("reading:notSavedToast.message", {
-        title: book.title,
-        place: placeText("page" in entry ? entry.page : entry.time),
-      }),
-      actions: [
-        {
-          label: t("reading:notSavedToast.openBook"),
-          onClick: () =>
-            void router.navigate({
-              to: "/books/$bookId",
-              params: { bookId: book.id },
-            }),
-        },
-      ],
-    });
-  };
-
   const given = {
     add: (entry: Entry, hurried: Promise<void>) =>
       add.mutateAsync({ entry, hurried }),
@@ -165,7 +124,6 @@ export function useMoves({
         // Where the move was made: a page saved on the way out opens nothing.
         at: movedOn.current ?? pageNow(),
       }),
-    outranked,
     toast,
     errorMessage,
     isFinal: (error: Error) =>
@@ -230,8 +188,6 @@ export function useMoves({
           known.current = entriesIn(state) ?? [];
           return known.current;
         },
-        // Not a guess: a place that would not count does no harm on the
-        // server, while refusing one that would count loses it.
         () => known.current,
       );
   };
@@ -260,17 +216,26 @@ export function useMoves({
 
     const date = todayIso();
     const answer = asked.current;
+    if (inTime) moveBook(book, to);
     saver.save(
       { ...placeAt(to), id: randomId(), date, readingId },
       {
         gone: t("action.about", { word: book.title, about: placeText(to) }),
-        isOutranked: async (replaced, isHurried) => {
+        further: async (replaced, isHurried) => {
           const entries = isHurried ? known.current : await answer;
           const others = entries.filter(
             ({ id }) => !replaced.includes(id) && !isRemoved(id),
           );
           const entry = { page: null, time: null, ...placeAt(to), date };
-          return outrankedBy(others, entry, book) !== undefined;
+          return replacedBy(others, entry, book).map(
+            ({ id, page, time }): Entry => ({
+              ...(time === null ? { page: page ?? 0 } : { time }),
+              ...{ id, date, readingId },
+            }),
+          );
+        },
+        undone: () => {
+          if (inTime) moveBook(book, standing);
         },
       },
     );

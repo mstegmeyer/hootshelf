@@ -27,7 +27,6 @@ export default {
     isbnsHint: "ISBN-10 oder ISBN-13; mehrere durch Kommas trennen",
     description: "Beschreibung",
     cover: "Titelbild",
-    chooseCover: "Bild auswählen",
     coverFromPhotos: "Aus Fotos auswählen",
     coverFromCamera: "Foto aufnehmen",
     cameraDenied:
@@ -57,7 +56,6 @@ export default {
     notFound: "Keiner der Kataloge kennt diese ISBN.",
     unavailable: "Die Kataloge sind gerade nicht erreichbar.",
     tryAgain: "Erneut versuchen",
-    query: "Titel oder Autor",
     search: "Suchen",
     results: "Suchergebnisse",
     enterByHand: "Gib es von Hand ein",
@@ -87,7 +85,6 @@ export default {
     replace: "Datei ersetzen",
     added: "{{format}}-Datei hinzugefügt",
     replaced: "{{format}}-Datei ersetzt",
-    skip: "Überspringen",
   },
   audiobook: {
     title: "Hörbuch",
@@ -149,7 +146,6 @@ export default {
     upload: "Bild hochladen",
     use: "Dieses Cover verwenden",
     remove: "Cover entfernen",
-    useShort: "Verwenden",
     failed: "Dieses Cover konnte nicht geladen werden. Wähle ein anderes.",
     optionAt: "{{name}}, {{position}} von {{count}}",
     offline: "Braucht eine Verbindung zum Server.",
@@ -183,15 +179,8 @@ export default {
     location: "Ort",
     note: "Notiz (optional)",
     remove: "Dieses Exemplar entfernen",
-    removeTitle: "Dieses Exemplar entfernen?",
-    removeLast:
-      "Es ist das letzte Exemplar, das Buch verlässt also die Bibliothek. Wenn niemand es gelesen oder ausgeliehen hat, wird es gelöscht.",
-    removeOne: "Die anderen Exemplare bleiben in der Bibliothek.",
-    removeSubmit: "Exemplar entfernen",
     removedCopy: "Exemplar entfernt",
     removedBook: "„{{title}}“ aus der Bibliothek entfernt",
-    removeLent:
-      "Dieses Exemplar ist verliehen und kann deshalb nicht entfernt werden.",
     copyOf: "Exemplar von „{{title}}“",
     lentOut: "Es ist verliehen. Sobald es zurück ist, lässt es sich entfernen.",
   },
@@ -277,7 +266,6 @@ export default {
     oldPlaceGone: "{{place}} gibt es nicht mehr, das Buch bleibt, wo es ist.",
   },
   house: {
-    title: "In diesem Haus",
     add: "Hinzufügen",
     ebook: "Ein E-Book",
     audiobook: "Ein Hörbuch",
@@ -287,6 +275,7 @@ export default {
       "Lege die Datei in deinen Hörbuchordner oder lade sie in der Web-App hoch.",
     copyAdded: "Exemplar hinzugefügt",
     addNote: "Notiz hinzufügen",
+    note: "Notiz: {{note}}",
     format: "Format",
     onPhone: "Auf diesem Telefon",
     offline: "Öffnet ohne Verbindung",

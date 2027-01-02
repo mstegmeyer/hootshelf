@@ -8,7 +8,7 @@ export default {
   scanStack: "Scanner une pile",
   scanHint: "Visez un code-barres après l’autre",
   otherWays: "Autres moyens",
-  addFile: "Ajouter un fichier de livre numérique ou audio",
+  addFile: "Ajouter un fichier de livre numérique",
   uploadFiles: "Importer des fichiers",
   uploadFolder: "Importer un dossier",
   byHandRow: "Saisir un livre à la main",

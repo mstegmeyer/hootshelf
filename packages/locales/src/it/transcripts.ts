@@ -57,7 +57,6 @@ export default {
     "Questo audiolibro è stato sostituito. Quello nuovo si scarica da solo con il Wi‑Fi quando il player è chiuso. Poi potrai riprodurre questa frase.",
   readAlong: {
     action: "Trascrizione",
-    close: "Chiudi la trascrizione",
     back: "Torna alla riga attuale",
     end: "Trascritto fin qui",
   },

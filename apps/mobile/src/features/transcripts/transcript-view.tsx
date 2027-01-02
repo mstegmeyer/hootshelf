@@ -243,8 +243,8 @@ const themedStyles = themed((colors) =>
     pressed: { opacity: 0.6 },
     passage: {
       fontFamily: fonts.passage,
-      fontSize: 22,
-      lineHeight: 30,
+      fontSize: 16,
+      lineHeight: 23,
       color: colors.inkNav,
     },
     marked: { color: colors.ink, backgroundColor: colors.accentTint },

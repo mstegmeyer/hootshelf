@@ -4,13 +4,9 @@ export default {
   share: "Verlanglijst delen",
   heading: "Verlanglijst van {{name}}",
   dialog: {
-    lead: "Iedereen met de link ziet je verlanglijst zonder in te loggen.",
-    surprise:
-      "Anderen kunnen reserveren wat ze kopen. Jij krijgt niet te zien wat, dus open de link niet zelf.",
     homeOnly:
       "Dit adres lijkt alleen thuis te werken. Buiten jullie netwerk kan niemand het openen.",
     linkLabel: "Link naar je verlanglijst",
-    create: "Link maken",
     createFailed: "De link kon niet worden gemaakt. Probeer het opnieuw.",
     copyText: "Kopiëren als tekst",
     sendText: "Versturen als tekst",
@@ -33,11 +29,6 @@ export default {
     title: "Nieuwe link maken?",
     text: "De oude link die je hebt verstuurd, werkt dan voor niemand meer. Gereserveerde boeken blijven gereserveerd.",
     action: "Nieuwe link maken",
-  },
-  switchOff: {
-    title: "Link uitschakelen?",
-    text: "Niemand kan je verlanglijst er dan nog mee openen. Gereserveerde boeken blijven voor je huishouden gereserveerd.",
-    action: "Link uitschakelen",
   },
   preview: {
     open: "Open voor iedereen met de link",
@@ -96,8 +87,6 @@ export default {
     hint: "Reserveer een boek dat je cadeau wilt geven, zodat niemand het dubbel koopt. Op je eigen lijst zie je de reserveringen niet.",
     count_one: "{{count}} boek",
     count_other: "{{count}} boeken",
-    empty:
-      "Niemand anders in het huishouden heeft een boek op de verlanglijst.",
     notLoaded: "De verlanglijsten konden niet worden geladen.",
     offline:
       "Je bent offline. Maak verbinding met de server om te zien wat gereserveerd is en om een boek te reserveren.",

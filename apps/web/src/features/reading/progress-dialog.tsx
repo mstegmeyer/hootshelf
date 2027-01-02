@@ -2,7 +2,6 @@ import {
   clock,
   finishesBook,
   fromIsoDate,
-  outrankedBy,
   percent,
   todayIso,
 } from "@hootshelf/core";
@@ -26,11 +25,13 @@ import { useHeld } from "../../lib/held";
 import { outlivesPage, whileHere } from "../../lib/page-left";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { usePlayer } from "../audiobooks/player";
 import { pageNow } from "../finish/page-now";
+import { logPlace, removeEntry } from "./log-place";
 import { awaitMoves, giveUpFailed } from "./open-moves";
 import { type Place, PlaceNotSaved } from "./place-saver";
 import { ProgressBar } from "./progress-bar";
-import { type CurrentReading, fetchMyReading, refreshReading } from "./queries";
+import { myReadingQuery, refreshReading } from "./queries";
 import { type ReachedTranslate, reachedText } from "./reached-text";
 import { useConfirmFinished } from "./use-finish";
 import { entryKeys, useLogged, useSendRemoved } from "./use-logged";
@@ -55,6 +56,7 @@ export function ProgressDialog({
     title: string;
     pageCount: number | null;
     duration: number | null;
+    audiobookFileId: string | null;
   };
   /** The page reached so far. */
   page: number | null;
@@ -96,11 +98,10 @@ export function ProgressDialog({
   const [totalPages, setTotalPages] = useState("");
   const [date, setDate] = useState(todayIso);
   const [entriesOpen, setEntriesOpen] = useState(false);
-  const [noted, setNoted] = useState(false);
 
-  const { hold, has } = useHeld();
+  const { hold } = useHeld();
   const sendRemoved = useSendRemoved();
-  const isRemoved = (id: string) => has(entryKeys(book.id, id)[0]);
+  const { moveBook } = usePlayer();
   const summary = useRef<HTMLElement>(null);
   const newPage = typedPage ?? String(last.page ?? "");
   const newTime = typedTime === undefined ? last.time : typedTime;
@@ -119,13 +120,8 @@ export function ProgressDialog({
     hold({
       keys: entryKeys(book.id, id),
       name,
-      send: (init) =>
-        unwrap(
-          api.reading.books[":bookId"].progress[":id"].$delete(
-            { param: { bookId: book.id, id } },
-            { init },
-          ),
-        ),
+      // Gone already when a place logged since has taken its place.
+      send: (init) => removeEntry(book.id, id, { init }),
       refresh: () =>
         invalidateHeld(queryClient, "reading", queryKeys.reading.book(book.id)),
     });
@@ -143,51 +139,36 @@ export function ProgressDialog({
       // failed is in the field here, as it was or corrected.
       const last = await whileHere(
         awaitMoves(book.id, { retries: mode === "finish" }),
-      ).catch((error) => {
-        // One that would not count leads to this dialog, so it is no hindrance.
-        if (!(error instanceof PlaceNotSaved) || error.reason) throw error;
-      });
-      // One that has only just arrived may stay the latest, which the note
-      // says first. Without an answer this place is saved all the same.
-      if (mode === "save" && start && !last && !outranked) {
-        const fresh = await whileHere(
-          fetchMyReading(book.id, AbortSignal.timeout(4000)).catch(() => null),
-        );
-        const entries = fresh?.current?.entries ?? [];
-        if (outrankedIn(entries.filter(({ id }) => !isRemoved(id)))) {
-          await refreshReading(queryClient);
-          return null;
-        }
-      }
+      );
       const isLastPage = !inTime && finishesBook(Number(newPage), pageCount);
       // The one on its way has finished the book, so this is about the day.
       const finished = mode === "finish" || (last && isLastPage);
       if (finished || isLastPage) {
         await whileHere(sendRemoved(book.id));
       }
-      const param = { bookId: book.id };
       const added = book.pageCount ? undefined : pageCount;
-      const saving = unwrap(
-        finished
-          ? api.reading.books[":bookId"].finish.$post(
-              { param, json: { date, pageCount: added } },
-              outlivesPage,
-            )
-          : api.reading.books[":bookId"].progress.$post(
+      const saving = finished
+        ? unwrap(
+            api.reading.books[":bookId"].finish.$post(
               {
-                param,
-                json: {
-                  date,
-                  // Without it, a book just finished takes no more places.
-                  readingId: last?.entry.readingId,
-                  ...(inTime && newTime !== null
-                    ? { time: newTime }
-                    : { page: Number(newPage), pageCount: added }),
-                },
+                param: { bookId: book.id },
+                json: { date, pageCount: added },
               },
               outlivesPage,
             ),
-      );
+          )
+        : logPlace(
+            book.id,
+            {
+              date,
+              // Without it, a book just finished takes no more places.
+              readingId: last?.entry.readingId,
+              ...(inTime && newTime !== null
+                ? { time: newTime }
+                : { page: Number(newPage), pageCount: added }),
+            },
+            { pageCount: pageCount ?? null, duration: book.duration },
+          );
       try {
         return { state: await saving };
       } catch (error) {
@@ -198,9 +179,16 @@ export function ProgressDialog({
     },
     onSuccess: async (saved, mode, at) => {
       await refreshReading(queryClient);
-      if (!saved) return;
       const { state, refusal } = saved;
-      if (mode === "save") giveUpFailed(book.id);
+      if (mode === "save") {
+        giveUpFailed(book.id);
+        const { queryKey } = myReadingQuery(book.id);
+        const now = queryClient.getQueryData(queryKey)?.current;
+        // Not for a day that others have followed since.
+        if (inTime && newTime !== null && now?.time === newTime) {
+          moveBook(book, newTime);
+        }
+      }
       onClose();
       // "I finished the book", or the last page, which finishes it too.
       if (state.current?.status === "read") {
@@ -234,32 +222,7 @@ export function ProgressDialog({
   const since = reached - (last.page ?? 0);
   const beyondEnd = inTime && newTime !== null && newTime > duration;
   const unfilled = inTime && newTime === null;
-  const outrankedIn = (others: CurrentReading["entries"]) =>
-    outrankedBy(
-      others,
-      {
-        date,
-        page: inTime ? null : reached,
-        time: inTime ? newTime : null,
-      },
-      { pageCount: pageCount ?? null, duration },
-    );
   const timeReached = newTime ?? 0;
-  // A lower page than one already logged that day saves, but does not count.
-  const outranked =
-    !beyondEnd &&
-    !beyondLastPage &&
-    date &&
-    (inTime ? newTime !== null : newPage !== "")
-      ? outrankedIn(logged)
-      : undefined;
-  // The note points at the list, so it opens it. It stays open when the note
-  // goes, as that happens by removing an entry from it.
-  if (noted !== !!outranked) {
-    setNoted(!!outranked);
-    if (outranked) setEntriesOpen(true);
-  }
-
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -385,14 +348,6 @@ export function ProgressDialog({
             value={date}
             onChange={(event) => setDate(event.target.value)}
           />
-          {outranked && (
-            <p className="text-ink-muted text-sm leading-5">
-              {t("progress.outranked", {
-                place: placeOf(outranked),
-                date: format.date(fromIsoDate(outranked.date)),
-              })}
-            </p>
-          )}
           {entries.length > 0 && (
             <details
               open={entriesOpen}
@@ -400,15 +355,8 @@ export function ProgressDialog({
               aria-labelledby={`${pageId}-entries`}
               className="group border-border border-y"
             >
-              {/* biome-ignore lint/a11y/noStaticElementInteractions: it is pressed like a button */}
               <summary
                 ref={summary}
-                // The browser tells of it only in a while, by when the note may
-                // have opened the list: `onToggle` would fold that again.
-                onClick={(event) => {
-                  event.preventDefault();
-                  setEntriesOpen(!entriesOpen);
-                }}
                 className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm [&::-webkit-details-marker]:hidden"
               >
                 <span id={`${pageId}-entries`} className="font-semibold">

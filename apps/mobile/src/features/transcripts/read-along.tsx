@@ -278,8 +278,8 @@ const themedStyles = themed((colors) =>
     pressed: { opacity: 0.6 },
     lineText: {
       fontFamily: fonts.passage,
-      fontSize: 22,
-      lineHeight: 30,
+      fontSize: 17,
+      lineHeight: 25,
       color: colors.inkNav,
     },
     currentText: { fontFamily: fonts.title, color: colors.ink },

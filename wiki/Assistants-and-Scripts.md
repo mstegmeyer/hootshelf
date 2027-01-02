@@ -20,9 +20,13 @@ see your keys, so revoke a key you no longer use or that others may have seen.
 
 ## Claude Code
 
-Under **Connect an assistant**, copy the **Command for Claude Code** and run it
-in a terminal. Right after you have created a key, the command holds it.
-Otherwise, replace `<your key>` with your key.
+After you have made the key, copy the **Command for Claude Code** and run it in a
+terminal; it holds the key. Later the page no longer shows it, so put your key
+and your server's address into it yourself:
+
+```sh
+claude mcp add --transport http hootshelf https://books.example.net/mcp --header "Authorization: Bearer <your key>"
+```
 
 Claude Code then knows the library only in the folder where you ran the command.
 To have it in all your projects, add `-s user` to the command.
@@ -32,7 +36,8 @@ To have it in all your projects, add `-s user` to the command.
 These steps come from the documentation of claude.ai and have not been tried
 with Hootshelf yet.
 
-Add a custom connector with the **MCP address** shown in Hootshelf, and give it
+Add a custom connector with the **MCP address**, shown with a new key (your
+server's address followed by `/mcp`), and give it
 the request header `authorization` with the value `Bearer hoot_...`, where
 `hoot_...` is your key.
 

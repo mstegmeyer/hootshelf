@@ -16,6 +16,7 @@ import { type LoanItem, listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { useToday } from "../../use-today.ts";
 import { showShelfAt } from "../library/library-view.ts";
 import { openLoanField } from "../loans/loan-details.tsx";
 import { ReturnButton } from "../loans/return-button.tsx";
@@ -35,7 +36,7 @@ import { useHoldCopy } from "./hold-removal.ts";
 import { createNoteSaver } from "./note-draft.ts";
 import { type CopyFormat, copyFormats } from "./ownership.tsx";
 import { heldBook, heldCopy } from "./removal.ts";
-import { rowStylesThemed } from "./section.tsx";
+import { rowIconWidth, rowStylesThemed } from "./section.tsx";
 import { useMoveCopy } from "./use-move-copy.ts";
 
 type Copy = BookDetail["copies"][number];
@@ -60,6 +61,7 @@ export function CopyRow({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["books", "loans", "common", "sync"]);
   const format = useFormat();
+  const today = useToday();
   const waiting = useWaitingIds();
   const lentLoan = useLocalData(
     (db) => listLoans(db, "lent", { copyId: copy.id }).items[0],
@@ -158,23 +160,32 @@ export function CopyRow({
     >
       <View style={[rowStyles.row, rowStyles.rowLine, styles.row]}>
         <View style={styles.icon}>
-          <FormatSymbol format="print" size={22} color={colors.inkMuted} />
+          <FormatSymbol format="print" size={20} color={colors.inkMuted} />
         </View>
         <View style={styles.text}>
           {copy.loan ? (
-            <Text
-              ref={title}
-              accessibilityLabel={t("copies.lentTo", {
-                name: copy.loan.contactName,
-                date: format.day(copy.loan.startedOn),
-              })}
-              style={[rowStyles.rowTitle, { color: colors.lent }]}
-            >
-              {t("copies.since", {
-                name: copy.loan.contactName,
-                date: format.day(copy.loan.startedOn),
-              })}
-            </Text>
+            <>
+              <Text
+                ref={title}
+                accessibilityLabel={t("copies.lentTo", {
+                  name: copy.loan.contactName,
+                  date: format.day(copy.loan.startedOn),
+                })}
+                style={[rowStyles.rowTitle, { color: colors.lent }]}
+              >
+                {t("copies.since", {
+                  name: copy.loan.contactName,
+                  date: format.day(copy.loan.startedOn),
+                })}
+              </Text>
+              {loan?.dueOn && (
+                <Text style={rowStyles.rowDetail}>
+                  {t("loans:card.dueBack", {
+                    date: format.shortDay(loan.dueOn, today),
+                  })}
+                </Text>
+              )}
+            </>
           ) : (
             <Pressable
               accessibilityRole="button"
@@ -308,22 +319,17 @@ function Note({
         (pressed || disabled) && styles.pressed,
       ]}
     >
-      <Text style={rowStyles.rowDetail}>{note || t("house.addNote")}</Text>
+      <Text style={rowStyles.rowDetail}>
+        {note ? t("house.note", { note }) : t("house.addNote")}
+      </Text>
     </Pressable>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    row: { columnGap: 12 },
-    icon: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
-      backgroundColor: colors.raised,
-      alignItems: "center",
-      justifyContent: "center",
-    },
+    row: { columnGap: 12, paddingVertical: 8 },
+    icon: { width: rowIconWidth, alignItems: "center" },
     text: { flexGrow: 1, flexBasis: 150 },
     target: { minHeight: 44, justifyContent: "center" },
     format: {

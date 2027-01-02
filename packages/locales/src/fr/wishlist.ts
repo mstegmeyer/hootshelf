@@ -4,13 +4,9 @@ export default {
   share: "Partager la liste",
   heading: "Liste d’envies : {{name}}",
   dialog: {
-    lead: "Toute personne qui a le lien voit votre liste d’envies sans se connecter.",
-    surprise:
-      "D’autres peuvent réserver ce qu’ils achètent. Vous ne saurez pas quoi, donc n’ouvrez pas le lien vous-même.",
     homeOnly:
       "Cette adresse semble ne fonctionner que chez vous. Elle ne s’ouvre pas en dehors de votre réseau.",
     linkLabel: "Lien vers votre liste d’envies",
-    create: "Créer un lien",
     createFailed: "Le lien n’a pas pu être créé. Réessayez.",
     copyText: "Copier la liste",
     sendText: "Envoyer la liste",
@@ -33,11 +29,6 @@ export default {
     title: "Créer un nouveau lien ?",
     text: "L’ancien lien ne fonctionnera plus pour les personnes à qui vous l’avez envoyé. Les livres réservés le restent.",
     action: "Créer un nouveau lien",
-  },
-  switchOff: {
-    title: "Désactiver le lien ?",
-    text: "Plus personne ne pourra ouvrir votre liste d’envies avec ce lien. Les livres réservés le restent pour votre foyer.",
-    action: "Désactiver le lien",
   },
   preview: {
     open: "Ouverte à toute personne avec le lien",
@@ -95,7 +86,6 @@ export default {
     hint: "Réservez un livre que vous allez offrir, pour que personne ne l’achète en double. Personne ne voit les réservations sur sa propre liste.",
     count_one: "{{count}} livre",
     count_other: "{{count}} livres",
-    empty: "Personne d’autre dans le foyer n’a de livre sur sa liste d’envies.",
     notLoaded: "Les listes d’envies n’ont pas pu être chargées.",
     offline:
       "Vous êtes hors ligne. Connectez-vous au serveur pour voir ce qui est réservé et pour réserver un livre.",

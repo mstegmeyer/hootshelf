@@ -1,4 +1,9 @@
-import { type MarkFilter, markList, marksMarkdown } from "@hootshelf/core";
+import {
+  type MarkFilter,
+  markLeadMs,
+  markList,
+  marksMarkdown,
+} from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Download } from "lucide-react";
@@ -11,6 +16,7 @@ import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
+import { useErrorMessage } from "../../lib/use-error-message";
 import { usePlayer } from "../audiobooks/player";
 import { audiobookOf } from "../audiobooks/queries";
 import { type BookDetail, bookQuery } from "../books/queries";
@@ -81,6 +87,7 @@ function List({
   const toast = useToast();
   const navigate = useNavigate();
   const player = usePlayer();
+  const errorMessage = useErrorMessage();
   const { data: session } = useQuery(sessionQuery);
   const actions = useMarkActions(() => {});
   /** Null until a face is pressed. */
@@ -135,8 +142,11 @@ function List({
     }
     const at = mark.time;
     if (mark.format === "audio" && audio && at !== null) {
+      // `openAt` drops the jump if another audiobook was opened meanwhile.
       return () =>
-        void player.open(book, audio.id).then(() => player.jumpToMark(at));
+        void player
+          .openAt(book, audio.id, at, markLeadMs)
+          .catch((error: Error) => toast({ message: errorMessage(error) }));
     }
   };
 

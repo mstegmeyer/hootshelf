@@ -41,8 +41,10 @@ import {
 } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
+import { usePaneRoom } from "../shell/pane-room.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { roomOf } from "../shell/room.ts";
+import { usePageSides } from "../shell/side-space.tsx";
 import { useLightStatusBar } from "../shell/status-bar.ts";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
@@ -80,21 +82,19 @@ export function BookScreen() {
 }
 
 /**
- * The book's page as a route, with its buttons in the navigation bar, or
- * `inPane` beside a list, with them in a row at the top. `onLeave` closes
- * it, as the book is gone.
- */
-/**
  * The book's page as a route, clear under the navigation bar, or `inPane`
  * beside a list. `onLeave` closes it, as the book is gone.
  */
 export function BookPage({
   id,
   inPane = false,
+  isCard = false,
   onLeave: close,
 }: {
   id: string;
   inPane?: boolean;
+  /** In a pane that starts below what the system draws at the top. */
+  isCard?: boolean;
   onLeave: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -136,19 +136,31 @@ export function BookPage({
     );
   }
   // Keyed, so that another book in the pane starts at its top.
-  return <Page key={book.id} book={book} inPane={inPane} onLeave={onLeave} />;
+  return (
+    <Page
+      key={book.id}
+      book={book}
+      inPane={inPane}
+      isCard={isCard}
+      onLeave={onLeave}
+    />
+  );
 }
 
 /** The height of Android's navigation bar, which lies over the head there. */
 const androidBar = 56;
+/** How far the sheet's round corners lie over the head's lower edge. */
+const sheetOverlap = 24;
 
 function Page({
   book,
   inPane,
+  isCard,
   onLeave,
 }: {
   book: BookDetail;
   inPane: boolean;
+  isCard: boolean;
   onLeave: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -167,8 +179,10 @@ function Page({
   const aboveKeyboard = useAboveKeyboard();
   const { inset, scroll } = usePageEnd((event) => {
     aboveKeyboard.onScroll?.(event);
-    // The title stands about two thirds down the head.
-    setPast(event.nativeEvent.contentOffset.y > headHeight * 0.55);
+    // The title, which the bar over the page then shows, stands about two
+    // thirds down the head. Beside a list it is only the clock that counts.
+    const end = inPane ? headHeight - sheetOverlap : headHeight * 0.55;
+    setPast(event.nativeEvent.contentOffset.y > end);
   });
   useEffect(() => {
     setPageScrolled(book.id, isPast);
@@ -186,8 +200,10 @@ function Page({
       y: sheetTop.current + offsets.current[part] - bar,
       animated: true,
     });
-  // White over the head. In a pane the status bar is over the list too.
-  useLightStatusBar(isFocused && !inPane && !isPast);
+  const sides = usePageSides();
+  const isOverHead = !isPast;
+  useLightStatusBar(isFocused && !inPane && isOverHead);
+  usePaneRoom(isOverHead ? room : null);
   // iOS keeps the scrolled page clear of the navigation bar itself, and on a
   // small iPhone the main button has to end above the tab bar.
   const headTop = inPane
@@ -248,10 +264,10 @@ function Page({
               title: isPast ? book.title : "",
               headerLargeTitle: false,
               headerTransparent: true,
-              headerTintColor: isPast ? colors.accent : lightColors.white,
+              headerTintColor: isOverHead ? lightColors.white : colors.accent,
               // iOS draws the way back on glass in its own colour, whatever
               // the tint: white only on dark glass.
-              headerUserInterfaceStyle: isPast ? undefined : "dark",
+              headerUserInterfaceStyle: isOverHead ? "dark" : undefined,
               headerStyle: {
                 backgroundColor: isPast ? colors.surface : "transparent",
               },
@@ -262,7 +278,7 @@ function Page({
             <Toolbar.Button
               icon="ellipsis"
               accessibilityLabel={t("contents.more", { name: book.title })}
-              tintColor={isPast ? colors.accent : lightColors.white}
+              tintColor={isOverHead ? lightColors.white : colors.accent}
               onPress={openMenu}
             />
           </Toolbar>
@@ -271,19 +287,25 @@ function Page({
       <ScrollView
         {...aboveKeyboard}
         {...scroll}
-        contentInsetAdjustmentBehavior="automatic"
+        style={{ marginLeft: -sides.left, marginRight: -sides.right }}
+        // Or the list's title, whose bar is as wide as both panes, would push
+        // the book down, and up again as the list is scrolled.
+        contentInsetAdjustmentBehavior={isCard ? "never" : "automatic"}
         contentContainerStyle={{ paddingBottom: 32 + inset }}
       >
         <View
-          style={{ backgroundColor: room, paddingTop: headTop }}
+          style={{
+            backgroundColor: room,
+            paddingTop: headTop,
+            paddingLeft: sides.left,
+            paddingRight: sides.right,
+          }}
           onLayout={({ nativeEvent }: LayoutChangeEvent) =>
             setHeadHeight(nativeEvent.layout.height)
           }
         >
           {/* What shows when the page is pulled down past its start. */}
-          {!inPane && (
-            <View style={[styles.above, { backgroundColor: room }]} />
-          )}
+          <View style={[styles.above, { backgroundColor: room }]} />
           {inPane && (
             <View style={styles.paneButtons}>
               <MoreButton
@@ -302,7 +324,13 @@ function Page({
           />
         </View>
         <View
-          style={styles.sheet}
+          style={[
+            styles.sheet,
+            {
+              paddingLeft: sides.left + pageMargin,
+              paddingRight: sides.right + pageMargin,
+            },
+          ]}
           onLayout={({ nativeEvent }) => {
             sheetTop.current = nativeEvent.layout.y;
           }}
@@ -376,9 +404,8 @@ const themedStyles = themed((colors) =>
       paddingHorizontal: pageMargin,
     },
     sheet: {
-      marginTop: -24,
+      marginTop: -sheetOverlap,
       paddingTop: 24,
-      paddingHorizontal: pageMargin,
       borderTopLeftRadius: corners.sheet,
       borderTopRightRadius: corners.sheet,
       backgroundColor: colors.surface,

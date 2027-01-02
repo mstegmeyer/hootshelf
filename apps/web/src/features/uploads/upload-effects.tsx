@@ -6,6 +6,7 @@ import { useToast } from "../../components/ui/toast";
 import { isUnauthorizedError } from "../../lib/query-client";
 import { type Activity, activities } from "../activity/activities";
 import { madeOfFile, takeBack } from "../add/take-back";
+import { useToastUndo } from "../add/use-toast-undo";
 import { usePlayer } from "../audiobooks/player";
 import type { Made } from "../books/add-book-flow";
 import { bookQuery, refreshCatalogue } from "../books/queries";
@@ -33,6 +34,7 @@ export function UploadEffects() {
   const player = usePlayer();
   const find = useFind();
   const toast = useToast();
+  const toastUndo = useToastUndo();
   const seen = useRef(new Map<string, UploadRun>());
   const latestPlayer = useRef(player);
   latestPlayer.current = player;
@@ -123,8 +125,11 @@ export function UploadEffects() {
   }
 
   async function undo(bookId: string, made: Made) {
-    await takeBack(bookId, made);
-    await refreshCatalogue(queryClient);
+    try {
+      await takeBack(bookId, made);
+    } finally {
+      await refreshCatalogue(queryClient);
+    }
   }
 
   async function arrived(run: UploadRun) {
@@ -139,7 +144,7 @@ export function UploadEffects() {
         ? [
             {
               label: t("common:action.undo"),
-              onClick: () => void undo(run.bookId as string, made),
+              onClick: () => toastUndo(() => undo(run.bookId as string, made)),
             },
           ]
         : undefined,

@@ -18,6 +18,7 @@ import {
   reapplyWaiting,
   releaseAll,
   releaseChange,
+  rowOf,
   settleChange,
   takeForSending,
 } from "./queue-send.ts";
@@ -584,13 +585,13 @@ async function sendAndPull(
     if (change.kind === "lend") {
       const problem = await checkInstance(db, server, wiped);
       if (problem) return problem;
-      // Undone while the server was asked.
-      const isQueued = db
-        .select({ seq: queuedChange.seq })
-        .from(queuedChange)
-        .where(eq(queuedChange.seq, change.seq))
-        .get();
-      if (!isQueued) continue;
+      // Undone while the server was asked. The next change then gets the same
+      // number, so the number alone does not say it is still this one.
+      const queued = rowOf(db, change.seq);
+      if (queued?.kind !== "lend" || queued.intent.id !== change.intent.id) {
+        after = change.seq - 1;
+        continue;
+      }
     }
     takeForSending(db, change, now);
     const sent = await reach(server, async (fetchLimited) => {

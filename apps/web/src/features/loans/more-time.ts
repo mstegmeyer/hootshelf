@@ -1,4 +1,4 @@
-import { actionTimes, todayIso } from "@hootshelf/core";
+import { actionTimes } from "@hootshelf/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -10,18 +10,8 @@ import { useErrorMessage } from "../../lib/use-error-message";
 import { type Loan, refreshLoans } from "./queries";
 import { Overtaken } from "./return-button";
 
-export const moreTimeWeeks = [1, 2, 4] as const;
-export type MoreTimeWeeks = (typeof moreTimeWeeks)[number];
-
 /** A loan that was just given more time, as it was and with its new day. */
 export type Given = { loan: Loan; dueOn: string };
-
-/** So many weeks from today, not from the old due day. */
-export function weeksFromToday(weeks: MoreTimeWeeks) {
-  const day = new Date();
-  day.setDate(day.getDate() + weeks * 7);
-  return todayIso(day);
-}
 
 const patchDue = (id: string, dueOn: string | null) =>
   unwrap(api.loans[":id"].$patch({ param: { id }, json: { dueOn } }));
@@ -93,9 +83,8 @@ export function useMoreTime(open: Loan[] | undefined) {
       tone: "error",
     });
 
-  const give = (loan: Loan, weeks: MoreTimeWeeks) =>
+  const give = (loan: Loan, dueOn: string) =>
     oneAtATime(loan.id, async () => {
-      const dueOn = weeksFromToday(weeks);
       try {
         await patchDue(loan.id, dueOn);
       } catch (error) {

@@ -716,7 +716,9 @@ test("removing the last copy of a book without history deletes it", async ({
   await page.goto("/library");
   await expect.poll(() => isOnServer(page, book.id)).toBe(false);
   await page.reload();
-  await expect(page.getByText("Your library is empty.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Your shelves are waiting" }),
+  ).toBeVisible();
 });
 
 test("the page of a book that leaves with its last copy leads to the library", async ({
@@ -1636,7 +1638,9 @@ test("a removal that the server refuses brings the book back", async ({
   const dune = await createBook(page, { title: "Dune", copy: {} });
   await page.goto(`/books/${dune.id}`);
   await removeBook(page);
-  await expect(page.getByText("Your library is empty.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Your shelves are waiting" }),
+  ).toBeVisible();
   await lendCopy(page, dune.copies[0]?.id ?? "", { name: "Lena" });
   await page.clock.fastForward(10_000);
   await expect(toasts(page)).toContainText(
@@ -1934,12 +1938,16 @@ test("another copy gets its place, then its format and note, and can be undone",
   await made.getByRole("button", { name: "Add a note" }).click();
   await made.getByRole("textbox", { name: "Note (optional)" }).fill("Signed");
   await page.keyboard.press("Enter");
-  await expect(made.getByRole("button", { name: /^Signed/ })).toBeFocused();
+  await expect(
+    made.getByRole("button", { name: "Note: Signed" }),
+  ).toBeFocused();
   await page.reload();
   await expect(
     made.getByRole("button", { name: "Format: Hardcover" }),
   ).toBeVisible();
-  await expect(made.getByRole("button", { name: /^Signed/ })).toBeVisible();
+  await expect(
+    made.getByRole("button", { name: "Note: Signed" }),
+  ).toBeVisible();
 
   await addToBook(page, "Another copy");
   await page.getByRole("treeitem", { name: "Without a place" }).click();

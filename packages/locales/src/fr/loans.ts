@@ -13,20 +13,14 @@ export default {
   empty: {
     returned: "Aucun livre n’a encore été rendu.",
   },
-  columns: {
-    book: "Livre",
-  },
   days_one: "{{count}} jour",
   days_other: "{{count}} jours",
   sameDay: "Le jour même",
   today: "aujourd’hui",
-  overdueShort: "En retard",
   lentToName: "Prêté à {{name}}",
   borrowedFromName: "Emprunté à {{name}}",
   period: "{{start}} – {{end}}",
-  noLocation: "Sans lieu",
   loadMore: "Charger plus",
-  markReturned: "Marquer comme rendu",
   returned: "Rendu",
   itsBack: "De retour",
   givenBack: "Je l’ai rendu",
@@ -93,6 +87,7 @@ export default {
     deleteEntry: "Supprimer cette entrée",
     returnedOn: "Rendu le {{date}}",
     dueMoved: "La date de retour passe aussi au {{date}}",
+    note: "Commentaire : {{note}}",
   },
   menu: {
     label: "Options pour {{title}}",

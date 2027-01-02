@@ -40,8 +40,8 @@ const today = {
     youHaveMore: "You have more time",
     dueBack: "{{title}} is due back on {{date}}",
     oneWeek: "One more week",
-    twoWeeks: "Two more weeks",
-    fourWeeks: "Four more weeks",
+    oneMonth: "One more month",
+    notLater: "Choose a day from {{date}} on.",
     activity_one: "{{count}} thing to look at",
     activity_other: "{{count}} things to look at",
   },
@@ -59,7 +59,7 @@ const today = {
   newBooks: "New on the shelves",
   lately: "Lately",
   home: {
-    title: "Reading at home",
+    title: "What the others are reading",
     everyone: "Everyone",
   },
   goal: {

@@ -22,6 +22,8 @@ import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
 import { lateIn } from "../books/book-page-loading";
 import { FormatIcon } from "../books/format-icon";
+import { summaryQuery } from "../library/queries";
+import { WaysToBegin } from "../library/ways-to-begin";
 import { useIsCleared } from "../reading/clear-status";
 import { MemberAvatar } from "../reading/member-avatar";
 import { BooksDialog } from "../statistics/books-dialog";
@@ -91,6 +93,10 @@ export function JournalPage() {
     placeholderData: keepPreviousData,
   });
   const journal = query.data;
+  const summary = useQuery(summaryQuery);
+  const hasNoReads =
+    journal?.reads.length === 0 && journal.statistics.years.length === 0;
+  const isNew = hasNoReads && summary.data?.known === 0;
   const nameOf = (id: string | undefined) =>
     [...(members.data ?? []), ...(me ? [me] : [])].find((m) => m.id === id)
       ?.name;
@@ -147,9 +153,12 @@ export function JournalPage() {
             error={query.error}
             onRetry={() => void query.refetch()}
           />
+        ) : isNew ? (
+          <WaysToBegin />
         ) : (
           <TheYear
-            journal={journal}
+            // An empty year is not to show before it is known to be a new house.
+            journal={hasNoReads && summary.isPending ? undefined : journal}
             year={shownYear}
             thisMonth={shownYear === thisYear ? now.getMonth() + 1 : undefined}
             isPast={shownYear < thisYear}
@@ -164,7 +173,7 @@ export function JournalPage() {
           />
         )}
       </section>
-      {journal && (
+      {journal && !isNew && (
         <YearSections
           journal={journal}
           thisMonth={shownYear === thisYear ? now.getMonth() + 1 : undefined}

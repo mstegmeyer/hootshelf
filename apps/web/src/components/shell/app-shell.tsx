@@ -15,10 +15,12 @@ import { FindProvider } from "../../features/find/find-dialog";
 import { useFind } from "../../features/find/use-find";
 import { FinishProvider } from "../../features/finish/finish-provider";
 import { dropImports } from "../../features/imports/run-store";
+import { rememberLibrary } from "../../features/library/return-to-library";
 import { findOptionsOf } from "../../features/library/search";
 import { TranscriberProvider } from "../../features/transcripts/transcriber-provider";
 import { UploadEffects } from "../../features/uploads/upload-effects";
 import { dropUploads } from "../../features/uploads/upload-runs";
+import { forgetWays } from "../../lib/came-from";
 import { createHeldDeletions, HeldContext } from "../../lib/held";
 import { useFrame } from "../../lib/room";
 import { ToastProvider, ToastViewport } from "../ui/toast";
@@ -35,9 +37,20 @@ export function AppShell() {
       dropImports();
       dropUploads();
       for (const { id } of activities.get()) activities.remove(id);
+      rememberLibrary({});
+      forgetWays();
     },
     [],
   );
+  return (
+    <AppProviders>
+      <Shell />
+    </AppProviders>
+  );
+}
+
+/** What "Find or add" and a signed-in page need around them. */
+export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <PlayerProvider>
       <ToastProvider>
@@ -47,7 +60,7 @@ export function AppShell() {
             <FinishProvider>
               <FindProvider>
                 <UploadEffects />
-                <Shell />
+                {children}
               </FindProvider>
             </FinishProvider>
           </TranscriberProvider>

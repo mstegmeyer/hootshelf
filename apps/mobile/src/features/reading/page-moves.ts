@@ -8,6 +8,9 @@ import { isNextTick, typedPage } from "./page-drag.ts";
 /** A screen reader steps from page to page and never lets go of the bar. */
 export const lastStepAfter = 900;
 
+/** A move, and where the bar stood before it. */
+export type PageMove = Move & { from: number };
+
 /** The book and what its page can do, as last rendered. */
 export type Drawn = {
   /** The page, or the time in milliseconds. */
@@ -17,20 +20,14 @@ export type Drawn = {
   pageCount: number | null;
   barWidth: number;
   beyondText: string;
-  /** Null when another entry stays the latest, and then nothing is saved. */
-  save(
-    to: Place,
-    last: Move | null,
-  ): { move: Move } | { refused: string } | null;
+  save(to: Place, last: Move | null): { move: PageMove } | { refused: string };
   /** Returns why the phone refused it, or null. */
   finish(): string | null;
-  undo(move: Move): void;
+  undo(move: PageMove): void;
   openSheet(place?: Place): void;
   isStillAt(move: Move): boolean;
   /** Offers to undo the move although the page is no longer in front. */
   tellGone(move: Move, takeBack: () => void): void;
-  /** Says that another entry stays the latest, for a page no longer in front. */
-  tellNotSaved(place: Place): void;
   tick(): void;
 };
 
@@ -39,7 +36,7 @@ export type MovesView = {
   moved: number | null;
   held: boolean;
   typed: string | null;
-  lastMove: Move | null;
+  lastMove: PageMove | null;
   problem: string | null;
 };
 
@@ -85,47 +82,35 @@ export function createMoves(first: Drawn) {
   const underFinger = (dx: number) =>
     dragged(start.from, dx / now.barWidth, now.edge);
 
-  const openSheet = (place?: Place) => {
-    sheetOpens = true;
-    now.openSheet(place);
-  };
-
-  const save = (to: Place, isLeaving: boolean) => {
+  const save = (to: Place) => {
     const saved = now.save(to, view.lastMove);
-    if (saved === null) {
-      if (!isLeaving) return openSheet(to);
-      // Takes the place of the message about the move before.
-      show({ lastMove: null });
-      now.tellNotSaved(to);
-    } else if ("refused" in saved) {
+    if ("refused" in saved) {
       show({ problem: saved.refused });
     } else {
       show({ lastMove: saved.move });
     }
   };
 
-  const saveTyped = (typed: string, isLeaving: boolean) => {
+  const saveTyped = (typed: string) => {
     const { reached: page, pageCount } = now;
     const asked = typedPage(typed, { page, pageCount });
-    if (typeof asked === "object") save(asked, isLeaving);
+    if (typeof asked === "object") save(asked);
     if (asked === "last") show({ problem: now.finish() });
     if (asked === "beyond") show({ problem: now.beyondText });
   };
 
   /** Saves what is typed or stepped to; a finger on the bar still moves it. */
-  const settle = (isLeaving = false) => {
+  const settle = () => {
     if (view.held || !isChanging(view)) return;
     clearTimeout(rest);
     const { moved, typed } = view;
     show({ moved: null, typed: null });
-    if (typed !== null) saveTyped(typed, isLeaving);
-    else if (moved !== null && moved !== now.reached) {
-      save(placeAt(moved), isLeaving);
-    }
+    if (typed !== null) saveTyped(typed);
+    else if (moved !== null && moved !== now.reached) save(placeAt(moved));
   };
 
   const leave = () => {
-    settle(true);
+    settle();
     const { lastMove } = view;
     if (!lastMove) return;
     show({ lastMove: null });
@@ -191,7 +176,7 @@ export function createMoves(first: Drawn) {
     close() {
       if (view.typed !== null) show({ typed: null });
     },
-    settle: () => settle(),
+    settle,
 
     /** Opens the sheet with what is typed or stepped to, if it is not saved. */
     toSheet() {
@@ -199,7 +184,8 @@ export function createMoves(first: Drawn) {
       const { moved, typed } = view;
       const to = typed ? Number(typed) : (moved ?? now.reached);
       show({ moved: null, typed: null });
-      openSheet(to === now.reached ? undefined : placeAt(to));
+      sheetOpens = true;
+      now.openSheet(to === now.reached ? undefined : placeAt(to));
     },
     undo() {
       const { lastMove } = view;

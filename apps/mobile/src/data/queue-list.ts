@@ -380,6 +380,8 @@ export function discardStuck(db: LocalDb, id: number) {
   db.transaction((tx) => {
     const change = rowOf(tx, id);
     if (change?.state !== "waiting" || change.sending) return;
+    // Sent while the question was open, its number can be a newer change's.
+    if (change.failures < stuckAfter) return;
     // Taken out as refused, so that what builds on it is refused too, and
     // then forgotten.
     takeOut(tx, change, {

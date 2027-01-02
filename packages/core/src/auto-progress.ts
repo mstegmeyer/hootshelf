@@ -56,3 +56,14 @@ export function dayEntry(
   }
   return found?.entry ?? null;
 }
+
+/** Loading a track again may shift a player's place by a moment. */
+const sameMs = 1000;
+
+/**
+ * Whether the time `reached` goes back along with a player that is moved from
+ * `from` to `to`. Not when it is further on than the player was: then the
+ * person only listens to an earlier passage again.
+ */
+export const goesBackWithPlayer = (reached: number, from: number, to: number) =>
+  to < reached && from + sameMs >= reached;

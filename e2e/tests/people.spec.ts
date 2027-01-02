@@ -111,7 +111,7 @@ test("the People page puts all books of one person together", async ({
   );
   await expect(away(page).getByRole("link", { name: "Momo" })).toHaveCount(0);
   await expect(
-    section(page, "At home").getByRole("heading", { level: 3 }),
+    section(page, "Household").getByRole("heading", { level: 3 }),
   ).toHaveText(["You"]);
 });
 
@@ -751,7 +751,7 @@ test("a member's card shows what they read, and yours comes first", async ({
   await setStatus(page.request, solaris ?? "", "reading", "2026-10-02");
 
   await page.goto("/people");
-  const home = section(page, "At home");
+  const home = section(page, "Household");
   const cards = home.getByRole("listitem");
   await expect(home.getByRole("heading", { level: 3 })).toHaveText([
     "You",
@@ -773,11 +773,11 @@ test("somebody alone at home finds only their own card, and no wishes", async ({
 }) => {
   await setupAdmin(page);
   await page.goto("/people");
-  await expect(section(page, "At home").getByRole("listitem")).toHaveCount(1);
+  await expect(section(page, "Household").getByRole("listitem")).toHaveCount(1);
   await expect(
     page.getByText("You are not reading anything now"),
   ).toBeVisible();
-  await expect(section(page, "What everyone wishes for")).toHaveCount(0);
+  await expect(section(page, "All wishlists")).toHaveCount(0);
   await expect(section(page, "Nothing of yours at the moment")).toHaveCount(0);
 });
 
@@ -800,7 +800,7 @@ test("only admins can invite someone", async ({
   const bens = await context.newPage();
   await bens.goto("/people");
   await expect(
-    section(bens, "At home").getByRole("heading", { level: 3 }),
+    section(bens, "Household").getByRole("heading", { level: 3 }),
   ).toHaveText(["You", "Mara"]);
   await expect(bens.getByRole("link", { name: "Invite someone" })).toHaveCount(
     0,
@@ -818,7 +818,7 @@ test("your own wishes come first", async ({ page, playwright, baseURL }) => {
   const emma = await createBook(page, { title: "Emma", copy: {} });
   await setStatus(page.request, emma.id, "want");
   await page.goto("/people");
-  const wishes = section(page, "What everyone wishes for");
+  const wishes = section(page, "All wishlists");
   const names = async (expected: string[]) => {
     await expect(wishes.getByRole("link")).toHaveCount(expected.length);
     for (const [index, name] of expected.entries()) {
@@ -860,7 +860,7 @@ test("what the others wish for shows four covers and the number", async ({
     await lend(page, title, { name: `Person ${title}` });
   }
   await page.goto("/people#wishes");
-  const wishes = section(page, "What everyone wishes for");
+  const wishes = section(page, "All wishlists");
   const bens = wishes.getByRole("link", { name: "Ben 5 books" });
   // Covers without a picture show their title.
   await expect(bens.getByText(/^(Dune|Momo|Stoner|Solaris|Emma)$/)).toHaveCount(
@@ -875,7 +875,7 @@ test("nobody at home has a wish", async ({ page }) => {
   await createMember(page);
   await page.goto("/people");
   await expect(
-    section(page, "What everyone wishes for").getByText(
+    section(page, "All wishlists").getByText(
       "Nobody has a book on their wishlist.",
     ),
   ).toBeVisible();
@@ -892,7 +892,7 @@ test("a book that is being removed is left out", async ({
   const ben = await signInAs(page, playwright, baseURL);
   await setStatus(ben, dune.id, "reading", "2026-10-02");
   await page.goto("/people");
-  const home = section(page, "At home");
+  const home = section(page, "Household");
   await expect(home.getByText("Reads Dune")).toBeVisible();
   await home.getByRole("link", { name: "Dune", exact: true }).click();
   await bookMenu(page, "Remove from library");
@@ -915,12 +915,12 @@ test("what cannot be loaded says so in its section, and the others stay", async 
   await page.route(current, (route) => route.fulfill({ status: 503 }));
   await page.goto("/people");
 
-  const home = section(page, "At home");
+  const home = section(page, "Household");
   const retry = button(home, "Try again");
   // The request is retried a few times before it counts as failed.
   await expect(retry).toBeVisible({ timeout: 15_000 });
   await expect(block(page, "Lena K.")).toBeVisible();
-  await expect(section(page, "What everyone wishes for")).toBeVisible();
+  await expect(section(page, "All wishlists")).toBeVisible();
   await expect(
     section(page, "Nothing of yours at the moment").getByRole("link"),
   ).toHaveText(["Tobias"]);
@@ -944,7 +944,7 @@ test("loans that cannot be loaded are not taken for books at home", async ({
   const retry = button(away(page), "Try again");
   await expect(retry).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Every book is at home.")).toHaveCount(0);
-  await expect(section(page, "At home")).toBeVisible();
+  await expect(section(page, "Household")).toBeVisible();
   await expect(section(page, "Nothing of yours at the moment")).toHaveCount(0);
 
   await page.unroute(borrowed);
@@ -956,7 +956,7 @@ test("loans that cannot be loaded are not taken for books at home", async ({
   await retry.click();
   await expect(retry).toHaveCount(0);
   // What could be used while it failed does not go again.
-  await expect(section(page, "At home")).toBeVisible();
+  await expect(section(page, "Household")).toBeVisible();
   answer.resolve();
   await expect(block(page, "Lena K.")).toBeVisible();
 
@@ -994,10 +994,10 @@ test("nothing below the loans can be pressed before they are there", async ({
   await page.goto("/people");
   await members;
   await expect(away(page)).toBeVisible();
-  await expect(section(page, "At home")).toHaveCount(0);
+  await expect(section(page, "Household")).toHaveCount(0);
   answer.resolve();
   await expect(block(page, "Lena K.")).toBeVisible();
-  await expect(section(page, "At home")).toBeVisible();
+  await expect(section(page, "Household")).toBeVisible();
 });
 
 test("a page left open over midnight shows the new day", async ({ page }) => {
@@ -1337,7 +1337,7 @@ test("a member's finished books carry the day", async ({ page }) => {
   const book = await createBook(page, { title: "Emma", copy: {} });
   await finishBook(page.request, book.id, "2026-10-18");
   await page.goto("/people");
-  await section(page, "At home").getByRole("link", { name: /You/ }).click();
+  await section(page, "Household").getByRole("link", { name: /You/ }).click();
   await expect(
     section(page, "Finished last").getByRole("listitem"),
   ).toContainText("October 18");
@@ -1375,4 +1375,16 @@ test("two returned loans of one book and person are named apart", async ({
       button(page, `More for Dune (${day}), lent to Lena`),
     ).toBeVisible();
   }
+});
+
+test("leaving the page sends a person's new name", async ({ page }) => {
+  await setupAdmin(page);
+  const lena = await createContact(page, "Lena");
+  await page.goto(`/people/${lena.id}`);
+  await page.getByRole("heading", { level: 1 }).getByRole("button").click();
+  await page.getByRole("textbox", { name: "Rename Lena" }).fill("Lene");
+  await page.goto("/library");
+  await expect
+    .poll(async () => (await page.request.get("/api/v1/contacts")).text())
+    .toContain("Lene");
 });

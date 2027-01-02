@@ -37,6 +37,7 @@ type Player = Pick<
     | "flush"
     | "toggle"
     | "seek"
+    | "moveBook"
     | "jumpToMark"
     | "save"
     | "skipBack"

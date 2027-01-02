@@ -1,10 +1,13 @@
 import {
   actionTimes,
+  dueWeeks,
   fromIsoDate,
   isOverdue,
   loanChanges,
   maxLoanNote,
+  moreTime,
   sinceChange,
+  todayIso,
 } from "@hootshelf/core";
 import {
   type QueryClient,
@@ -30,11 +33,11 @@ import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
+import { outlivesPage } from "../../lib/page-left";
 import { useToday } from "../../lib/use-today";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { useDeleteLoan, useReminder } from "./loan-dialogs";
-import { moreTimeWeeks, weeksFromToday } from "./more-time";
 import { type Loan, refreshLoans } from "./queries";
 import { useReturn } from "./return-button";
 import { useLoanErrorMessage } from "./use-loan-error-message";
@@ -70,7 +73,12 @@ function useSaveLoan(loan: Loan) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (change: ReturnType<typeof loanChanges>) =>
-      unwrap(api.loans[":id"].$patch({ param: { id: loan.id }, json: change })),
+      unwrap(
+        api.loans[":id"].$patch(
+          { param: { id: loan.id }, json: change },
+          outlivesPage,
+        ),
+      ),
     onSuccess: () => refreshLoans(queryClient),
   });
 }
@@ -102,7 +110,9 @@ export function LoanChips({
   const toast = useToast();
   const shortDay = useShortDay();
   const isOpen = loan.endedOn === null;
-  const words = loan.note ?? t("lend.addNote");
+  const words = loan.note
+    ? t("card.note", { note: loan.note })
+    : t("lend.addNote");
   // A returned row shows a note only once it has one; "…" adds the first.
   const showsNote = isOpen || loan.note !== null || field === "note";
   if (!showsNote && !(due && isOpen)) return null;
@@ -123,9 +133,9 @@ export function LoanChips({
           }
           fieldLabel={t("edit.dueOn")}
           about={name}
-          days={moreTimeWeeks.map((weeks) => ({
+          days={dueWeeks.map((weeks) => ({
             words: t("lend.weeks", { count: weeks }),
-            day: weeksFromToday(weeks),
+            day: moreTime(todayIso(), null, weeks),
           }))}
           min={loan.startedOn}
           max="9999-12-31"
@@ -149,9 +159,8 @@ export function LoanChips({
           value={loan.note ?? ""}
           empty={t("lend.addNote")}
           label={t("edit.note")}
-          pressLabel={[words, loan.note && t("edit.note"), name]
-            .filter(Boolean)
-            .join(", ")}
+          shown={loan.note ? words : undefined}
+          pressLabel={`${words}, ${name}`}
           maxLength={maxLoanNote}
           save={(note) => save.mutateAsync({ note: note || null })}
           reason={(error) => errorMessage(error as Error)}

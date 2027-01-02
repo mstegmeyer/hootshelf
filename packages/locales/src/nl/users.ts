@@ -5,7 +5,6 @@ export default {
   add: "Gebruiker toevoegen",
   addTitle: "Gebruiker toevoegen",
   addSubmit: "Toevoegen",
-  emailTaken: "Er is al een gebruiker met dit e-mailadres.",
   roles: {
     admin: "Beheerder",
     member: "Lid",
@@ -22,8 +21,6 @@ export default {
   passwordCopyFailed:
     "Het wachtwoord kon niet worden gekopieerd. Het staat in het veld, dus je kunt het zelf kopiëren.",
   detailsTitle: "Inloggegevens voor {{name}}",
-  detailsIntro:
-    "Geef deze gegevens door. Het wachtwoord wordt alleen nu getoond en nergens bewaard.",
   detailsAddress: "Adres",
   detailsEmail: "E-mail",
   detailsPassword: "Wachtwoord",
@@ -49,7 +46,6 @@ export default {
   removeTitle: "{{name}} verwijderen?",
   removeText:
     "{{name}} kan dan niet meer inloggen en de bijbehorende leesgeschiedenis wordt verwijderd. Toegevoegde boeken en exemplaren blijven in de bibliotheek. Dit kan niet ongedaan worden gemaakt.",
-  removeSubmit: "Gebruiker verwijderen",
   signIn: {
     title: "Wie zich kan aanmelden",
     intro:

@@ -1,15 +1,15 @@
 import { fromIsoDate, toIsoDate } from "@hootshelf/core";
-import DateTimePicker, {
-  DateTimePickerAndroid,
-} from "@react-native-community/datetimepicker";
+import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { RefusalCode } from "../../data/queue.ts";
-import { type Colors, calendarTint } from "../../theme.ts";
-import { useColors, useIsDark } from "../../use-colors.ts";
+import type { Colors } from "../../theme.ts";
+import { useColors } from "../../use-colors.ts";
 import { useToday } from "../../use-today.ts";
 import { showActionMenu } from "./action-menu";
+import { Calendar } from "./calendar.tsx";
+import { FactLine } from "./fact-line.tsx";
 
 /**
  * A pill that says a day (`label`). A press offers today, yesterday, another
@@ -26,7 +26,7 @@ export function DateChip({
   save,
   onOpenChange,
   days: offered,
-  atStart = false,
+  asLine = false,
   about,
   colors: given,
 }: {
@@ -42,17 +42,16 @@ export function DateChip({
   onOpenChange?: (isOpen: boolean) => void;
   /** The days to pick from at once, in place of today and yesterday. */
   days?: { label: string; day: string }[];
-  /** For a chip at the left of its line, which it keeps with the calendar open. */
-  atStart?: boolean;
+  /** A `FactLine` in place of the pill, where a card has buttons of its own. */
+  asLine?: boolean;
   /** What the day is of, for a screen reader where there are several. */
   about?: string;
   /** For a chip on a ground that is not the app's, such as a book's room. */
   colors?: Colors;
 }) {
   const appColors = useColors();
-  const isDark = useIsDark();
   const colors = given ?? appColors;
-  const { t, i18n } = useTranslation("common");
+  const { t } = useTranslation("common");
   const today = useToday();
   const [isOpen, setOpen] = useState(false);
 
@@ -113,9 +112,7 @@ export function DateChip({
 
   return (
     // The calendar needs a whole line, also where the chip stands beside others.
-    <View
-      style={[styles.box, isOpen && styles.open, atStart && styles.atStart]}
-    >
+    <View style={[styles.box, isOpen && styles.open, asLine && styles.atStart]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={about && `${label}, ${about}`}
@@ -123,23 +120,17 @@ export function DateChip({
         disabled={disabled}
         onPress={press}
         style={({ pressed }) => [
-          styles.chip,
-          { borderColor: colors.control },
+          !asLine && [styles.chip, { borderColor: colors.control }],
           (pressed || disabled) && styles.pressed,
         ]}
       >
-        <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
+        {asLine ? (
+          <FactLine symbol="calendar" text={label} opens />
+        ) : (
+          <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
+        )}
       </Pressable>
-      {isOpen && (
-        <DateTimePicker
-          {...picker}
-          display="inline"
-          locale={i18n.resolvedLanguage}
-          themeVariant={given ? "dark" : undefined}
-          accentColor={calendarTint(given !== undefined || isDark)}
-          style={styles.calendar}
-        />
-      )}
+      {isOpen && <Calendar {...picker} isOnRoom={given !== undefined} />}
     </View>
   );
 }
@@ -158,6 +149,4 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.5 },
   label: { fontSize: 15, lineHeight: 20, fontWeight: "600" },
-  // Only as wide as the calendar is, and so in the middle.
-  calendar: { alignSelf: "center" },
 });

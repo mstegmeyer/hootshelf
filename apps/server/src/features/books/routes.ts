@@ -630,10 +630,11 @@ export const booksRoutes = createRouter()
         200: json(
           z.object({
             books: z.number().int(),
+            known: z.number().int(),
             locations: z.number().int(),
             lentOut: z.number().int(),
           }),
-          "Owned books, top-level locations and copies lent out",
+          "Owned books, all books the household knows (also borrowed, wished for and read ones), top-level locations and copies lent out",
         ),
         ...errors,
       },

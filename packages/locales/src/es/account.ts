@@ -9,8 +9,6 @@ export default {
   passwordChoose: "Elegir una contraseña nueva",
   passwordChange: "Cambiar",
   title: "Cuenta",
-  nameTitle: "Nombre",
-  nameSaved: "Se cambió tu nombre.",
   languageTitle: "Idioma",
   languageIntro:
     "Se aplica en todos los navegadores en los que inicies sesión. La app del teléfono usa el idioma del teléfono.",
@@ -46,7 +44,6 @@ export default {
   opdsTitle: "E-readers",
   ereadersIntro:
     "En tu e-reader, usa una contraseña de aplicación, nunca la de tu cuenta.",
-  ereadersHelp: "Ayuda",
   opdsAddress: "Dirección del catálogo OPDS",
   opdsCopied: "Dirección del catálogo copiada",
   syncAddress: "Dirección de sincronización para KOReader",
@@ -96,7 +93,6 @@ export default {
   claudeCodeCopied: "Comando copiado",
   claudeCodeCopyFailed:
     "No se pudo copiar el comando. Está seleccionado para que lo copies tú.",
-  claudeCodeKey: "tu clave",
   mcpPublicHint:
     "Las apps de chat solo llegan a esta dirección si es pública y usa HTTPS.",
   mcpPrivacyHint: "Lo que lee un asistente llega a la empresa que lo gestiona.",

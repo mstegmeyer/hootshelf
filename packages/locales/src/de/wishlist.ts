@@ -4,13 +4,9 @@ export default {
   share: "Wunschliste teilen",
   heading: "Wunschliste von {{name}}",
   dialog: {
-    lead: "Wer den Link hat, sieht deine Wunschliste ohne Anmeldung.",
-    surprise:
-      "Andere können vormerken, was sie kaufen. Was, erfährst du nicht, also öffne den Link nicht selbst.",
     homeOnly:
       "Diese Adresse funktioniert offenbar nur zu Hause. Außerhalb eures Netzwerks lässt sie sich nicht öffnen.",
     linkLabel: "Link zu deiner Wunschliste",
-    create: "Link erstellen",
     createFailed: "Der Link ließ sich nicht erstellen. Versuch es noch einmal.",
     copyText: "Als Text kopieren",
     sendText: "Als Text senden",
@@ -33,11 +29,6 @@ export default {
     title: "Neuen Link erstellen?",
     text: "Der alte Link funktioniert dann für niemanden mehr, dem du ihn geschickt hast. Vergebene Bücher bleiben vergeben.",
     action: "Neuen Link erstellen",
-  },
-  switchOff: {
-    title: "Link abschalten?",
-    text: "Darüber kann niemand mehr deine Wunschliste öffnen. Vergebene Bücher bleiben für euren Haushalt vergeben.",
-    action: "Link abschalten",
   },
   preview: {
     open: "Für alle mit dem Link offen",
@@ -96,7 +87,6 @@ export default {
     hint: "Merk ein Buch vor, das du verschenken willst, damit es niemand doppelt kauft. Die Vormerkungen auf der eigenen Liste sieht niemand.",
     count_one: "{{count}} Buch",
     count_other: "{{count}} Bücher",
-    empty: "Niemand sonst im Haushalt hat ein Buch auf der Wunschliste.",
     notLoaded: "Die Wunschlisten ließen sich nicht laden.",
     offline:
       "Du bist offline. Verbinde dich mit dem Server, um zu sehen, was vergeben ist, und Bücher vorzumerken.",

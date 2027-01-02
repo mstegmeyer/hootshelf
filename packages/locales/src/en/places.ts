@@ -1,5 +1,4 @@
 const places = {
-  latest: "Chosen last",
   all: "All places",
   addNamed: "Add “{{name}}”",
   moveTo: "Move to…",

@@ -5,7 +5,6 @@ export default {
   add: "Aggiungi utente",
   addTitle: "Aggiungi un utente",
   addSubmit: "Aggiungi utente",
-  emailTaken: "Esiste già un utente con questa e-mail.",
   roles: {
     admin: "Admin",
     member: "Membro",
@@ -22,8 +21,6 @@ export default {
   passwordCopyFailed:
     "Impossibile copiare la password. È nel campo: copiala a mano.",
   detailsTitle: "Dati di accesso per {{name}}",
-  detailsIntro:
-    "Invia questi dati alla persona. La password viene mostrata solo ora e non viene conservata da nessuna parte.",
   detailsAddress: "Indirizzo",
   detailsEmail: "E-mail",
   detailsPassword: "Password",
@@ -50,7 +47,6 @@ export default {
   removeTitle: "Rimuovere {{name}}?",
   removeText:
     "{{name}} non potrà più accedere e la sua cronologia di lettura verrà eliminata. I libri e le copie che ha aggiunto restano nella biblioteca. L’operazione non si può annullare.",
-  removeSubmit: "Rimuovi utente",
   signIn: {
     title: "Chi può accedere",
     intro:

@@ -32,11 +32,6 @@ export default {
   abandonedToast: {
     marked: "« {{title}} » abandonné",
   },
-  notSavedToast: {
-    message:
-      "Non enregistré pour « {{title}} » : {{place}}. Une entrée d’aujourd’hui est plus avancée.",
-    openBook: "Ouvrir le livre",
-  },
   format: {
     question: "Comment l’avez-vous lu ?",
     readAs: "Format de lecture",
@@ -47,7 +42,6 @@ export default {
     stars: "Note : {{rating}} sur 5",
     note: "Commentaire",
     noteAndDates: "Commentaire, format et dates",
-    dateUnknown: "Date inconnue",
     visible: "Votre note et votre commentaire sont visibles par tout le foyer.",
   },
   book: {
@@ -133,17 +127,12 @@ export default {
       "Ce livre a {{count}} pages. Si votre édition en a plus, changez le nombre de pages sous « Modifier les informations ».",
     date: "Lu le",
     finished: "J’ai terminé le livre",
-    outranked:
-      "Votre progression reste « {{place}} » du {{date}}, car cette entrée est plus récente ou plus avancée. Supprimez-la ci-dessous pour enregistrer moins.",
     entries: "Enregistré jusqu’ici",
     entriesHint: "Supprimez l’entrée erronée, puis enregistrez la bonne.",
     entryCount_one: "{{count}} entrée",
     entryCount_other: "{{count}} entrées",
     removeEntry: "Supprimer « {{place}} » du {{date}}",
     entryRemoved: "Entrée supprimée : {{place}}",
-  },
-  finishDate: {
-    date: "Terminé le",
   },
   refused: {
     notReading: "Vous ne lisez plus ce livre.",
@@ -157,16 +146,6 @@ export default {
     notFinished: "Le livre n’est plus marqué comme lu.",
     endsBeforeStart: "La date de fin ne peut pas précéder la date de début.",
   },
-  tabs: {
-    label: "Listes de lecture",
-    reading: "En cours",
-    want: "À lire",
-    finished: "Terminés",
-    abandoned: "Abandonnés",
-  },
-  current: {
-    title: "En cours de lecture",
-  },
   want: {
     title: "À lire",
     borrowed: "Emprunté",
@@ -178,14 +157,10 @@ export default {
     empty: "Votre liste d’envies est vide.",
   },
   finished: {
-    title: "Terminés",
-    undated: "Sans date",
     inLibrary: "Dans la bibliothèque",
     empty: "Aucun livre terminé en {{year}}.",
   },
   abandoned: {
-    title: "Abandonnés",
-    stopped: "Abandonné le",
     pickUp: "Reprendre",
   },
   changeEntry: "Modifier votre entrée",

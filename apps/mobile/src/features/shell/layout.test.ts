@@ -3,11 +3,27 @@ import {
   besideColumn,
   besideMargin,
   coverColumns,
+  coveredOfCard,
   listPaneWidth,
   pageMargin,
   readerColumns,
   twoPaneMinWidth,
 } from "./layout.ts";
+
+// An iPad of 820 x 1180 points, as the simulator shows it.
+describe("coveredOfCard", () => {
+  it("is nothing where the card fits above the keyboard", () => {
+    expect(coveredOfCard(660, 337, 1180)).toBe(0);
+  });
+
+  it("is what reaches behind the keyboard of a card that does not fit", () => {
+    expect(coveredOfCard(660, 423, 820)).toBe(305);
+  });
+
+  it("is nothing without a keyboard, however tall the card is", () => {
+    expect(coveredOfCard(800, 0, 820)).toBe(0);
+  });
+});
 
 describe("besideMargin", () => {
   it("adds nothing where the system leaves the side free", () => {
@@ -28,6 +44,7 @@ describe("besideMargin", () => {
     expect(coverColumns(beside(466), pageMargin, 12)).toBe(3);
     expect(beside(466)).toBeLessThan(twoPaneMinWidth);
     expect(beside(951)).toBeGreaterThan(twoPaneMinWidth);
+    expect(669).toBeLessThan(twoPaneMinWidth);
   });
 });
 
@@ -84,9 +101,9 @@ describe("listPaneWidth", () => {
 });
 
 describe("readerColumns", () => {
-  it("shows two pages from 660 points on iOS", () => {
-    expect(readerColumns(659, "ios")).toBe(1);
-    expect(readerColumns(660, "ios")).toBe(2);
+  it("shows two pages from 800 points on iOS", () => {
+    expect(readerColumns(799, "ios")).toBe(1);
+    expect(readerColumns(800, "ios")).toBe(2);
   });
 
   it("shows two pages from 960 points on Android, where Readium's stylesheet makes them", () => {

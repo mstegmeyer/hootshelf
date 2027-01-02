@@ -14,19 +14,16 @@ const common = {
   },
   account: {
     menu: "Account: {{name}}",
-    language: "Language",
     languageAuto: "Automatic (as in the browser)",
     appearance: "Appearance",
     appearanceAuto: "Automatic",
     appearanceLight: "Light",
     appearanceDark: "Dark",
-    users: "Users",
     connectPhone: "Connect a phone",
     signOut: "Sign out",
     signOutFailed: "Signing out failed. You are still signed in.",
-  },
-  pages: {
-    empty: "Nothing here yet.",
+    signOutAnyway: "Sign out anyway?",
+    signOutStops: "Still running here: {{what}}. Signing out stops it.",
   },
   form: {
     name: "Name",

@@ -371,7 +371,9 @@ const themedStyles = themed((colors) =>
     },
     requiredMark: { fontWeight: "400", color: colors.inkMuted },
     input: {
-      height: 48,
+      // Grows with large text, which a fixed height would cut off.
+      minHeight: 48,
+      paddingVertical: 8,
       paddingHorizontal: 14,
       borderWidth: 1,
       borderColor: colors.control,

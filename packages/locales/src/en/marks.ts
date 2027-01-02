@@ -59,8 +59,6 @@ const marks = {
     "Highlight removed. Others see it until this phone is online.",
   stopSharing: "Stop sharing",
   sharingStopped: "Sharing stopped",
-  sharingStoppedOffline:
-    "Sharing stopped. Others see it until this phone is online.",
   sharedWithHousehold: "Shared with household",
   you: "You",
   notSentHighlight: "Highlight in {{title}}",

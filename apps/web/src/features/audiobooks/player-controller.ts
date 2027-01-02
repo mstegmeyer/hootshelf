@@ -146,6 +146,8 @@ export function createPlayer({
   let pausedAt: number | null = null;
   /** The furthest place heard before going back after a pause: what is saved until it is passed. */
   let heardTo: number | null = null;
+  /** Where a move began, while a slider is still being dragged. */
+  let movedFrom: number | null = null;
   let ownPlace: OwnPlace | null = null;
   let saving: Promise<void> = Promise.resolve();
   /** The play that waits to hear of a newer place, until something else happens. */
@@ -337,8 +339,7 @@ export function createPlayer({
   /** Saves the place now. */
   const save = () => void savePlace(placeHeard());
 
-  /** Moves to a time; `save: false` while a scrubber is still being dragged. */
-  const seek = (target: number, options?: { save?: boolean }) => {
+  const move = (target: number, options?: { save?: boolean }) => {
     const { loaded, isPlaying, sleep } = state.get();
     if (!loaded) return;
     const { line } = loaded;
@@ -364,10 +365,58 @@ export function createPlayer({
     save();
   };
 
+  const takeProgressBack = () => {
+    const { loaded } = state.get();
+    const from = movedFrom;
+    movedFrom = null;
+    // Started over from its end, the book has been heard all the same.
+    if (!loaded || from === null || from >= loaded.line.duration) return;
+    const to = time.get();
+    if (to >= from) return;
+    const { book, line } = loaded;
+    const date = todayIso(new Date(now()));
+    void calls
+      .takeProgressBack({
+        ...{ bookId: book.id, date, from, to },
+        duration: line.duration,
+      })
+      .catch(() => {});
+  };
+
+  /**
+   * Moves to a time, and the progress with it; `save: false` while a scrubber
+   * is still being dragged.
+   */
+  const seek = (target: number, options?: { save?: boolean }) => {
+    movedFrom ??= placeHeard();
+    move(target, options);
+    if (options?.save !== false) takeProgressBack();
+  };
+
+  /** Takes an audiobook to a place chosen outside of the player, open or not. */
+  const moveBook = (
+    book: {
+      id: string;
+      duration: number | null;
+      audiobookFileId: string | null;
+    },
+    at: number,
+  ) => {
+    if (state.get().loaded?.book.id === book.id) {
+      move(at);
+      return;
+    }
+    const { audiobookFileId: fileId, duration } = book;
+    if (!fileId || !duration) return;
+    storage.setItem(chosenKey, `${fileId} ${at}`);
+    const body = placeBody(at, duration, now());
+    void calls.savePlace({ fileId, body }).catch(() => {});
+  };
+
   /** Goes a little before a bookmark's moment. */
   const jumpToMark = (at: number, leadMs = markLeadMs) => {
     const from = state.get().backTo ?? time.get();
-    seek(at - leadMs);
+    move(at - leadMs);
     update({ backTo: from });
   };
 
@@ -694,8 +743,13 @@ export function createPlayer({
     pause,
     toggle: () => (state.get().isPlaying ? pause() : play()),
     seek,
+    moveBook,
     jumpToMark,
-    save,
+    /** Saves the place a scrubber was dragged to. */
+    save: () => {
+      save();
+      takeProgressBack();
+    },
     skipBack: () => seek(time.get() - settings.get().skipBack * 1000),
     skipForward: () => seek(time.get() + settings.get().skipForward * 1000),
     jumpToChapter: (index: number) =>

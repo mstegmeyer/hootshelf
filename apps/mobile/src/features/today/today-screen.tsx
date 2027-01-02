@@ -21,6 +21,7 @@ import { useSession } from "../session/session.ts";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { pageMargin } from "../shell/layout.ts";
 import { useIsBeside, usePaneWidth } from "../shell/pane-width.tsx";
+import { usePageSides } from "../shell/side-space.tsx";
 import { useLightStatusBar } from "../shell/status-bar.ts";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { NotLoaded } from "../sync/not-loaded.tsx";
@@ -85,8 +86,9 @@ function Today() {
   const { refreshing, onRefresh } = usePullToRefresh();
   // iOS keeps the scrolled page clear of the status bar and the tab bar itself.
   const headTop = process.env.EXPO_OS === "ios" ? 0 : top;
+  const sides = usePageSides();
   // White over the head, and the system's choice everywhere else. Beside a
-  // book the status bar is over both, so the head begins below it.
+  // book the two pages decide it together, see `TwoPane`.
   useLightStatusBar(isFocused && !isBeside && !isPast);
 
   return (
@@ -95,30 +97,33 @@ function Today() {
       <ScrollView
         {...aboveKeyboard}
         {...scroll}
+        style={{ marginLeft: -sides.left, marginRight: -sides.right }}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom: 32 + inset }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={isBeside ? undefined : lightColors.white}
+            tintColor={lightColors.white}
           />
         }
       >
         <View
-          style={isBeside && { marginTop: headTop }}
           onLayout={({ nativeEvent }: LayoutChangeEvent) =>
             setHeadHeight(nativeEvent.layout.height)
           }
         >
-          <Hero
-            items={items}
-            width={width}
-            isBeside={isBeside}
-            top={isBeside ? 0 : headTop}
-          />
+          <Hero items={items} width={width} top={headTop} isPast={isPast} />
         </View>
-        <View style={styles.sheet}>
+        <View
+          style={[
+            styles.sheet,
+            {
+              paddingLeft: sides.left + pageMargin,
+              paddingRight: sides.right + pageMargin,
+            },
+          ]}
+        >
           <OutOfReach />
           <NeedsYou />
           <GoalCard />
@@ -160,7 +165,6 @@ const themedStyles = themed((colors) =>
       gap: 24,
       marginTop: -24,
       paddingTop: 24,
-      paddingHorizontal: pageMargin,
       borderTopLeftRadius: corners.sheet,
       borderTopRightRadius: corners.sheet,
       backgroundColor: colors.surface,

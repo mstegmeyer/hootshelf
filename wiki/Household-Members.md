@@ -5,7 +5,8 @@ there is no public sign-up: an admin adds everyone else under
 **Settings → Household** ("Add someone"): enter a name and an e-mail address. A
 password is made for them, or you choose it yourself, and the page shows the
 sign-in details to send them once. The password is not kept anywhere, and each
-person can change it in the web app under **Settings → You**.
+person can change it under **Settings → You** in the web app, or behind their
+picture on **Today** in the phone apps.
 
 Everything in the library is shared by the household: books, copies, places
 and loans. Reading status, progress and statistics are kept per person, but they
@@ -33,7 +34,7 @@ There, and in the browser under **Household**, an admin can
   [API keys](Assistants-and-Scripts.md) keep working unless you turn on **Also
   revoke app passwords and API keys**),
 - make a member an admin, or remove the admin role (the last admin stays one),
-- choose the language new users start with in the web app (everyone can change
+- in the browser, choose the language new users start with (everyone can change
   their own, see [Appearance and languages](Appearance-and-Languages.md)),
 - remove a user: they can no longer sign in, and their account is deleted with
   reading history, stars, notes, bookmarks and wishlist. The books in the

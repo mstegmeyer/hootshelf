@@ -338,7 +338,7 @@ const progressParent = (db: LocalDb, userId: string, bookId: string) =>
       affectsProgress[c.kind] && "bookId" in c.refs && c.refs.bookId === bookId,
   );
 
-type ProgressInput = {
+export type ProgressInput = {
   bookId: string;
   date: string;
   pageCount?: number;
@@ -1353,6 +1353,9 @@ const isOfLoan = (c: Change, loanId: string) =>
   (c.kind === "lend" || c.kind === "return" || c.kind === "editLoan") &&
   c.refs.loanId === loanId;
 
+const isLendWaiting = (db: LocalDb, loanId: string) =>
+  waiting(db).some((c) => c.kind === "lend" && c.refs.loanId === loanId);
+
 /**
  * Takes a loan back out of the queue as long as the server cannot have heard of
  * it, with what was changed about it since and the person it made up. False
@@ -1409,11 +1412,30 @@ export async function undoLend(
   if (forgetLend(db, loanId)) return "undone";
   await server.sync();
   if (hasEnded()) return "returned";
-  if (waiting(db).some((c) => c.kind === "lend" && c.refs.loanId === loanId)) {
+  if (isLendWaiting(db, loanId)) {
     return "needs-server";
   }
   await server.remove(loanId);
   return "undone";
+}
+
+/**
+ * Deletes the entry of the loan `loanId`, ended or not. A lend the server
+ * cannot have heard of is only taken out of the queue; one that may be on its
+ * way is sent first, as for `undoLend`. False if it still waits after that.
+ */
+export async function deleteLoan(
+  db: LocalDb,
+  loanId: string,
+  server: Parameters<typeof undoLend>[2],
+): Promise<boolean> {
+  if (forgetLend(db, loanId)) return true;
+  if (isLendWaiting(db, loanId)) {
+    await server.sync();
+    if (isLendWaiting(db, loanId)) return false;
+  }
+  await server.remove(loanId);
+  return true;
 }
 
 /** Marks a lent or borrowed loan returned on `endedOn`. */

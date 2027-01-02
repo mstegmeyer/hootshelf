@@ -1,18 +1,12 @@
-import {
-  audiobookOnly,
-  clock,
-  outrankedBy,
-  percent,
-  toIsoDate,
-} from "@hootshelf/core";
+import { audiobookOnly, clock, percent, toIsoDate } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { getBook } from "../../data/library.ts";
+import { logPlace } from "../../data/move-place.ts";
 import {
   isRemovableEntry,
-  logProgress,
   type RefusalCode,
   removeProgress,
 } from "../../data/queue.ts";
@@ -23,6 +17,7 @@ import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Rows } from "../books/section.tsx";
+import { moveAudiobook } from "../player/player-session.ts";
 import { useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
 import {
@@ -55,8 +50,7 @@ export function ProgressSheet() {
     page?: string;
     time?: string;
   }>();
-  // The keyboard would push the sentence on why such a place does not count, and
-  // the place itself, out of sight.
+  // What was typed or stepped to already needs no keyboard.
   const filledIn = page !== undefined || time !== undefined;
   const { t } = useTranslation(["reading", "common"]);
   const format = useFormat();
@@ -94,7 +88,6 @@ export function ProgressSheet() {
   const [date, setDate] = useState(() => toIsoDate(new Date()));
   const [refusal, setRefusal] = useState<string | null>(null);
   const [entriesOpen, setEntriesOpen] = useState(false);
-  const [noted, setNoted] = useState(false);
   if (!book) return null;
 
   const pageCount = book.pageCount ?? (Number(totalPages) || undefined);
@@ -124,8 +117,8 @@ export function ProgressSheet() {
     } else {
       refused = saveChange((db, actor) =>
         inTime
-          ? logProgress(db, actor, { bookId, date, time: newTime ?? 0 })
-          : logProgress(db, actor, {
+          ? logPlace(db, actor, { bookId, date, time: newTime ?? 0 })
+          : logPlace(db, actor, {
               bookId,
               date,
               page: reached,
@@ -134,6 +127,10 @@ export function ProgressSheet() {
       );
       // The last page finishes the book too.
       const saved = getMyReading(localDb, userId, bookId)?.current;
+      // Not for a day that others have followed since.
+      if (!refused && newTime !== null && inTime && saved?.time === newTime) {
+        moveAudiobook(bookId, newTime);
+      }
       opened =
         !refused && current?.status === "reading" && saved?.status === "read";
       if (opened && saved) {
@@ -164,28 +161,6 @@ export function ProgressSheet() {
       : book.pageCount
         ? t("pageOf", { page: entry.page, total: book.pageCount })
         : t("page", { page: entry.page });
-
-  // A lower page than one already logged that day saves, but does not count.
-  const outranked =
-    !beyondEnd &&
-    !beyondLastPage &&
-    (inTime ? newTime !== null : newPage !== "")
-      ? outrankedBy(
-          entries,
-          {
-            date,
-            page: inTime ? null : reached,
-            time: inTime ? newTime : null,
-          },
-          { pageCount: pageCount ?? null, duration },
-        )
-      : undefined;
-  // The note points at the list, so it opens it. It stays open when the note
-  // goes, as that happens by removing an entry from it.
-  if (noted !== !!outranked) {
-    setNoted(!!outranked);
-    if (outranked) setEntriesOpen(true);
-  }
 
   return (
     <SheetContent
@@ -299,14 +274,6 @@ export function ProgressSheet() {
         onChange={setDate}
         maximumDate={toIsoDate(new Date())}
       />
-      {outranked ? (
-        <Text style={styles.progressText}>
-          {t("progress.outranked", {
-            place: placeOf(outranked),
-            date: format.day(outranked.date),
-          })}
-        </Text>
-      ) : null}
       {entries.length > 0 ? (
         <View style={[styles.entries, entriesOpen && styles.entriesOpen]}>
           <Pressable

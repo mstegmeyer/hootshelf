@@ -10,8 +10,9 @@ one to try.
 
 ## Searching for a line
 
-- **In all audiobooks:** search the [Library](Library-and-Places.md). From three
-  letters on, lines are listed under **In audiobooks**, below the books.
+- **In all audiobooks:** search in **Find or add** (phone apps: **Find**), see
+  [Library and places](Library-and-Places.md). From three letters on, lines are
+  listed under **In audiobooks**, below the books.
 - **In one audiobook, in the browser:** open the large
   [player](Listening.md) and type into **Search for a line** above the
   transcript, or choose
@@ -26,7 +27,7 @@ were" takes you back. Searching all audiobooks needs a connection. In one
 audiobook, the phone apps look in the lines they already have, so a downloaded
 audiobook can be searched without one.
 
-![The Library's search with lines found in an audiobook](images/library-lines.webp)
+![A search with lines found in an audiobook](images/library-lines.webp)
 
 Names and invented words are often misheard, so search for the ordinary words
 around them. Some limits:

@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { maxReviewNote } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
@@ -705,6 +707,33 @@ describe("a long import", () => {
       rows: [{ index: 0, action: "create", isNew: true }],
     });
     expect(applied.body.createdBooks).toBe(1);
+    expect(db.select().from(book).all()).toHaveLength(2);
+  });
+
+  it("creates it once when a first try stopped half way", async () => {
+    const { db, clock, paths, call } = await setup();
+    await call("/books", "POST", {
+      title: "Dune",
+      authors: ["Mara"],
+      copy: {},
+    });
+    const { body } = await call("/imports/reading", "POST", {
+      csv: csvOf(["Dune"]),
+    });
+    const preview = join(paths.readingImportsDir, `${body.id}.json`);
+    const before = readFileSync(preview);
+    const apply = () =>
+      call(`/imports/reading/${body.id}/apply`, "POST", {
+        rows: [{ index: 0, action: "create", isNew: true }],
+      });
+    clock.advance(60_000);
+    await apply();
+    // The server stopped before it removed the preview.
+    writeFileSync(preview, before);
+    expect((await apply()).body).toMatchObject({
+      createdBooks: 0,
+      createdReadings: 0,
+    });
     expect(db.select().from(book).all()).toHaveLength(2);
   });
 

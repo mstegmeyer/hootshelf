@@ -1,8 +1,15 @@
-import { router, useNavigation, usePathname, useRoute } from "expo-router";
-import { type ReactNode, useEffect } from "react";
+import {
+  router,
+  useIsFocused,
+  useNavigation,
+  usePathname,
+  useRoute,
+} from "expo-router";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { corners } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { bookHref } from "../books/book-href.ts";
 import { BookPage } from "../books/book-screen.tsx";
@@ -20,11 +27,23 @@ import {
   pageMargin,
   twoPaneMinWidth,
 } from "./layout.ts";
+import { PaneRoomProvider } from "./pane-room.ts";
 import {
   BesideProvider,
   PaneWidthProvider,
   usePaneWidth,
 } from "./pane-width.tsx";
+import {
+  PageSidesProvider,
+  useHasSideBar,
+  usePageSides,
+} from "./side-space.tsx";
+import { useLightStatusBar } from "./status-bar.ts";
+
+/** The iPad's navigation bar, in which the tabs stand, below the status bar. */
+const padBarHeight = 54;
+/** The space around a book that lies beside the list. */
+const cardMargin = 12;
 
 /**
  * A list of books on a tab: where the window is wide enough, its list stays on
@@ -41,45 +60,82 @@ export function TwoPane({
   const width = usePaneWidth();
   const wide = width >= twoPaneMinWidth;
   const { left, top } = useSafeAreaInsets();
-  // Today hides the navigation bar, which on Android keeps a pane's page clear
-  // of the status bar.
-  const paneTop =
-    tab === "today" && process.env.EXPO_OS === "android" ? top : 0;
   const listWidth = listPaneWidth(
     useWindowDimensions().width,
     besideMargin(left, pageMargin),
   );
+  const ownWidth = wide ? listWidth : width;
   const bookId = useChosenBook(tab);
   useKeepPlace(tab, wide, bookId);
+  const sides = usePageSides();
+  const [listRoom, setListRoom] = useState<string | null>(null);
+  const [bookRoom, setBookRoom] = useState<string | null>(null);
+  // A side bar holds the clock, and lies over the book alone.
+  const hasSideBar = useHasSideBar();
+  const isIos = process.env.EXPO_OS === "ios";
+  useLightStatusBar(
+    useIsFocused() && wide && (hasSideBar ? bookRoom : listRoom) !== null,
+  );
+  // What lies above both panes: the clock, and below it the iPad's tabs, which
+  // Today's safe area has in it. Android's pages start below their own bar.
+  const above =
+    tab === "today" ? top : isIos && !hasSideBar ? top + padBarHeight : 0;
 
   return (
     <BesideProvider value={wide}>
       <View style={styles.row}>
         {/* The list stays mounted when the window crosses the width, which
-          keeps its scroll position and search. */}
-        <PaneWidthProvider value={wide ? listWidth : width}>
-          <View style={wide ? { width: listWidth } : styles.fill}>
-            {children}
-          </View>
-        </PaneWidthProvider>
+          keeps its scroll position and search. Its width is always set: on a
+          folded iPhone Duo it kept the one of before when it was to fill the
+          space instead. */}
+        <PaneRoomProvider value={setListRoom}>
+          <PageSidesProvider value={wide ? { ...sides, right: 0 } : sides}>
+            <PaneWidthProvider value={ownWidth}>
+              <View style={{ width: ownWidth }}>{children}</View>
+            </PaneWidthProvider>
+          </PageSidesProvider>
+        </PaneRoomProvider>
         {wide && (
           <>
-            <View style={styles.divider} />
-            <PaneWidthProvider value={width - listWidth - 1}>
-              <View style={[styles.fill, { paddingTop: paneTop }]}>
-                {bookId ? (
-                  <BookPage
-                    key={bookId}
-                    id={bookId}
-                    inPane
-                    onLeave={() => chooseBook(tab, null)}
-                  />
-                ) : (
-                  <Placeholder />
-                )}
-              </View>
-            </PaneWidthProvider>
+            {hasSideBar && <View style={styles.divider} />}
+            <PaneRoomProvider value={setBookRoom}>
+              <PageSidesProvider value={{ ...sides, left: 0 }}>
+                <PaneWidthProvider
+                  value={width - listWidth - (hasSideBar ? 1 : 2 * cardMargin)}
+                >
+                  <View
+                    style={[
+                      styles.fill,
+                      !hasSideBar &&
+                        bookId && [
+                          styles.card,
+                          { marginTop: above + cardMargin },
+                        ],
+                    ]}
+                  >
+                    {bookId ? (
+                      <BookPage
+                        key={bookId}
+                        id={bookId}
+                        inPane
+                        isCard={!hasSideBar}
+                        onLeave={() => chooseBook(tab, null)}
+                      />
+                    ) : (
+                      <Placeholder />
+                    )}
+                  </View>
+                </PaneWidthProvider>
+              </PageSidesProvider>
+            </PaneRoomProvider>
           </>
+        )}
+        {/* The top belongs to the list, also above the book beside it. */}
+        {wide && !hasSideBar && listRoom && (
+          <View
+            pointerEvents="none"
+            style={[styles.top, { height: above, backgroundColor: listRoom }]}
+          />
         )}
       </View>
     </BesideProvider>
@@ -128,6 +184,18 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     row: { flex: 1, flexDirection: "row" },
     fill: { flex: 1 },
+    top: { position: "absolute", top: 0, left: 0, right: 0 },
+    // It lies beside the list and goes on below the window's lower edge.
+    card: {
+      marginHorizontal: cardMargin,
+      borderTopLeftRadius: corners.sheet,
+      borderTopRightRadius: corners.sheet,
+      borderCurve: "continuous",
+      borderWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: 0,
+      borderColor: colors.border,
+      overflow: "hidden",
+    },
     divider: {
       width: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,

@@ -4,13 +4,9 @@ export default {
   share: "Condividi lista",
   heading: "Lista dei desideri di {{name}}",
   dialog: {
-    lead: "Chi ha il link vede la tua lista dei desideri anche senza account.",
-    surprise:
-      "Gli altri possono segnare cosa comprano. Tu non saprai cosa, quindi non aprire tu il link.",
     homeOnly:
       "Sembra che questo indirizzo funzioni solo in casa. Chi è fuori dalla tua rete non può aprirlo.",
     linkLabel: "Link alla tua lista dei desideri",
-    create: "Crea link",
     createFailed: "Impossibile creare il link. Riprova.",
     copyText: "Copia come testo",
     sendText: "Invia come testo",
@@ -32,11 +28,6 @@ export default {
     title: "Creare un nuovo link?",
     text: "Il vecchio link smetterà di funzionare per tutte le persone a cui l’hai inviato. I libri già presi restano segnati.",
     action: "Crea un nuovo link",
-  },
-  switchOff: {
-    title: "Disattivare il link?",
-    text: "Nessuno potrà più usarlo per aprire la tua lista dei desideri. Per chi vive con te, i libri già presi restano segnati.",
-    action: "Disattiva link",
   },
   preview: {
     open: "Aperta a chiunque abbia il link",
@@ -94,7 +85,6 @@ export default {
     hint: "Segna un libro che vuoi regalare, così nessuno lo compra due volte. Nessuno vede cosa è segnato nella propria lista.",
     count_one: "{{count}} libro",
     count_other: "{{count}} libri",
-    empty: "Nessun’altra persona in casa ha un libro nella lista dei desideri.",
     notLoaded: "Impossibile caricare le liste dei desideri.",
     offline:
       "Sei offline. Connettiti al server per vedere cosa è già preso e per segnare un libro.",

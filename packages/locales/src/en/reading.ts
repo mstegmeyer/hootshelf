@@ -30,11 +30,6 @@ const reading = {
   abandonedToast: {
     marked: "Gave up “{{title}}”",
   },
-  notSavedToast: {
-    message:
-      "Not saved for “{{title}}”: {{place}}. An entry from today is further on.",
-    openBook: "Open book",
-  },
   format: {
     question: "How did you read it?",
     readAs: "Read as",
@@ -45,7 +40,6 @@ const reading = {
     stars: "{{rating}} of 5 stars",
     note: "Note",
     noteAndDates: "Note, format and dates",
-    dateUnknown: "Date not known",
     visible: "Your rating and note are visible to everyone in the household.",
   },
   book: {
@@ -130,17 +124,12 @@ const reading = {
       "This book has {{count}} pages. If your edition has more, change the page count under Edit details.",
     date: "Read on",
     finished: "I finished the book",
-    outranked:
-      "{{place}} on {{date}} stays your progress, as it is later or further on. Remove it below to log less.",
     entries: "Logged so far",
     entriesHint: "Remove a wrong entry, then log the right one.",
     entryCount_one: "{{count}} entry",
     entryCount_other: "{{count}} entries",
     removeEntry: "Remove {{place}} on {{date}}",
     entryRemoved: "{{place}} removed",
-  },
-  finishDate: {
-    date: "Finished on",
   },
   refused: {
     notReading: "You are not reading this book any more.",
@@ -154,16 +143,6 @@ const reading = {
     notFinished: "The book is no longer marked as read.",
     endsBeforeStart: "The end date cannot be before the start date.",
   },
-  tabs: {
-    label: "Reading lists",
-    reading: "Reading",
-    want: "Want to read",
-    finished: "Finished",
-    abandoned: "Abandoned",
-  },
-  current: {
-    title: "Currently reading",
-  },
   want: {
     title: "Want to read",
     borrowed: "Borrowed",
@@ -175,14 +154,10 @@ const reading = {
     empty: "Your wishlist is empty.",
   },
   finished: {
-    title: "Finished",
-    undated: "No date",
     inLibrary: "In the library",
     empty: "No books finished in {{year}}.",
   },
   abandoned: {
-    title: "Abandoned",
-    stopped: "Stopped",
     pickUp: "Pick up again",
   },
   changeEntry: "Change your entry",

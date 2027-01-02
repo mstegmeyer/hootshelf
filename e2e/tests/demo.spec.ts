@@ -138,16 +138,16 @@ test("shows wishlist links as on, and nobody can turn them off", async ({
   await expect(page.getByRole("switch")).toBeDisabled();
 });
 
-test("shows the demo library without first steps", async ({ page }) => {
+test("shows the demo library without the ways to begin", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Sign in as Mara" }).click();
   await expect(page).toHaveURL(/\/today$/);
   await page.goto("/library");
   await expect(page.getByText("Dune").first()).toBeVisible();
   await expect(page.getByRole("button", { name: /^Sort/ })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Get started" })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByRole("heading", { name: "Your shelves are waiting" }),
+  ).toHaveCount(0);
 });
 
 test("shows Mara in the middle of an audiobook", async ({ page }) => {

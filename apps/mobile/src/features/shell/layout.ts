@@ -4,8 +4,12 @@
  * window and a folded phone get the phone's layout.
  */
 
-/** From this width a tab shows its list and the chosen book side by side. */
-export const twoPaneMinWidth = 660;
+/**
+ * From this width a tab shows its list and the chosen book side by side. An
+ * iPad mini and an unfolded iPhone Duo are narrower when they stand upright:
+ * half of them is less than a phone has.
+ */
+export const twoPaneMinWidth = 800;
 
 /** From this width a book's page puts its sections in two columns. */
 export const twoColumnMinWidth = 720;
@@ -43,6 +47,23 @@ export const sheetMargin = 20;
  */
 export function besideMargin(inset: number, margin: number): number {
   return Math.max(0, inset - margin);
+}
+
+/** Below the clock, where iPadOS puts a card that has no room above the keyboard. */
+const highestCardTop = 42;
+
+/**
+ * How much of an iPad's card the keyboard covers. iPadOS centres the card in
+ * the space above the keyboard, and one that is taller stands at the top.
+ */
+export function coveredOfCard(
+  card: number,
+  keyboard: number,
+  window: number,
+): number {
+  return keyboard > 0
+    ? Math.max(0, highestCardTop + card - (window - keyboard))
+    : 0;
 }
 
 /** How far such a side reaches into a `readableColumn` in a window this wide. */

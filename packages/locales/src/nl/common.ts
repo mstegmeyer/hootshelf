@@ -16,19 +16,16 @@ export default {
   },
   account: {
     menu: "Account: {{name}}",
-    language: "Taal",
     languageAuto: "Automatisch (zoals de browser)",
     appearance: "Weergave",
     appearanceAuto: "Automatisch",
     appearanceLight: "Licht",
     appearanceDark: "Donker",
-    users: "Gebruikers",
     connectPhone: "Telefoon koppelen",
     signOut: "Uitloggen",
     signOutFailed: "Uitloggen is mislukt. Je bent nog ingelogd.",
-  },
-  pages: {
-    empty: "Hier staat nog niets.",
+    signOutAnyway: "Toch uitloggen?",
+    signOutStops: "Hier loopt nog: {{what}}. Uitloggen stopt dit.",
   },
   form: {
     name: "Naam",

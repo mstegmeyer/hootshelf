@@ -1,8 +1,8 @@
-import { actionTimes, todayIso } from "@hootshelf/core";
+import { actionTimes } from "@hootshelf/core";
 import { useSyncExternalStore } from "react";
 import type { LoanItem } from "../../data/loans.ts";
 import { editLoan, type RefusalCode } from "../../data/queue.ts";
-import { moreTime, stillGiven } from "../../data/today.ts";
+import { stillGiven } from "../../data/today.ts";
 import { subscribe as onDataChange } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
 import { keptLoans } from "../people/open-loans.ts";
@@ -79,22 +79,39 @@ export function offerUndo(
   }, actionTimes.undo);
 }
 
+const putOff = (loanId: string, dueOn: string | null) =>
+  saveChange((db, actor) => editLoan(db, actor, { loanId, dueOn }));
+
 /** Returns why the phone refused it, or null. */
 export function giveMoreTime(
   loan: LoanItem,
-  weeks: 1 | 2 | 4,
+  dueOn: string,
 ): RefusalCode | null {
-  const dueOn = moreTime(todayIso(), weeks);
   // Kept first, or the card would be gone between the change and the offer.
   keptLoans.today.keep(loan.id);
-  const refused = saveChange((db, actor) =>
-    editLoan(db, actor, { loanId: loan.id, dueOn }),
-  );
+  const refused = putOff(loan.id, dueOn);
   if (refused) {
     keptLoans.today.release(loan.id);
     return refused;
   }
   offerUndo(loan.id, loan.dueOn, dueOn);
+  return null;
+}
+
+/**
+ * The same on a book's page, which has no card to keep: `tell` says so and
+ * offers `undo`, which says false once the loan was changed elsewhere.
+ */
+export function giveMoreTimeOnPage(
+  loan: LoanItem,
+  dueOn: string,
+  tell: (undo: () => boolean) => void,
+): RefusalCode | null {
+  const refused = putOff(loan.id, dueOn);
+  if (refused) return refused;
+  tell(
+    () => stillGiven(localDb, loan.id, dueOn) && !putOff(loan.id, loan.dueOn),
+  );
   return null;
 }
 

@@ -35,17 +35,12 @@ export default {
     pages_other: "{{value}} pagina’s",
   },
   perYear: {
-    title: "Uitgelezen boeken per jaar",
     allTime_one: "In totaal {{count}} boek.",
     allTime_other: "In totaal {{count}} boeken.",
     untilToday: "{{year}} telt tot en met vandaag, {{date}}.",
   },
   byFormat: {
-    title: "Per uitvoering",
     none: "Niet opgegeven",
-  },
-  byGenre: {
-    title: "Per genre",
   },
   goal: {
     title: "Leesdoel",

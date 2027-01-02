@@ -138,7 +138,7 @@ function People() {
           </View>
         )}
         {faces.length > 0 && (
-          <Section title={t("phone-people:house")}>
+          <Section title={t("people:home.title")}>
             <Faces people={faces} />
           </Section>
         )}

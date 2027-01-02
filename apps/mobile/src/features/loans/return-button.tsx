@@ -68,7 +68,7 @@ export function ReturnButton({
     <View style={styles.place}>
       <ActionButton
         action={action}
-        words={{ idle: t("markReturned"), done: t("returned") }}
+        words={{ idle: t("itsBack"), done: t("returned") }}
         about={loan.book.title}
         variant="secondary"
       />

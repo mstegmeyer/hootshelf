@@ -423,3 +423,37 @@ test("bookmarking a moment of an audiobook and jumping to it", async ({
     controls.getByRole("button", { name: "Back to where you were" }),
   ).toBeHidden();
 });
+
+test("a bookmark whose audiobook does not load says so", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, "Two Files", [
+    "01 one.mp3",
+    "02 two.mp3",
+  ]);
+  const [audio] = book.files;
+  const tracks = await page.request.get(`/api/v1/files/${audio?.id}/tracks`);
+  const { duration } = (await tracks.json()) as { duration: number };
+  const made = await page.request.put(`/api/v1/marks/${crypto.randomUUID()}`, {
+    data: {
+      bookId: book.id,
+      format: "audio",
+      locator: JSON.stringify({ title: "1", time: 1000 }),
+      time: 1000,
+      duration,
+    },
+  });
+  expect(await made.text()).toContain(book.id);
+  await page.route("**/api/v1/files/*/tracks", (route) => route.abort());
+  await page.goto(`/books/${book.id}`);
+  await page
+    .getByRole("region", { name: "Highlights and bookmarks" })
+    .getByRole("button", { name: /0:00:01/ })
+    .click();
+  // A lost connection is tried again a few times first.
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(1, {
+    timeout: 15_000,
+  });
+});

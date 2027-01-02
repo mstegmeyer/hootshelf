@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { december, expect, setupAdmin, stopClock, test } from "../fixtures.ts";
 import { toasts } from "../toast.ts";
 
@@ -19,9 +19,17 @@ const upload = (page: Page, rows: string[]) =>
     buffer: Buffer.from([goodreadsHeader, ...rows].join("\n"), "utf8"),
   });
 
-/** Leaves every row waiting for the catalogues, which counts as ready. */
-const silenceCatalogues = (page: Page) =>
-  page.route("**/api/v1/imports/reading/*/lookup", () => {});
+/**
+ * Leaves every row waiting for the catalogues, which counts as ready. Returns
+ * what ends the lookups held so far: a reload would let them through.
+ */
+const silenceCatalogues = async (page: Page) => {
+  const held: Route[] = [];
+  await page.route("**/api/v1/imports/reading/*/lookup", (route) => {
+    held.push(route);
+  });
+  return () => Promise.all(held.splice(0).map((route) => route.abort()));
+};
 
 const group = (page: Page, name: RegExp | string) =>
   page.getByRole("region", { name });
@@ -144,7 +152,7 @@ test("a long list is drawn in parts and its choices survive a reload", async ({
   page,
 }) => {
   await setupAdmin(page);
-  await silenceCatalogues(page);
+  const endLookups = await silenceCatalogues(page);
   await page.goto("/settings/reading-import");
   await upload(
     page,
@@ -167,6 +175,7 @@ test("a long list is drawn in parts and its choices survive a reload", async ({
   await expect(
     page.getByRole("button", { name: "Import 59 reads" }),
   ).toBeVisible();
+  await endLookups();
   await page.reload();
   await expect(
     page.getByRole("button", { name: "Import 59 reads" }),

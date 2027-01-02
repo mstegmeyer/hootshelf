@@ -18,6 +18,8 @@ import { useToday } from "../../lib/use-today";
 import { BookCover } from "../books/book-cover";
 import { heldBook } from "../books/removal";
 import { useFind } from "../find/use-find";
+import { summaryQuery } from "../library/queries";
+import { WaysToBegin } from "../library/ways-to-begin";
 import { useIsCleared } from "../reading/clear-status";
 import { currentQuery, type ReadingItem } from "../reading/queries";
 import { statisticsQuery } from "../statistics/queries";
@@ -82,11 +84,12 @@ export function TodayPage() {
     enabled: !!userId,
   });
   const loans = useNeeds().queries;
+  const summary = useQuery(summaryQuery);
   const isCleared = useIsCleared();
   const { has } = useHeld();
   // These push the buttons around when they come, and a tap at that moment
   // would be lost: nothing shows until all are there or have failed once.
-  const isSettling = [current, stats, ...loans].some(
+  const isSettling = [current, stats, summary, ...loans].some(
     (query) => query.isLoading && query.failureCount === 0,
   );
   const items = current.data?.items.filter(
@@ -95,6 +98,7 @@ export function TodayPage() {
   );
   const stage = useStageBook(items);
   const { shown } = stage;
+  const isNew = !shown && summary.data?.known === 0;
   const [moving, setMoving] = useState<string[]>([]);
   useRoom(current.isPending ? undefined : toneOf(shown?.book.coverUrl ?? null));
 
@@ -150,6 +154,8 @@ export function TodayPage() {
               }
             />
           </div>
+        ) : isNew ? (
+          <WaysToBegin />
         ) : (
           items && <NothingOpen onStart={(id) => stage.choose(id, true)} />
         )}

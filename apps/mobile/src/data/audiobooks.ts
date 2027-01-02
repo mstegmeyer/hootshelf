@@ -1,9 +1,19 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { audioChapter, audioTrack, bookFile, type LocalDb } from "./schema.ts";
 
 export function extensionOf(path: string) {
   const dot = path.lastIndexOf(".");
   return dot < 0 ? "" : path.slice(dot + 1).toLowerCase();
+}
+
+/** The audiobook of a book from the local copy; `null` when it has none. */
+export function audiobookOf(db: LocalDb, bookId: string) {
+  const file = db
+    .select({ id: bookFile.id })
+    .from(bookFile)
+    .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, "audio")))
+    .get();
+  return file ? getAudiobook(db, file.id) : null;
 }
 
 /** An audiobook's tracks and chapters from the local copy, as `GET /files/{fileId}/tracks` lists them (without the track addresses); `size` is the file's, `ext` the track's file name extension. */

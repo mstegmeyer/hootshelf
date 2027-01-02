@@ -8,7 +8,7 @@ already, the card asks which one it is: one of yours, or another book. **Enter a
 hand** opens the same card with fields for title and authors; the rest of the details and the
 cover are under "More". **Upload files** and **Upload a folder** in the window take e-books and
 audiobooks, and you can also drop them anywhere on the page. In the phone app, the tab
-**Find** offers **Scan a stack**, **Add an e-book or audiobook file** and **Enter
+**Find** offers **Scan a stack**, **Add an e-book file** and **Enter
 a book by hand**, and what you type there is also looked up in the catalogues. Search
 results show publisher, binding and language, on the web also the ISBN, and mark
 books you already have. Title, authors, cover, genre, binding and series come
@@ -18,12 +18,11 @@ from Google Books if you set an API key (see
 
 <img src="images/phone-add.webp" width="32%" alt="Adding a book by its ISBN on a phone, with genre and format filled in">
 
-- "This book is" says where the book belongs (in the phone app: "It is ours",
-  "Borrowed" or "Wishlist"). **In our library** puts a copy on
-  a shelf. **Borrowed** takes the person it comes from and, if you like, the day
-  it goes back; the book is listed under [Loans](Loans.md), not in your library.
-  **Reading list only** puts a book you do not have on your
-  [wishlist](Wishlist.md).
+- "This book is" says where the book belongs. **It is ours** puts a copy on a
+  shelf ("One more copy" when you have one already). **Borrowed** takes the
+  person it comes from and, if you like, the day it goes back; the book is
+  listed under [Loans](Loans.md), not in your library. **Wishlist** puts a book
+  you do not have on your [wishlist](Wishlist.md).
 - In the phone app, every book is added on the same short card, whether you
   found it, typed it in or took it from a file; the message afterwards has
   "Undo".

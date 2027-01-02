@@ -57,7 +57,6 @@ export default {
     "Dieses Hörbuch wurde ersetzt. Das neue wird im WLAN von selbst geladen, sobald der Player geschlossen ist. Danach kannst du diese Stelle abspielen.",
   readAlong: {
     action: "Transkript",
-    close: "Transkript schließen",
     back: "Zurück zur aktuellen Zeile",
     end: "Bis hierher transkribiert",
   },

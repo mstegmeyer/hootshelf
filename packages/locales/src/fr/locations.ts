@@ -3,9 +3,7 @@ import type { Translation } from "../types.ts";
 export default {
   title: "Emplacements",
   add: "Ajouter un emplacement",
-  addTitle: "Ajouter un emplacement",
   addInside: "Ajouter à l’intérieur",
-  addSubmit: "Ajouter",
   edit: "Renommer ou déplacer",
   renameNamed: "Renommer {{name}}",
   nameEmpty: "Un nom ne peut pas être vide.",
@@ -14,7 +12,6 @@ export default {
   inside: "Situé dans",
   topLevel: "Aucun, c’est un lieu à part entière",
   nowhere: "Aucun (nouveau lieu ou nouvelle pièce)",
-  newPlace: "Nouveau lieu…",
   find: "Chercher un lieu",
   findOrAdd: "Chercher ou ajouter un lieu",
   latest: "Utilisés récemment",

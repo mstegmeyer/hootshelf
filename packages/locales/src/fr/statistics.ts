@@ -35,17 +35,12 @@ export default {
     pages_other: "{{value}} pages",
   },
   perYear: {
-    title: "Livres terminés par an",
     allTime_one: "Au total : {{count}} livre.",
     allTime_other: "Au total : {{count}} livres.",
     untilToday: "L’année {{year}} est comptée jusqu’à aujourd’hui, {{date}}.",
   },
   byFormat: {
-    title: "Par format",
     none: "Non précisé",
-  },
-  byGenre: {
-    title: "Par genre",
   },
   goal: {
     title: "Objectif de lecture",

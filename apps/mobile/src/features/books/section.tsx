@@ -104,6 +104,9 @@ export function NoneBox({ text }: { text: string }) {
   );
 }
 
+/** As wide as `FileStatusIcon`, so that the titles of all rows line up. */
+export const rowIconWidth = 28;
+
 /** Shared styles for a row in `Rows` (copies, files). */
 export const rowStylesThemed = themed((colors) =>
   StyleSheet.create({
@@ -143,8 +146,7 @@ export const rowStylesThemed = themed((colors) =>
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     file: { columnGap: 12, paddingVertical: 8 },
-    // As wide as `FileStatusIcon`, so that the titles of all rows line up.
-    fileIcon: { width: 28, alignItems: "center" },
+    fileIcon: { width: rowIconWidth, alignItems: "center" },
     fileText: { flexGrow: 1, flexBasis: 90, gap: 2 },
     fileButtons: {
       flexShrink: 1,

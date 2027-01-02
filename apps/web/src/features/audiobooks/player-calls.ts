@@ -1,7 +1,8 @@
-import type { StampedSettings } from "@hootshelf/core";
+import { goesBackWithPlayer, type StampedSettings } from "@hootshelf/core";
 import { MutationObserver, type QueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
 import { bookQuery } from "../books/queries";
+import { logPlace } from "../reading/log-place";
 import { myReadingQuery, refreshReading } from "../reading/queries";
 import { ignoreUnlessUnauthorized } from "../reading/tracking";
 import type { ServerSettings } from "./player-settings";
@@ -40,7 +41,14 @@ export function playerCalls(queryClient: QueryClient) {
     },
   });
 
+  const reading = (bookId: string) =>
+    queryClient.fetchQuery({ ...myReadingQuery(bookId), ...fresh });
+
+  // One after the other, so that the last place is the one that stays.
+  const progressScope = { id: "player-progress" };
+
   const progress = new MutationObserver(queryClient, {
+    scope: progressScope,
     mutationFn: async ({
       bookId,
       date,
@@ -67,6 +75,35 @@ export function playerCalls(queryClient: QueryClient) {
         ignoreUnlessUnauthorized(error);
       }
       void refreshReading(queryClient);
+    },
+  });
+
+  /** Takes the progress back along with a player moved from `from`, if it goes along. */
+  const progressBack = new MutationObserver(queryClient, {
+    scope: progressScope,
+    mutationFn: async ({
+      bookId,
+      date,
+      from,
+      to,
+      duration,
+    }: {
+      bookId: string;
+      date: string;
+      from: number;
+      to: number;
+      duration: number;
+    }) => {
+      try {
+        const { current } = await reading(bookId);
+        if (current?.status !== "reading" || current.time === null) return;
+        if (!goesBackWithPlayer(current.time, from, to)) return;
+        const totals = { pageCount: null, duration };
+        await logPlace(bookId, { date, time: to }, totals);
+      } catch (error) {
+        ignoreUnlessUnauthorized(error);
+      }
+      await refreshReading(queryClient);
     },
   });
 
@@ -101,14 +138,14 @@ export function playerCalls(queryClient: QueryClient) {
         ...fresh,
         ...options,
       }),
-    reading: (bookId: string) =>
-      queryClient.fetchQuery({ ...myReadingQuery(bookId), ...fresh }),
+    reading,
     /** The status as the app knows it, without asking. */
     knownStatus: (bookId: string) =>
       queryClient.getQueryData(myReadingQuery(bookId).queryKey)?.current
         ?.status,
     savePlace: place.mutate,
     logProgress: progress.mutate,
+    takeProgressBack: progressBack.mutate,
   };
 }
 

@@ -9,8 +9,6 @@ export default {
   passwordChoose: "Choisir un nouveau mot de passe",
   passwordChange: "Modifier",
   title: "Compte",
-  nameTitle: "Nom",
-  nameSaved: "Votre nom a été modifié.",
   languageTitle: "Langue",
   languageIntro:
     "Elle s’applique dans tous les navigateurs où vous vous connectez. L’application mobile utilise la langue du téléphone.",
@@ -45,7 +43,6 @@ export default {
   opdsTitle: "Liseuses",
   ereadersIntro:
     "Sur votre liseuse, utilisez un mot de passe d’application, jamais votre vrai mot de passe.",
-  ereadersHelp: "Aide",
   opdsAddress: "Adresse du catalogue OPDS",
   opdsCopied: "Adresse du catalogue copiée",
   syncAddress: "Adresse de synchronisation KOReader",
@@ -96,7 +93,6 @@ export default {
   claudeCodeCopied: "Commande copiée",
   claudeCodeCopyFailed:
     "La commande n’a pas pu être copiée. Elle est sélectionnée : copiez-la vous-même.",
-  claudeCodeKey: "votre clé",
   mcpPublicHint:
     "Les applications de discussion n’accèdent à cette adresse que si elle est publique et utilise HTTPS.",
   mcpPrivacyHint:

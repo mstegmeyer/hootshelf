@@ -41,7 +41,7 @@ the catalogues for [what the files leave out](Audiobooks.md#what-the-files-leave
    server. Do not make `_import` the folder Libation saves to: what Hootshelf
    imports leaves that folder, and Libation would no longer find it there.
 2. Wait until everything is copied.
-3. In the web app, open **Settings → Files**, then **Look through them**.
+3. In the web app, open **Settings → Files**, then **Look through the audiobooks**.
 4. Look over the list. Each row says what will happen: a new book, an audiobook
    for a book you have already, or nothing. Change what does not fit.
 5. Click **Import**. Audiobooks are large, so this can take a while; keep the

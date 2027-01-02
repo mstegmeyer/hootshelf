@@ -64,8 +64,6 @@ export default {
     "Subrayado quitado. Las demás personas lo ven hasta que este teléfono tenga conexión.",
   stopSharing: "Dejar de compartir",
   sharingStopped: "Ya no se comparte",
-  sharingStoppedOffline:
-    "Ya no se comparte. Las demás personas lo ven hasta que este teléfono tenga conexión.",
   sharedWithHousehold: "Compartido con el hogar",
   you: "Tú",
   notSentHighlight: "Subrayado en {{title}}",

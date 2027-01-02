@@ -22,7 +22,7 @@ page, see [Reading and progress](Reading-and-Progress.md).
 ## Reading goals
 
 Set a goal for the year, for books, pages or both, in your Journal: "Set a goal
-for …" in the web app, **Set a goal** in the phone apps. The Journal then shows
+for …" in the web app and the phone apps. The Journal then shows
 how far you are. Press **Change** in the web app, or tap the goal in the phone
 apps, to change or remove it. From December on, you can already plan the next
 year.

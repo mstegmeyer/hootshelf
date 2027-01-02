@@ -14,7 +14,7 @@ today. To import your reading history, see
 ![Today with the books you are reading](images/reading.webp)
 
 <p>
-  <img src="images/app-ios-reading.webp" width="32%" alt="Reading in the iPhone app">
+  <img src="images/app-ios-reading.webp" width="32%" alt="Today in the iPhone app">
   <img src="images/app-android-progress.webp" width="32%" alt="Logging reading progress in the Android app">
 </p>
 

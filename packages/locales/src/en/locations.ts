@@ -1,9 +1,7 @@
 const locations = {
   title: "Places",
   add: "Add place",
-  addTitle: "Add a place",
   addInside: "Add a place inside",
-  addSubmit: "Add",
   edit: "Rename or move",
   renameNamed: "Rename {{name}}",
   nameEmpty: "A name cannot be empty.",
@@ -12,7 +10,6 @@ const locations = {
   inside: "Inside",
   topLevel: "Nothing, it is a place of its own",
   nowhere: "Nowhere (a new room or place)",
-  newPlace: "New place…",
   find: "Find a place",
   findOrAdd: "Find or add a place",
   latest: "Used lately",

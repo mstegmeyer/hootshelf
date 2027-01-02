@@ -112,8 +112,6 @@ async function centre(page: Page, name: string) {
 
 /** Drags the book's spine with the mouse, or with a finger that rests first. */
 async function drag(page: Page, from: string, to: string, isMobile: boolean) {
-  // It is there late and pushes the shelves down.
-  await expect(page.getByRole("region", { name: "Get started" })).toBeVisible();
   const spine = spineOn(page, from);
   await spine.scrollIntoViewIfNeeded();
   const box = await spine.boundingBox();
@@ -270,7 +268,6 @@ const held = (page: Page) => page.locator("body > [inert]");
 
 /** Takes Dune's spine in the study with the mouse and holds it over a shelf. */
 async function lift(page: Page, over: string) {
-  await expect(page.getByRole("region", { name: "Get started" })).toBeVisible();
   const box = await spineOn(page, "Study").boundingBox();
   if (!box) throw new Error("no spine");
   const end = await centre(page, over);
@@ -397,6 +394,21 @@ test("a shelf under a room is named by its own name", async ({ page }) => {
   await expect(
     big.getByRole("heading", { name: "Big shelf", exact: true }),
   ).toBeVisible();
+});
+
+test("a shelf's name stands in one line where there is room", async ({
+  page,
+}) => {
+  await seed(page);
+  await page.goto("/library?view=shelves");
+  const name = shelf(page, "Study").getByText("Study", { exact: true });
+  await expect(name).toBeVisible();
+  const lines = await name.evaluate((element) => {
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    return text.getClientRects().length;
+  });
+  expect(lines).toBe(1);
 });
 
 test("a long shelf is found again as it was left", async ({

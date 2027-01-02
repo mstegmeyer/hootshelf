@@ -16,6 +16,7 @@ import {
 } from "../../features/player/player-session.ts";
 import { useQuickActionNavigation } from "../../features/quick-actions/quick-actions.ts";
 import { isPageOfTab, noteTab } from "../../features/shell/chosen-book.ts";
+import { isPad } from "../../features/shell/side-space.tsx";
 import { useIsStatusBarLight } from "../../features/shell/status-bar.ts";
 import { useHeld } from "../../features/sync/held.ts";
 import { useRefreshTriggers } from "../../features/sync/refresh.ts";
@@ -69,7 +70,8 @@ export default function TabsLayout() {
       <NoteTab />
       <StatusBarText />
       <NativeTabs
-        tintColor={colors.accent}
+        // On an iPad they also stand over a book's colour, where green on glass is hard to read.
+        tintColor={isPad ? colors.ink : colors.accent}
         indicatorColor={colors.accentTint}
         labelVisibilityMode="labeled"
         badgeBackgroundColor={colors.amber}

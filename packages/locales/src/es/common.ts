@@ -16,19 +16,17 @@ export default {
   },
   account: {
     menu: "Cuenta: {{name}}",
-    language: "Idioma",
     languageAuto: "Automático (navegador)",
     appearance: "Apariencia",
     appearanceAuto: "Automática",
     appearanceLight: "Clara",
     appearanceDark: "Oscura",
-    users: "Usuarios",
     connectPhone: "Conectar un teléfono",
     signOut: "Cerrar sesión",
     signOutFailed: "No se pudo cerrar la sesión. Sigue abierta.",
-  },
-  pages: {
-    empty: "Aquí todavía no hay nada.",
+    signOutAnyway: "¿Cerrar sesión de todos modos?",
+    signOutStops:
+      "Aún en curso aquí: {{what}}. Al cerrar la sesión se detiene.",
   },
   form: {
     name: "Nombre",

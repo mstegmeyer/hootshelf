@@ -24,6 +24,7 @@ import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useHeld, useHeldDeletions } from "../../lib/held";
+import { outlivesPage } from "../../lib/page-left";
 import { useErrorMessage } from "../../lib/use-error-message";
 import {
   LoanChips,
@@ -84,10 +85,10 @@ export function CopyRow({
     networkMode: "always",
     mutationFn: (json: { format?: CopyFormat | null; note?: string }) =>
       unwrap(
-        api.books[":id"].copies[":copyId"].$patch({
-          param: { id: book.id, copyId: copy.id },
-          json,
-        }),
+        api.books[":id"].copies[":copyId"].$patch(
+          { param: { id: book.id, copyId: copy.id }, json },
+          outlivesPage,
+        ),
       ),
     onSuccess: (answer) => {
       queryClient.setQueryData(bookQuery(book.id).queryKey, answer);
@@ -105,6 +106,9 @@ export function CopyRow({
   const deleted = loan && has(heldLoan(loan)) ? heldLoan(loan) : undefined;
   const isLent = copy.loan !== null && !deleted;
   const path = shown ? formatPath(shown.path) : "";
+  const noteWords = copy.note
+    ? t("house.note", { note: copy.note })
+    : undefined;
   const name = copy.format
     ? t(`copies.formats.${copy.format}`)
     : t("copies.copy");
@@ -291,9 +295,8 @@ export function CopyRow({
         <EditInPlace
           value={copy.note ?? ""}
           label={t("copies.note")}
-          pressLabel={
-            copy.note ? `${copy.note}. ${t("copies.note")}` : t("house.addNote")
-          }
+          shown={noteWords}
+          pressLabel={noteWords ?? t("house.addNote")}
           empty={t("house.addNote")}
           maxLength={500}
           save={(note) => change.mutateAsync({ note })}

@@ -32,11 +32,6 @@ export default {
   abandonedToast: {
     marked: "Gestopt met “{{title}}”",
   },
-  notSavedToast: {
-    message:
-      "Niet opgeslagen voor “{{title}}”: {{place}}. Een vermelding van vandaag is verder.",
-    openBook: "Boek openen",
-  },
   format: {
     question: "Hoe heb je het gelezen?",
     readAs: "Gelezen als",
@@ -47,7 +42,6 @@ export default {
     stars: "{{rating}} van 5 sterren",
     note: "Notitie",
     noteAndDates: "Notitie, uitvoering en datums",
-    dateUnknown: "Datum onbekend",
     visible:
       "Je beoordeling en notitie zijn zichtbaar voor iedereen in het huishouden.",
   },
@@ -135,17 +129,12 @@ export default {
       "Dit boek heeft {{count}} pagina’s. Heeft jouw editie er meer, wijzig dan het aantal pagina’s bij “Gegevens bewerken”.",
     date: "Gelezen op",
     finished: "Ik heb het boek uit",
-    outranked:
-      "{{place}} op {{date}} blijft je voortgang, omdat die vermelding later of verder is. Verwijder die hieronder als je minder wilt invoeren.",
     entries: "Tot nu toe ingevoerd",
     entriesHint: "Verwijder een verkeerde vermelding en voer dan de juiste in.",
     entryCount_one: "{{count}} vermelding",
     entryCount_other: "{{count}} vermeldingen",
     removeEntry: "{{place}} op {{date}} verwijderen",
     entryRemoved: "{{place}} verwijderd",
-  },
-  finishDate: {
-    date: "Uitgelezen op",
   },
   refused: {
     notReading: "Je leest dit boek niet meer.",
@@ -159,16 +148,6 @@ export default {
     notFinished: "Het boek is niet meer gemarkeerd als gelezen.",
     endsBeforeStart: "De einddatum kan niet voor de begindatum liggen.",
   },
-  tabs: {
-    label: "Leeslijsten",
-    reading: "Bezig",
-    want: "Wil ik lezen",
-    finished: "Uitgelezen",
-    abandoned: "Gestopt",
-  },
-  current: {
-    title: "Nu aan het lezen",
-  },
   want: {
     title: "Wil ik lezen",
     borrowed: "Geleend",
@@ -180,14 +159,10 @@ export default {
     empty: "Je verlanglijst is leeg.",
   },
   finished: {
-    title: "Uitgelezen",
-    undated: "Zonder datum",
     inLibrary: "In de bibliotheek",
     empty: "Geen boeken uitgelezen in {{year}}.",
   },
   abandoned: {
-    title: "Gestopt",
-    stopped: "Gestopt",
     pickUp: "Weer oppakken",
   },
   changeEntry: "Je vermelding wijzigen",

@@ -10,6 +10,7 @@ import {
   bookContents,
   contentsRow,
   expect,
+  openAccountMenu,
   openDetail,
   rowAction,
   setupAdmin,
@@ -226,6 +227,29 @@ test("an upload goes on while other pages are open", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("signing out asks first while an upload runs", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await holdPieces(page);
+  await page.goto(`/books/${book.id}`);
+  await chooseEbook(page, pdf());
+  const row = bookContents(page).getByRole("progressbar", { name: "book.pdf" });
+  await expect(row).toBeVisible();
+
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  const asked = page.getByRole("dialog", { name: "Sign out anyway?" });
+  await expect(asked).toContainText("Still running here: Uploading.");
+  await asked.getByRole("button", { name: "Cancel" }).click();
+  await expect(asked).toBeHidden();
+  await expect(row).toBeVisible();
+
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await asked.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test("a cancelled upload goes, and can be started again", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
@@ -361,7 +385,9 @@ test("an EPUB with the ISBN of a wishlist book moves it into the library", async
   });
   expect(res.status()).toBe(201);
   await page.goto("/library");
-  await expect(page.getByText("Your library is empty.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Your shelves are waiting" }),
+  ).toBeVisible();
 
   const card = await uploadFiles(page, [
     epub({ title: "Fantastic Mr Fox", isbn: "9780140328721" }),

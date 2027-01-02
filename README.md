@@ -38,7 +38,7 @@ the whole household. Bring your history along from Goodreads or StoryGraph.
 
 <p align="center">
   <img src="wiki/images/reading.webp" width="70%" alt="Today with the books you are reading">
-  <img src="wiki/images/app-ios-reading.webp" width="24%" alt="Reading in the iPhone app">
+  <img src="wiki/images/app-ios-reading.webp" width="24%" alt="Today in the iPhone app">
 </p>
 
 ### E-books and audiobooks
@@ -91,8 +91,8 @@ docker compose up -d
 ```
 
 Open <http://localhost:3000>. The first visitor creates the admin account;
-after that there is no public sign-up, and the admin adds household members on
-the Users page.
+after that there is no public sign-up, and the admin adds household members
+under **Settings → Household**.
 
 Before you put your library into it, read
 [Installation](https://github.com/mstegmeyer/hootshelf/wiki/Installation) for

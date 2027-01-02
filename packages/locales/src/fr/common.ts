@@ -16,19 +16,16 @@ export default {
   },
   account: {
     menu: "Compte : {{name}}",
-    language: "Langue",
     languageAuto: "Automatique (navigateur)",
     appearance: "Apparence",
     appearanceAuto: "Automatique",
     appearanceLight: "Clair",
     appearanceDark: "Sombre",
-    users: "Utilisateurs",
     connectPhone: "Connecter un téléphone",
     signOut: "Se déconnecter",
     signOutFailed: "La déconnexion a échoué. Votre session reste ouverte.",
-  },
-  pages: {
-    empty: "Rien ici pour l’instant.",
+    signOutAnyway: "Se déconnecter quand même ?",
+    signOutStops: "Encore en cours ici : {{what}}. La déconnexion y met fin.",
   },
   form: {
     name: "Nom",

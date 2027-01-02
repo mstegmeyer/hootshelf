@@ -14,6 +14,7 @@ import {
 import { useFormat } from "../../format.ts";
 import { type Colors, lightColors } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { usePlayerSession } from "../player/player-session.ts";
 import { useIsBeside } from "../shell/pane-width.tsx";
 import { Ring } from "../shell/ring.tsx";
 import { roomColors } from "../shell/room.ts";
@@ -32,8 +33,7 @@ const roomyWidth = 448;
  * The place reached in a book that is being read, changed where it stands: its
  * bar is dragged and its number typed. "Undo" then stands beside the number
  * for a while, and in a message at the bottom when this is gone by then. The
- * pencil opens the progress sheet, which also takes over what this cannot
- * save: a place below another entry of today.
+ * pencil opens the progress sheet, which also has the fields of a time.
  */
 export function PageEdge({
   book,
@@ -57,6 +57,10 @@ export function PageEdge({
   const format = useFormat();
   const { t } = useTranslation(["reading", "common", "today"]);
   const { fontScale } = useWindowDimensions();
+  const session = usePlayerSession();
+  // What is heard is logged only once a minute.
+  const heard =
+    session?.playing && session.bookId === book.id ? session.time : 0;
   const {
     inTime,
     total,
@@ -72,7 +76,7 @@ export function PageEdge({
     panHandlers,
     barWidth,
     setBarWidth,
-  } = usePageMoves({ book, page, time, timeOnly });
+  } = usePageMoves({ book, page, time, heard, timeOnly });
 
   const words = placeText(shown);
   const left = Math.max(0, total - shown);
@@ -85,6 +89,7 @@ export function PageEdge({
   const [before = "", after = ""] = placeText(gap).split(gap);
   const number = inTime ? clock(shown) : String(shown);
   const isRoomy = barWidth >= roomyWidth * fontScale;
+  const label = canUndo && !isRoomy ? before + number : words;
   // Large text needs less of it, and "Undo" may stand right under the number.
   const slop = {
     top: Math.max(0, target - lineHeight * fontScale - reach.bottom),
@@ -119,24 +124,21 @@ export function PageEdge({
         )}
         <View style={styles.line}>
           <View style={styles.words}>
-            {typed === null ? (
+            {inTime ? (
+              <Text style={[styles.place, styles.number]}>{label}</Text>
+            ) : typed === null ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t(
-                  inTime ? "progress.time" : "progress.page",
-                )}
+                accessibilityLabel={t("progress.page")}
                 accessibilityValue={{ text: words }}
-                // A time takes three fields, which the sheet has.
-                onPress={inTime ? moves.toSheet : moves.open}
+                onPress={moves.open}
                 hitSlop={slop}
                 style={({ pressed }) => [
                   styles.number,
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.place}>
-                  {canUndo && !isRoomy ? before + number : words}
-                </Text>
+                <Text style={styles.place}>{label}</Text>
               </Pressable>
             ) : (
               <PageField
@@ -147,6 +149,8 @@ export function PageEdge({
                 onChange={moves.type}
                 onLeave={moves.settle}
                 onCancel={moves.close}
+                styles={styles}
+                room={room}
               />
             )}
             {canUndo ? (
@@ -210,6 +214,8 @@ function PageField({
   onChange,
   onLeave,
   onCancel,
+  styles,
+  room,
 }: {
   before: string;
   value: string;
@@ -219,8 +225,14 @@ function PageField({
   onChange: (value: string) => void;
   onLeave: () => void;
   onCancel: () => void;
+  /** The line's own, which are white on a room. */
+  styles: ReturnType<typeof sheet>;
+  room: string | undefined;
 }) {
-  const styles = useThemed(themedStyles);
+  const colors = room ? roomColors(room) : undefined;
+  // Android paints a selection in the colour as it is, so on a room it is a
+  // thin white; iOS thins it itself, and draws the caret in it too.
+  const isAndroid = process.env.EXPO_OS === "android";
   const { t } = useTranslation(["reading", "common"]);
   const isBeside = useIsBeside();
   const field = useRef<TextInputInstance>(null);
@@ -262,6 +274,9 @@ function PageField({
           maxLength={6}
           selectTextOnFocus
           autoFocus
+          selectionColor={isAndroid ? colors?.border : colors?.ink}
+          cursorColor={colors?.ink}
+          selectionHandleColor={colors?.ink}
           style={styles.input}
         />
         <View style={styles.underline} />

@@ -7,7 +7,12 @@ export {
 } from "./action.ts";
 export { addWords } from "./add-words.ts";
 export { audiobookOnly } from "./audiobook-only.ts";
-export { dayEntry, type LoggedEntry, raisesProgress } from "./auto-progress.ts";
+export {
+  dayEntry,
+  goesBackWithPlayer,
+  type LoggedEntry,
+  raisesProgress,
+} from "./auto-progress.ts";
 export {
   cleanBookQuery,
   type ExtractedPageBook,
@@ -149,7 +154,15 @@ export {
 } from "./line-search.ts";
 export { latestListened } from "./listened.ts";
 export { type ListeningChart, listeningChart } from "./listening.ts";
-export { isOverdue, loanChanges, sinceChange } from "./loans.ts";
+export {
+  dueWeeks,
+  isOverdue,
+  loanChanges,
+  moreTime,
+  moreTimeFrom,
+  moreTimeSteps,
+  sinceChange,
+} from "./loans.ts";
 export { type MainAction, mainAction } from "./main-action.ts";
 export {
   type MarkEntry,
@@ -296,6 +309,7 @@ export {
   maxDuration,
   outrankedBy,
   type Reached,
+  replacedBy,
   shareOf,
   type Totals,
 } from "./share.ts";

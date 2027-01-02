@@ -18,8 +18,8 @@ Closing or reloading the tab stops it; choose the same file again to continue.
 
 To bring in an existing collection, copy it into the server's
 [import folder](Import-and-Export.md#the-import-folder), `/ebook/_import`,
-and open **Settings → Files** in the web app, then **Look through them** (admins
-only). Any layout works: loose EPUB and PDF files, folders of them, or a whole
+and open **Settings → Files** in the web app, then **Look through the e-books**
+(admins only). Any layout works: loose EPUB and PDF files, folders of them, or a whole
 Calibre library. Hidden files and folders that hold audio files are left out.
 
 The page lists one row per book:

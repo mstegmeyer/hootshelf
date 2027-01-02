@@ -6,6 +6,9 @@ export default {
     intro:
       "Crea la cuenta de administración. Después podrás añadir a las demás personas del hogar.",
     submit: "Crear cuenta",
+    firstBook: "Te damos la bienvenida, {{name}}. ¿Cuál es tu primer libro?",
+    later: "Más tarde",
+    openLibrary: "Abrir la biblioteca",
   },
   login: {
     title: "Iniciar sesión",

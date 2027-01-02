@@ -13,20 +13,14 @@ export default {
   empty: {
     returned: "Ancora nessun prestito restituito.",
   },
-  columns: {
-    book: "Libro",
-  },
   days_one: "{{count}} giorno",
   days_other: "{{count}} giorni",
   sameDay: "Stesso giorno",
   today: "oggi",
-  overdueShort: "In ritardo",
   lentToName: "Prestato a {{name}}",
   borrowedFromName: "Preso in prestito da {{name}}",
   period: "{{start}} – {{end}}",
-  noLocation: "Senza luogo",
   loadMore: "Carica altri",
-  markReturned: "Segna come restituito",
   returned: "Restituito",
   itsBack: "È tornato",
   givenBack: "L’ho restituito",
@@ -93,6 +87,7 @@ export default {
     deleteEntry: "Elimina questa voce",
     returnedOn: "Restituito il {{date}}",
     dueMoved: "Anche la data di restituzione passa al {{date}}",
+    note: "Nota: {{note}}",
   },
   menu: {
     label: "Altre azioni per {{title}}",

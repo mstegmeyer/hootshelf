@@ -20,7 +20,11 @@ import {
 } from "../features/session/session.ts";
 import { ActionMenuHost } from "../features/shell/action-menu-host";
 import { showPath } from "../features/shell/path-trail.ts";
-import { sideSpace, useHeaderEdge } from "../features/shell/side-space.tsx";
+import {
+  isPad,
+  sideSpace,
+  useHeaderEdge,
+} from "../features/shell/side-space.tsx";
 import { SnackbarHost } from "../features/shell/snackbar.tsx";
 import { syncWidget } from "../features/widget/widget.ts";
 import { darkColors, fonts } from "../theme.ts";
@@ -85,9 +89,10 @@ const themedOptions = themed(
         contentStyle: { backgroundColor: colors.surface },
       },
       // The full audiobook player: a sheet in the colour of the book's cover,
-      // which the screen sets; swiped down to hide.
+      // which the screen sets; swiped down to hide. On an iPad a form sheet is a
+      // small card, which leaves the transcript three lines.
       playerSheet: {
-        presentation: "formSheet",
+        presentation: isPad ? "modal" : "formSheet",
         headerShown: false,
         sheetAllowedDetents: [1] as number[],
         statusBarStyle: "light",

@@ -43,8 +43,8 @@ export default {
     youHaveMore: "Vous avez plus de temps",
     dueBack: "{{title}} est à rendre le {{date}}",
     oneWeek: "Une semaine de plus",
-    twoWeeks: "Deux semaines de plus",
-    fourWeeks: "Quatre semaines de plus",
+    oneMonth: "Un mois de plus",
+    notLater: "Choisissez un jour à partir du {{date}}.",
     activity_one: "{{count}} chose à regarder",
     activity_other: "{{count}} choses à regarder",
   },
@@ -64,7 +64,7 @@ export default {
   newBooks: "Nouveau sur les étagères",
   lately: "Dernièrement",
   home: {
-    title: "On lit à la maison",
+    title: "Ce que lisent les autres",
     everyone: "Tout le monde",
   },
   goal: {

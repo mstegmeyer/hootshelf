@@ -13,20 +13,14 @@ export default {
   empty: {
     returned: "Es wurde noch keine Ausleihe zurückgegeben.",
   },
-  columns: {
-    book: "Buch",
-  },
   days_one: "{{count}} Tag",
   days_other: "{{count}} Tage",
   sameDay: "Am selben Tag",
   today: "heute",
-  overdueShort: "Überfällig",
   lentToName: "Verliehen an {{name}}",
   borrowedFromName: "Geliehen von {{name}}",
   period: "{{start}} – {{end}}",
-  noLocation: "Ohne Ort",
   loadMore: "Mehr laden",
-  markReturned: "Als zurückgegeben markieren",
   returned: "Zurückgegeben",
   itsBack: "Ist zurück",
   givenBack: "Ist zurückgegeben",
@@ -94,6 +88,7 @@ export default {
     deleteEntry: "Diesen Eintrag löschen",
     returnedOn: "Zurück am {{date}}",
     dueMoved: "Das Rückgabedatum ist jetzt auch der {{date}}",
+    note: "Notiz: {{note}}",
   },
   menu: {
     label: "Mehr zu {{title}}",

@@ -347,6 +347,7 @@ test("a window grows out of its button to the middle of the screen", async ({
 }) => {
   test.skip(isMobile, "the window is a sheet there");
   await setupAdmin(page);
+  await createBook(page, { title: "Emma", copy: {} });
   await page.goto("/journal");
   await setGoal(page).scrollIntoViewIfNeeded();
   const button = await middle(setGoal(page));
@@ -465,6 +466,7 @@ test("on a phone a sheet comes from below and goes back there", async ({
 }) => {
   test.skip(!isMobile, "wider windows are in the middle");
   await setupAdmin(page);
+  await createBook(page, { title: "Emma", copy: {} });
   await page.goto("/journal");
   const top = (locator: Locator) =>
     locator.evaluate((element) => element.getBoundingClientRect().top);
@@ -491,6 +493,7 @@ test("on a phone a sheet comes from below and goes back there", async ({
 
 test("a window takes a click while it is still growing", async ({ page }) => {
   await setupAdmin(page);
+  await createBook(page, { title: "Emma", copy: {} });
   await page.goto("/journal");
   const held = Promise.any([
     holdAt(page, "window-in", 50),
@@ -510,6 +513,7 @@ test("while a window leaves, the page takes clicks, the focus and keys", async (
   page,
 }) => {
   await setupAdmin(page);
+  await createBook(page, { title: "Emma", copy: {} });
   await page.goto("/journal");
   await setGoal(page).click();
   await goalWindow(page).getByRole("textbox", { name: "Books" }).fill("15");
@@ -770,10 +774,6 @@ const heading = (page: Page, name: string) =>
 
 /** Enough books for a list that scrolls. */
 async function fillLibrary(page: Page) {
-  // The card above the books would leave a phone no room for them.
-  await page.addInitScript(() =>
-    localStorage.setItem("library.gettingStarted", '{"hidden":true}'),
-  );
   for (let i = 1; i <= 24; i++) {
     await createBook(page, {
       title: `Book ${String(i).padStart(2, "0")}`,

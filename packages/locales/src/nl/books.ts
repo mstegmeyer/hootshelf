@@ -27,7 +27,6 @@ export default {
     isbnsHint: "ISBN-10 of ISBN-13; scheid meerdere met komma’s",
     description: "Beschrijving",
     cover: "Omslag",
-    chooseCover: "Afbeelding kiezen",
     coverFromPhotos: "Kiezen uit foto’s",
     coverFromCamera: "Foto maken",
     cameraDenied:
@@ -57,7 +56,6 @@ export default {
     notFound: "Geen van de catalogi kent dit ISBN.",
     unavailable: "De catalogi zijn nu niet bereikbaar.",
     tryAgain: "Opnieuw proberen",
-    query: "Titel of auteur",
     search: "Zoeken",
     results: "Zoekresultaten",
     enterByHand: "Vul het zelf in",
@@ -88,7 +86,6 @@ export default {
     replace: "Bestand vervangen",
     added: "{{format}}-bestand toegevoegd",
     replaced: "{{format}}-bestand vervangen",
-    skip: "Overslaan",
   },
   audiobook: {
     title: "Luisterboek",
@@ -150,7 +147,6 @@ export default {
     upload: "Afbeelding uploaden",
     use: "Deze omslag gebruiken",
     remove: "Omslag verwijderen",
-    useShort: "Gebruiken",
     failed: "Deze omslag kon niet worden geladen. Kies een andere.",
     optionAt: "{{name}}, {{position}} van {{count}}",
     offline: "Hiervoor is verbinding met de server nodig.",
@@ -184,15 +180,8 @@ export default {
     location: "Plek",
     note: "Notitie (optioneel)",
     remove: "Dit exemplaar verwijderen",
-    removeTitle: "Dit exemplaar verwijderen?",
-    removeLast:
-      "Dit is het laatste exemplaar, dus het boek verdwijnt uit de bibliotheek. Als niemand het heeft gelezen of geleend, wordt het helemaal gewist.",
-    removeOne: "De andere exemplaren blijven in de bibliotheek.",
-    removeSubmit: "Exemplaar verwijderen",
     removedCopy: "Exemplaar verwijderd",
     removedBook: "“{{title}}” uit de bibliotheek verwijderd",
-    removeLent:
-      "Dit exemplaar is uitgeleend en kan daarom niet worden verwijderd.",
     copyOf: "Exemplaar van “{{title}}”",
     lentOut: "Het is uitgeleend. Je kunt het verwijderen zodra het terug is.",
   },
@@ -278,7 +267,6 @@ export default {
       "{{place}} bestaat niet meer, dus het boek blijft waar het is.",
   },
   house: {
-    title: "In dit huis",
     add: "Toevoegen",
     ebook: "Een e-book",
     audiobook: "Een luisterboek",
@@ -288,6 +276,7 @@ export default {
       "Zet het bestand in je map met luisterboeken of upload het in de web-app.",
     copyAdded: "Exemplaar toegevoegd",
     addNote: "Notitie toevoegen",
+    note: "Notitie: {{note}}",
     format: "Formaat",
     onPhone: "Op deze telefoon",
     offline: "Opent zonder verbinding",

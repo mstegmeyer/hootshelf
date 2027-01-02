@@ -27,7 +27,7 @@ export default {
   },
   itsPlace: "Su sitio: {{place}}",
   home: {
-    title: "En casa",
+    title: "Hogar",
     invite: "Invitar a alguien",
     you: "Tú",
     reads: "Lee {{title}}",
@@ -35,7 +35,7 @@ export default {
     youRead: "Lees {{title}}",
     youReadNothing: "Ahora no lees nada",
   },
-  wishes: "Lo que desea cada uno",
+  wishes: "Todas las listas de deseos",
   noWishes: "Nadie tiene libros en su lista de deseos.",
   nothing: "Ahora no tienen nada tuyo",
   returned: {

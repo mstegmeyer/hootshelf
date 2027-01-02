@@ -4,13 +4,9 @@ export default {
   share: "Compartir lista",
   heading: "Lista de deseos de {{name}}",
   dialog: {
-    lead: "Cualquier persona con el enlace ve tu lista de deseos sin iniciar sesión.",
-    surprise:
-      "Otras personas pueden reservar lo que compran. A ti no se te muestra qué, así que no abras el enlace tú.",
     homeOnly:
       "Parece que esta dirección solo funciona en casa. No se puede abrir desde fuera de tu red.",
     linkLabel: "Enlace a tu lista de deseos",
-    create: "Crear enlace",
     createFailed: "No se pudo crear el enlace. Inténtalo de nuevo.",
     copyText: "Copiar como texto",
     sendText: "Enviar como texto",
@@ -33,11 +29,6 @@ export default {
     title: "¿Crear un enlace nuevo?",
     text: "El enlace anterior deja de funcionar para todas las personas a las que se lo enviaste. Los libros reservados siguen reservados.",
     action: "Crear un enlace nuevo",
-  },
-  switchOff: {
-    title: "¿Desactivar el enlace?",
-    text: "Ya nadie podrá abrir tu lista de deseos con él. En tu hogar, los libros reservados se siguen viendo como reservados.",
-    action: "Desactivar enlace",
   },
   preview: {
     open: "Abierta para quien tenga el enlace",
@@ -94,7 +85,6 @@ export default {
     hint: "Reserva el libro que vayas a regalar para que no se compre dos veces. Nadie ve las reservas de su propia lista.",
     count_one: "{{count}} libro",
     count_other: "{{count}} libros",
-    empty: "Nadie más del hogar tiene libros en su lista de deseos.",
     notLoaded: "No se pudieron cargar las listas de deseos.",
     offline:
       "No tienes conexión. Conéctate al servidor para ver qué está reservado y para reservar un libro.",

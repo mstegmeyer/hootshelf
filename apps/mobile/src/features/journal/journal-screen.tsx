@@ -1,7 +1,6 @@
 import { fromIsoDate } from "@hootshelf/core";
 import {
   router,
-  Stack,
   useFocusEffect,
   useLocalSearchParams,
   useNavigation,
@@ -24,20 +23,18 @@ import {
 } from "../../data/statistics.ts";
 import type { Bar } from "../../data/statistics-bar.ts";
 import { useFormat } from "../../format.ts";
-import { fonts } from "../../theme.ts";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
 import { useGenreName } from "../genres/genre-name.ts";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { useIsCleared } from "../reading/clear-status.ts";
 import { useSession } from "../session/session.ts";
-import { announce } from "../shell/announce.tsx";
 import { feel } from "../shell/feel.ts";
 import { TextButton } from "../shell/form-controls.tsx";
-import { pageMargin, readableColumn } from "../shell/layout.ts";
+import { pageMargin, readableColumn, readableWidth } from "../shell/layout.ts";
+import { usePaneWidth } from "../shell/pane-width.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
-import { Toolbar } from "../shell/toolbar";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { BarRows } from "../statistics/bar-rows.tsx";
 import { showBooks } from "../statistics/books-sheet.tsx";
@@ -51,6 +48,7 @@ import { ListenedBooks } from "./listened-books.tsx";
 import { MonthLine } from "./month-line.tsx";
 import { ReadingFigures } from "./reading-figures.tsx";
 import { WantShelf } from "./want-shelf.tsx";
+import { YearBar } from "./year-bar.tsx";
 import { YearShelf } from "./year-shelf.tsx";
 import { type ReadKind, readKinds } from "./year-shelf-layout.ts";
 
@@ -81,7 +79,6 @@ export function JournalScreen() {
 
 function Journal() {
   const styles = useThemed(themedStyles);
-  const colors = useColors();
   const { t } = useTranslation(["journal", "statistics"]);
   const userId = useSession().user?.id;
   const today = useToday();
@@ -131,18 +128,14 @@ function Journal() {
   const kind = kinds.some((each) => each.kind === chosen.kind)
     ? chosen.kind
     : null;
-  const years = statisticsYears(thisYear, [year, ...(stats?.years ?? [])]);
-  const yearBefore = stats?.booksPerYear.findLast(
-    (row) => row.year < year,
-  )?.year;
+  const years = statisticsYears(thisYear, [
+    year,
+    ...(stats?.years ?? []),
+  ]).reverse();
+  const width = Math.min(usePaneWidth(), readableWidth);
   const { refreshing, onRefresh } = usePullToRefresh();
   const { inset, scroll } = usePageEnd();
 
-  const title = isSelf
-    ? t("title", { year })
-    : name
-      ? t("titleOf", { name, year })
-      : t("titleHousehold", { year });
   const show = (bar: Bar) => showBooks(shownUser, bar);
   const choices = [
     ...(me ? [me] : []),
@@ -151,171 +144,132 @@ function Journal() {
   ];
 
   return (
-    <>
-      <Stack.Screen
-        options={{
-          title,
-          headerLargeTitleStyle: {
-            fontFamily: fonts.title,
-            color: colors.ink,
-            // iOS cuts a long title off, and with it the year.
-            ...(title.length > longTitle && { fontSize: 27 }),
-          },
-        }}
+    <ScrollView
+      {...scroll}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }
+    >
+      <YearBar
+        years={years}
+        year={year}
+        width={width}
+        onChoose={(next) => choose({ year: next, month: null, kind: null })}
       />
-      {years.length > 1 && (
-        <Toolbar placement="right">
-          <Toolbar.Menu icon="calendar" accessibilityLabel={t("chooseYear")}>
-            {years.map((each) => (
-              <Toolbar.MenuAction
-                key={each}
-                isOn={each === year}
-                onPress={() => {
-                  if (each === year) return;
-                  choose({ year: each, month: null, kind: null });
-                  announce(String(each));
-                }}
-              >
-                {String(each)}
-              </Toolbar.MenuAction>
-            ))}
-          </Toolbar.Menu>
-        </Toolbar>
+      {members.length > 1 && (
+        <SegmentedControl
+          label={t("statistics:whose")}
+          value={who}
+          options={choices.map((choice) => ({
+            value: choice.id,
+            label: choice.name,
+          }))}
+          onChange={(next) => {
+            if (next !== who) choose({ who: next, month: null, kind: null });
+          }}
+          fitted
+        />
       )}
-      <ScrollView
-        {...scroll}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-      >
-        {members.length > 1 && (
-          <SegmentedControl
-            label={t("statistics:whose")}
-            value={who}
-            options={choices.map((choice) => ({
-              value: choice.id,
-              label: choice.name,
-            }))}
-            onChange={(next) => {
-              if (next !== who) choose({ who: next, month: null, kind: null });
-            }}
-            fitted
-          />
-        )}
-        {isSelf && year === thisYear && <WantShelf />}
-        {stats && (
-          <>
-            <View style={styles.year}>
-              {kinds.length > 0 && (
-                <KindButtons
-                  total={reads.length}
-                  kinds={kinds}
-                  chosen={kind}
-                  onChoose={(next) => choose({ kind: next })}
-                />
-              )}
-              <YearShelf
-                reads={reads}
-                month={month}
-                kind={kind}
-                onPressMonth={(pressed) => {
-                  feel("tick");
-                  choose({ month: pressed === month ? null : pressed });
-                }}
-              />
-              {reads.length === 0 ? (
-                <>
-                  <Text style={styles.empty}>
-                    {year < thisYear
-                      ? t("shelf.emptyPast", { year })
-                      : isSelf
-                        ? t("shelf.emptyYours", { year })
-                        : t("shelf.emptyYet", { year })}
-                  </Text>
-                  {yearBefore !== undefined && (
-                    <View style={styles.more}>
-                      <TextButton
-                        label={t("shelf.lookBack", { year: yearBefore })}
-                        onPress={() => {
-                          choose({ year: yearBefore, month: null, kind: null });
-                          announce(String(yearBefore));
-                        }}
-                      />
-                    </View>
-                  )}
-                </>
-              ) : (
-                <MonthLine
-                  reads={reads}
-                  stats={stats}
-                  month={month}
-                  kind={kind}
-                  hasKinds={kinds.length > 0}
-                  isHousehold={who === household}
-                  onShowMonth={(shown) =>
-                    show({ kind: "finished", year, month: shown + 1 })
-                  }
-                  onShowKind={(shown) =>
-                    show({
-                      kind: "format",
-                      year,
-                      format: shown,
-                      name:
-                        shown === "none"
-                          ? t("statistics:byFormat.none")
-                          : t(`kinds.${shown}`),
-                    })
-                  }
-                />
-              )}
-            </View>
-            <ReadingFigures
-              stats={stats}
-              onSelectMonth={(unit, shown) =>
-                show({ kind: unit, year, month: shown })
-              }
-            />
-            <ListenedBooks
-              key={`${who} ${year}`}
-              listened={stats.listened}
-              year={year}
-              namesListener={who === household}
-              title={
-                isSelf
-                  ? t("listened.title")
-                  : name
-                    ? t("listened.titleOf", { name })
-                    : t("listened.titleHousehold")
-              }
-            />
-            <YearByYear stats={stats} today={today} onShow={show} />
-            <Goals
-              stats={stats}
-              year={year}
-              today={today}
-              isHousehold={who === household}
-              isSelf={isSelf}
-            />
-            {shownUser !== undefined && (
-              <JournalLists
-                key={`${who} ${year}`}
-                userId={shownUser}
-                year={year}
-                isSelf={isSelf}
+      {isSelf && year === thisYear && <WantShelf />}
+      {stats && (
+        <>
+          <View style={styles.year}>
+            {kinds.length > 0 && (
+              <KindButtons
+                total={reads.length}
+                kinds={kinds}
+                chosen={kind}
+                onChoose={(next) => choose({ kind: next })}
               />
             )}
-            <Genres
-              key={`genres ${who} ${year}`}
-              stats={stats}
-              year={year}
-              onShow={show}
+            <YearShelf
+              reads={reads}
+              month={month}
+              kind={kind}
+              onPressMonth={(pressed) => {
+                feel("tick");
+                choose({ month: pressed === month ? null : pressed });
+              }}
             />
-          </>
-        )}
-      </ScrollView>
-    </>
+            {reads.length === 0 ? (
+              <Text style={styles.empty}>
+                {year < thisYear
+                  ? t("shelf.emptyPast", { year })
+                  : isSelf
+                    ? t("shelf.emptyYours", { year })
+                    : t("shelf.emptyYet", { year })}
+              </Text>
+            ) : (
+              <MonthLine
+                reads={reads}
+                stats={stats}
+                month={month}
+                kind={kind}
+                hasKinds={kinds.length > 0}
+                isHousehold={who === household}
+                onShowMonth={(shown) =>
+                  show({ kind: "finished", year, month: shown + 1 })
+                }
+                onShowKind={(shown) =>
+                  show({
+                    kind: "format",
+                    year,
+                    format: shown,
+                    name:
+                      shown === "none"
+                        ? t("statistics:byFormat.none")
+                        : t(`kinds.${shown}`),
+                  })
+                }
+              />
+            )}
+          </View>
+          <ReadingFigures
+            stats={stats}
+            onSelectMonth={(unit, shown) =>
+              show({ kind: unit, year, month: shown })
+            }
+          />
+          <ListenedBooks
+            key={`${who} ${year}`}
+            listened={stats.listened}
+            year={year}
+            namesListener={who === household}
+            title={
+              isSelf
+                ? t("listened.title")
+                : name
+                  ? t("listened.titleOf", { name })
+                  : t("listened.titleHousehold")
+            }
+          />
+          <YearByYear stats={stats} today={today} onShow={show} />
+          <Goals
+            stats={stats}
+            year={year}
+            today={today}
+            isHousehold={who === household}
+            isSelf={isSelf}
+          />
+          {shownUser !== undefined && (
+            <JournalLists
+              key={`${who} ${year}`}
+              userId={shownUser}
+              year={year}
+              isSelf={isSelf}
+            />
+          )}
+          <Genres
+            key={`genres ${who} ${year}`}
+            stats={stats}
+            year={year}
+            onShow={show}
+          />
+        </>
+      )}
+    </ScrollView>
   );
 }
 
@@ -333,9 +287,6 @@ function useFinishedReads(userId: string | undefined, year: number) {
     ({ readingId }) => !isCleared({ id: readingId, status: "read" }),
   );
 }
-
-/** From this many letters a title needs a smaller size on a phone. */
-const longTitle = 17;
 
 function YearByYear({
   stats,

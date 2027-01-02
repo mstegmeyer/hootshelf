@@ -442,6 +442,7 @@ export function librarySummary(db: Database, source: LibrarySource) {
   const { book, loan, location } = source;
   return {
     books: countRows(db, book, ownedBook(source)),
+    known: countRows(db, book, undefined),
     locations: countRows(db, location, isNull(location.parentId)),
     lentOut: countRows(db, loan, isActiveLend(source)),
   };

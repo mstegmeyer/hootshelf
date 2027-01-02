@@ -3,7 +3,6 @@ import type { Translation } from "../types.ts";
 export default {
   title: "Generi",
   add: "Aggiungi genere",
-  addTitle: "Aggiungi un genere",
   addSubmit: "Aggiungi",
   renameTitle: "Rinomina {{name}}",
   name: "Nome",

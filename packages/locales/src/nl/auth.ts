@@ -6,6 +6,9 @@ export default {
     intro:
       "Maak het beheerdersaccount aan. Daarna kun je de andere leden van je huishouden toevoegen.",
     submit: "Account aanmaken",
+    firstBook: "Welkom, {{name}}. Wat is je eerste boek?",
+    later: "Later",
+    openLibrary: "Bibliotheek openen",
   },
   login: {
     title: "Inloggen",

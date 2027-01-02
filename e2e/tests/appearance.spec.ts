@@ -242,7 +242,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await move(page, `/books/${red.id}`);
     const colours = await seen;
     expect(colours[0]).toBe(pine);
-    expect(colours.length).toBeGreaterThan(5);
+    // At least one between the first and the last; a slow machine draws few.
+    expect(colours.length).toBeGreaterThan(2);
   });
 }
 

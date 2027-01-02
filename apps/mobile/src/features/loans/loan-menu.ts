@@ -1,13 +1,15 @@
 import { useTranslation } from "react-i18next";
 import { Share } from "react-native";
 import type { LoanItem } from "../../data/loans.ts";
+import { deleteLoan } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
+import { localDb } from "../../local-db.ts";
 import { useToday } from "../../use-today.ts";
 import type { CardBox } from "../people/open-loans.ts";
-import { callServer } from "../server/call.ts";
+import { callServer, Unreachable } from "../server/call.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { type HeldKey, useHeld } from "../sync/held.ts";
-import { refreshCopy, useServerReachable } from "../sync/refresh.ts";
+import { refresh, refreshCopy, useServerReachable } from "../sync/refresh.ts";
 import { type LoanField, loanActions } from "./loan-actions.ts";
 import { openLoanField } from "./loan-details.tsx";
 
@@ -42,10 +44,14 @@ export function useLoanMenu() {
     hold({
       keys: [heldLoan(loan)],
       name: t("loanOf", { title: loan.book.title }),
-      send: () =>
-        callServer((api) =>
-          api.loans[":id"].$delete({ param: { id: loan.id } }),
-        ),
+      send: async () => {
+        const deleted = await deleteLoan(localDb, loan.id, {
+          sync: () => refresh(),
+          remove: (id) =>
+            callServer((api) => api.loans[":id"].$delete({ param: { id } })),
+        });
+        if (!deleted) throw new Unreachable();
+      },
       refresh: refreshCopy,
     });
 

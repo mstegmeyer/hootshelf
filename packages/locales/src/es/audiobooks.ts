@@ -52,7 +52,6 @@ export default {
     faster: "Más rápido",
     chapters: "Capítulos",
     chapter: "Capítulo {{number}}",
-    position: "Posición en el capítulo",
     bookPosition: "Posición en el libro",
     close: "Cerrar el reproductor",
     stop: "Detener el audiolibro",

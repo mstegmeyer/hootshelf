@@ -82,6 +82,9 @@ function fakeServer() {
     logProgress: vi.fn(
       async (_: Parameters<PlayerCalls["logProgress"]>[0]) => {},
     ),
+    takeProgressBack: vi.fn(
+      async (_: Parameters<PlayerCalls["takeProgressBack"]>[0]) => {},
+    ),
   };
   return { calls, store };
 }
@@ -815,6 +818,54 @@ describe("jumping to a bookmark", () => {
     expect(player.state.get().backTo).toBe(20_000);
     player.seek(30_000);
     expect(player.state.get().backTo).toBeNull();
+  });
+});
+
+describe("moving back", () => {
+  it("takes the progress along, once for a slider that was dragged", async () => {
+    const { player, audio, calls, openAndLoad } = setup();
+    await openAndLoad();
+    audio.reaches(50_000);
+    player.skipBack();
+    player.seek(30_000, { save: false });
+    player.seek(20_000, { save: false });
+    player.save();
+    const moved = { bookId: "b1", date: "2026-12-13", duration: 3 * minute };
+    expect(calls.takeProgressBack.mock.calls).toEqual([
+      [{ ...moved, from: 50_000, to: 35_000 }],
+      [{ ...moved, from: 35_000, to: 20_000 }],
+    ]);
+  });
+
+  it("does not for a bookmark, nor for a book started over from its end", async () => {
+    const { player, calls, openAndLoad } = setup();
+    await openAndLoad();
+    player.seek(3 * minute);
+    calls.takeProgressBack.mockClear();
+    player.seek(0);
+    player.jumpToMark(30_000);
+    expect(calls.takeProgressBack).not.toHaveBeenCalled();
+  });
+});
+
+describe("a place chosen outside of the player", () => {
+  const audiobook = {
+    id: book.id,
+    duration: 3 * minute,
+    audiobookFileId: fileId,
+  };
+
+  it("moves the book that is open, and the next play starts there", async () => {
+    const { player, calls, savedPlaces, openAndLoad } = setup();
+    await openAndLoad();
+    player.moveBook(audiobook, 40_000);
+    expect(player.time.get()).toBe(40_000);
+    expect(savedPlaces()).toEqual([40_000]);
+    await player.close();
+    player.moveBook(audiobook, 20_000);
+    await openAndLoad();
+    expect(player.time.get()).toBe(20_000);
+    expect(calls.takeProgressBack).not.toHaveBeenCalled();
   });
 });
 

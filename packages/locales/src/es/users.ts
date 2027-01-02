@@ -5,7 +5,6 @@ export default {
   add: "Añadir usuario",
   addTitle: "Añadir un usuario",
   addSubmit: "Añadir usuario",
-  emailTaken: "Ya existe un usuario con este correo.",
   roles: {
     admin: "Admin",
     member: "Miembro",
@@ -22,8 +21,6 @@ export default {
   passwordCopyFailed:
     "No se pudo copiar la contraseña. Está en el campo para que la copies tú.",
   detailsTitle: "Datos de acceso de {{name}}",
-  detailsIntro:
-    "Envíaselos. La contraseña solo se muestra ahora y no se guarda en ninguna parte.",
   detailsAddress: "Dirección",
   detailsEmail: "Correo",
   detailsPassword: "Contraseña",
@@ -51,7 +48,6 @@ export default {
   removeTitle: "¿Quitar a {{name}}?",
   removeText:
     "{{name}} ya no podrá iniciar sesión y se eliminará su historial de lectura. Los libros y ejemplares que añadió siguen en la biblioteca. Esto no se puede deshacer.",
-  removeSubmit: "Quitar usuario",
   signIn: {
     title: "Quién puede iniciar sesión",
     intro:

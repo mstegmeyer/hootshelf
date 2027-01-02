@@ -195,7 +195,7 @@ test("a link that saves keeps focus and sends once", async ({
   await ben.request.post("/api/v1/session", { data: member });
   await ben.goto("/household?view=wishlists");
   await ben
-    .getByRole("region", { name: "What everyone wishes for" })
+    .getByRole("region", { name: "All wishlists" })
     .getByRole("link", { name: /1 book$/ })
     .click();
   await ben.getByRole("button", { name: "I’ll get this one: Momo" }).click();

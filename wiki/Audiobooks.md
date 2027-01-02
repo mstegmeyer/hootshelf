@@ -1,11 +1,12 @@
 # Audiobooks
 
-M4B files with chapters and audiobooks of several MP3 or M4A files, dropped on
-any page, uploaded with "Upload files" or "Upload a folder" in **Find or add**
-(the audio files of one folder make one audiobook) or copied, as a folder or a
-single file, to the server's
-[import folder](Import-and-Export.md#the-import-folder) and picked under "From
-the import folder". Uploads go on while you look at other pages. Many at once go in
+Audiobooks are M4B files with chapters, or several MP3 or M4A files. Drop them
+on any page, choose them with "Upload files" or "Upload a folder" in **Find or
+add** (the audio files of one folder make one audiobook), or add one with "Add"
+and then "An audiobook" under "Copies and files" on a book's page. There, "From
+the import folder" also takes one that you copied, as a folder or a single file,
+into the server's [import folder](Import-and-Export.md#the-import-folder).
+Uploads go on while you look at other pages. Many at once go in
 [as described below](#importing-many-audiobooks-at-once).
 
 An audiobook in one file is stored as `<author>/<title>.m4b`, one in several
@@ -45,7 +46,7 @@ Coming from Audible or Audiobookshelf? See
 Copy the audiobooks into the server's
 [import folder](Import-and-Export.md#the-import-folder), `/audiobook/_import`,
 wait until everything is copied, and open
-**Settings → Files** in the web app, then **Look through them** (admins only).
+**Settings → Files** in the web app, then **Look through the audiobooks** (admins only).
 The page lists one row per audiobook:
 
 - A folder that holds audio files is one audiobook, however deep it lies. So

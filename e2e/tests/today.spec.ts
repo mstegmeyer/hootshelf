@@ -214,6 +214,7 @@ for (const late of ["statistics", "loans/lent"]) {
 
 test("Today does not wait for statistics that fail", async ({ page }) => {
   await setupAdmin(page);
+  await createBook(page, { title: "Emma", copy: {} });
   await page.route("**/api/v1/statistics?*", (route) =>
     route.fulfill({ status: 503 }),
   );
@@ -234,9 +235,9 @@ test("an overdue loan is given more time, and that is undone", async ({
   await expect(section).toContainText("Lena still has Der Schwarm");
   await expect(section).toContainText("15 days late");
   await section.getByRole("button", { name: /More time/ }).click();
-  await page.getByRole("menuitem", { name: "Two more weeks" }).click();
+  await page.getByRole("menuitem", { name: "One more week" }).click();
   await expect(section).toContainText("Lena has more time");
-  await expect(section).toContainText("Der Schwarm is due back on December 29");
+  await expect(section).toContainText("Der Schwarm is due back on December 22");
   await section.getByRole("button", { name: /Undo/ }).click();
   await expect(section).toContainText("Lena still has Der Schwarm");
 
@@ -353,7 +354,7 @@ test("with nothing open the wanted books can be started", async ({ page }) => {
   await expect(onStage(page, "Solaris")).toBeVisible();
 });
 
-test("a household of one has no Reading at home and no Lately", async ({
+test("a household of one sees no other readers and no Lately", async ({
   page,
 }) => {
   await setupAdmin(page);
@@ -365,7 +366,7 @@ test("a household of one has no Reading at home and no Lately", async ({
   ).toContainText("Dune");
   await expect(page.getByRole("region", { name: "Lately" })).toHaveCount(0);
   await expect(
-    page.getByRole("region", { name: "Reading at home" }),
+    page.getByRole("region", { name: "What the others are reading" }),
   ).toHaveCount(0);
 });
 
@@ -387,7 +388,7 @@ test("Today shows what the others are reading and did lately", async ({
   await page.goto("/today");
 
   await expect(
-    page.getByRole("region", { name: "Reading at home" }),
+    page.getByRole("region", { name: "What the others are reading" }),
   ).toContainText("The Hobbit");
   const lately = page.getByRole("region", { name: "Lately" });
   // One line for each person.
@@ -628,6 +629,46 @@ test("one change of a loan at a time, and the focus stays in its row", async ({
   await expect(toasts(page)).not.toContainText("changed this loan");
 });
 
+test("a late loan gets a month more, or a day of one's own", async ({
+  page,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await lendOverdue(page, "Der Schwarm");
+  await page.goto("/today");
+  const section = needs(page);
+  const moreTime = section.getByRole("button", { name: /More time/ });
+  const undo = section.getByRole("button", { name: /Undo/ });
+  await moreTime.click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "One more week",
+    "One more month",
+    "Pick a day",
+  ]);
+  await page.getByRole("menuitem", { name: "One more month" }).click();
+  await expect(section).toContainText("is due back on Jan 15, 2027");
+  await undo.click();
+
+  await moreTime.click();
+  await page.getByRole("menuitem", { name: "Pick a day" }).click();
+  const day = section.getByLabel("Back by");
+  await expect(day).toBeFocused();
+  // In the place of the button that opened it.
+  await expect(moreTime).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(moreTime).toBeFocused();
+
+  await moreTime.click();
+  await page.getByRole("menuitem", { name: "Pick a day" }).click();
+  await day.fill("2026-11-01");
+  await page.keyboard.press("Enter");
+  await expect(section).toContainText("Choose a day from");
+  await day.fill("2027-03-05");
+  await page.keyboard.press("Enter");
+  await expect(section).toContainText("is due back on Mar 5, 2027");
+  await expect(undo).toBeFocused();
+});
+
 test("the focus goes beside a row whose offer ends", async ({ page }) => {
   await setupAdmin(page);
   await lendOverdue(page, "Der Schwarm");
@@ -679,7 +720,7 @@ test("a household where nothing happened has no bare headings", async ({
   await expect(needs(page)).toBeVisible();
   await expect(page.getByRole("region", { name: "Lately" })).toHaveCount(0);
   await expect(
-    page.getByRole("region", { name: "Reading at home" }),
+    page.getByRole("region", { name: "What the others are reading" }),
   ).toHaveCount(0);
 });
 

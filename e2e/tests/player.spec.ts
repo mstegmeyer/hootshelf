@@ -157,11 +157,9 @@ test("Play works again after a track failed to load", async ({
   await expect(message).toBeVisible();
   await rename(`${folder}.away`, folder);
 
+  const seek = player.getByRole("slider", { name: "Position in the book" });
+  const start = Number(await seek.getAttribute("aria-valuenow"));
   await player.getByRole("button", { name: "Play", exact: true }).click();
-
-  const seek = player.getByRole("slider", { name: "Position in the chapter" });
-  // The slider counts in the book's time: the chapter starts at its minimum.
-  const start = Number(await seek.getAttribute("aria-valuemin"));
   await expect
     .poll(async () => Number(await seek.getAttribute("aria-valuenow")))
     .toBeGreaterThan(start + 500);
@@ -179,7 +177,7 @@ test("the seek slider moves ten seconds per arrow key", async ({
   const player = await controls(page);
   await player.getByRole("button", { name: "Pause" }).click();
 
-  const seek = player.getByRole("slider", { name: "Position in the chapter" });
+  const seek = player.getByRole("slider", { name: "Position in the book" });
   await expect(seek).toBeVisible();
   const before = Number(await seek.getAttribute("aria-valuenow"));
   await seek.press("ArrowRight");
@@ -510,7 +508,7 @@ test("the bar comes back paused after a reload", async ({
   await listen(page);
   let player = await pauseAndJumpToTwo(page);
   const slider = (where: Locator) =>
-    where.getByRole("slider", { name: "Position in the chapter" });
+    where.getByRole("slider", { name: "Position in the book" });
   const at = await slider(player).getAttribute("aria-valuenow");
   await placeSavedAt(page, Number(at));
 
@@ -539,7 +537,7 @@ async function listenElsewhere(page: Page, bookId: string, at: number) {
 }
 
 const seekSlider = (player: Locator) =>
-  player.getByRole("slider", { name: "Position in the chapter" });
+  player.getByRole("slider", { name: "Position in the book" });
 
 const timeShown = async (player: Locator) =>
   Number(await seekSlider(player).getAttribute("aria-valuenow"));
@@ -691,6 +689,61 @@ test("listening logs progress while reading", async ({
   ).toContainText("so far, you are listening");
 });
 
+test("the progress on Today goes along with the player", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, title, ["long.mp3"]);
+  await setStatus(page.request, book.id, "reading");
+  await page.goto("/today");
+  const progress = page.getByRole("main").getByText(/^0:00:\d\d of /);
+  await expect(progress).toHaveText(/^0:00:00 of /);
+  await listen(page);
+  const seek = bar(page).getByRole("slider", { name: "Position in the book" });
+  await seek.press("ArrowRight");
+  await expect(progress).toHaveText(/^0:00:1\d of /);
+  await bar(page).getByRole("button", { name: "Pause" }).click();
+  await expect(progress).toHaveText(/^0:00:1\d of /);
+});
+
+test("going back on Today or in the player goes back in both", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, title, ["long.mp3"]);
+  await setStatus(page.request, book.id, "reading");
+  await page.goto("/today");
+  const main = page.getByRole("main");
+  const progress = main.getByText(/^0:00:\d\d of /);
+  await listen(page);
+  const player = bar(page).getByRole("slider", {
+    name: "Position in the book",
+  });
+  await player.press("ArrowRight");
+  await expect(progress).toHaveText(/^0:00:1\d of /);
+  await bar(page).getByRole("button", { name: "Pause" }).click();
+
+  await main.getByRole("slider").press("Home");
+  await expect(progress).toHaveText(/^0:00:00 of /);
+  await expect(player).toHaveAttribute("aria-valuenow", "0");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await main.getByRole("button", { name: /Undo/ }).click();
+  await expect(progress).toHaveText(/^0:00:1\d of /);
+  await expect(player).not.toHaveAttribute("aria-valuenow", "0");
+
+  await player.press("Home");
+  await expect(progress).toHaveText(/^0:00:00 of /);
+  await expect
+    .poll(async () => {
+      const res = await page.request.get(`/api/v1/reading/books/${book.id}`);
+      const { entries } = (await res.json()).current;
+      return entries.map((entry: { time: number }) => entry.time);
+    })
+    .toEqual([0]);
+});
+
 test("the Reading page resumes the audiobook", async ({
   page,
   audiobookDir,
@@ -739,7 +792,7 @@ test("the end offers to finish", async ({ page, audiobookDir }) => {
   await listen(page);
   const player = await pauseAndJumpToTwo(page);
   await player
-    .getByRole("slider", { name: "Position in the chapter" })
+    .getByRole("slider", { name: "Position in the book" })
     .press("End");
   await expect(shown(player, "You reached the end.")).toBeVisible();
   await player.getByRole("button", { name: `Finish ${title}` }).click();

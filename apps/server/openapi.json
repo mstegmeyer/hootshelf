@@ -7598,6 +7598,9 @@
                     "books": {
                       "type": "integer"
                     },
+                    "known": {
+                      "type": "integer"
+                    },
                     "lentOut": {
                       "type": "integer"
                     },
@@ -7605,12 +7608,12 @@
                       "type": "integer"
                     }
                   },
-                  "required": ["books", "locations", "lentOut"],
+                  "required": ["books", "known", "locations", "lentOut"],
                   "type": "object"
                 }
               }
             },
-            "description": "Owned books, top-level locations and copies lent out"
+            "description": "Owned books, all books the household knows (also borrowed, wished for and read ones), top-level locations and copies lent out"
           },
           "400": {
             "content": {

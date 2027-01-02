@@ -16,19 +16,16 @@ export default {
   },
   account: {
     menu: "Account: {{name}}",
-    language: "Lingua",
     languageAuto: "Automatica (browser)",
     appearance: "Aspetto",
     appearanceAuto: "Automatico",
     appearanceLight: "Chiaro",
     appearanceDark: "Scuro",
-    users: "Utenti",
     connectPhone: "Collega un telefono",
     signOut: "Esci",
     signOutFailed: "Impossibile uscire. La sessione è ancora aperta.",
-  },
-  pages: {
-    empty: "Qui non c’è ancora nulla.",
+    signOutAnyway: "Uscire comunque?",
+    signOutStops: "Ancora in corso qui: {{what}}. Uscendo si interrompe.",
   },
   form: {
     name: "Nome",

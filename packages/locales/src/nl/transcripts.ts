@@ -57,7 +57,6 @@ export default {
     "Dit luisterboek is vervangen. Het nieuwe wordt vanzelf via wifi gedownload zodra de speler gesloten is. Daarna kun je deze zin afspelen.",
   readAlong: {
     action: "Transcript",
-    close: "Transcript sluiten",
     back: "Terug naar de huidige regel",
     end: "Tot hier getranscribeerd",
   },
