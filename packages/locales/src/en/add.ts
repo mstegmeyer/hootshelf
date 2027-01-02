@@ -1,4 +1,12 @@
 const add = {
+  back: "Back to the results",
+  another: "Add another",
+  keep: {
+    switch: "Keep adding",
+    next: "Next one: title or ISBN",
+    tray: "Added just now",
+    adding: "Adding…",
+  },
   where: {
     here: "Yours, on {{place}}",
     noPlace: "Yours, without a place",
@@ -41,6 +49,15 @@ const add = {
     noTitle: "Give the book a title first.",
   },
   file: {
+    goesWithChosen: "{{name}} goes with the book you choose",
+    leftOut_one:
+      "Only e-books and audio files can be added. {{names}} was left out.",
+    leftOut_other:
+      "Only e-books and audio files can be added. {{names}} were left out.",
+    next: "Next: {{name}}",
+    nextMore_one: "Next: {{name}}, {{count}} more",
+    nextMore_other: "Next: {{name}}, {{count}} more",
+    folderHint: "For a whole folder, look under Settings, Files.",
     goesWith: "{{name}} goes with {{title}}",
     dropped: "{{name}} was not added",
   },

@@ -334,10 +334,8 @@ async function expectSamePlace(
 
 const findButton = (page: Page) =>
   page.getByRole("button", { name: "Find or add" });
-const firstBook = (page: Page) =>
-  page.getByRole("link", { name: "Add your first book", exact: true });
-const addBookWindow = (page: Page) =>
-  page.getByRole("dialog", { name: "Add a book" });
+const findWindow = (page: Page) =>
+  page.getByRole("dialog", { name: "Find or add" });
 const setGoal = (page: Page) =>
   page.getByRole("button", { name: /^Set a goal for/ });
 const goalWindow = (page: Page) =>
@@ -347,23 +345,22 @@ test("a window grows out of its button to the middle of the screen", async ({
   page,
   isMobile,
 }) => {
+  test.skip(isMobile, "the window is a sheet there");
   await setupAdmin(page);
-  await page.goto("/library");
-  await firstBook(page).scrollIntoViewIfNeeded();
-  const button = await middle(firstBook(page));
+  await page.goto("/journal");
+  await setGoal(page).scrollIntoViewIfNeeded();
+  const button = await middle(setGoal(page));
   const held = holdAt(page, "window-in", 0);
-  await firstBook(page).click();
+  await setGoal(page).click();
   await held;
-  const window = addBookWindow(page);
+  const window = goalWindow(page);
   await expectSamePlace(await growsFrom(page, window), button);
 
   // Contents that arrive while it grows do not make it jump.
-  if (!isMobile) {
-    await window.evaluate((element) => {
-      element.style.height = "300px";
-    });
-    await expectSamePlace(await growsFrom(page, window), button);
-  }
+  await window.evaluate((element) => {
+    element.style.height = "300px";
+  });
+  await expectSamePlace(await growsFrom(page, window), button);
 
   await page.evaluate(() => {
     for (const animation of document.getAnimations()) animation.play();
@@ -406,7 +403,9 @@ test("the window at the top grows out of its button as well", async ({
 
 test("a window that opens by itself grows from its middle", async ({
   page,
+  isMobile,
 }) => {
+  test.skip(isMobile, "the window is a sheet there");
   await setupAdmin(page);
   await page.addInitScript(() => {
     const look = () => {
@@ -422,13 +421,15 @@ test("a window that opens by itself grows from its middle", async ({
     };
     look();
   });
-  await page.goto("/library?add=true");
-  const window = addBookWindow(page);
+  await page.goto("/library?add=true&title=Dune");
+  const window = findWindow(page);
   await expect(window).toHaveCSS("scale", "0.92");
-  await expectSamePlace(
-    await growsFrom(page, window),
-    await middleOfScreen(page),
-  );
+  // It stands at the top, so its middle is not the screen's.
+  const small = await middle(window);
+  await window.evaluate((element) => {
+    for (const animation of element.getAnimations()) animation.finish();
+  });
+  await expectSamePlace(await middle(window), small);
 });
 
 for (const how of ["mouse", "keyboard"]) {
@@ -564,19 +565,18 @@ test("the question before input is lost leaves together with its window", async 
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/library?add=true");
-  await addBookWindow(page).getByRole("searchbox").fill("978");
+  await page.goto("/library?add=true&byHand=Dune");
+  const title = findWindow(page).getByLabel("Title", { exact: true });
+  await title.fill("978");
   await page.keyboard.press("Escape");
-  const question = page.getByRole("dialog", {
-    name: "Discard what you typed?",
-  });
+  const question = page.getByRole("dialog", { name: /Discard/ });
   await question.getByRole("button", { name: "Keep editing" }).click();
   await expect(page.locator("[data-leaving]")).toHaveCount(0);
-  await expect(addBookWindow(page).getByRole("searchbox")).toHaveValue("978");
+  await expect(title).toHaveValue("978");
 
   await page.keyboard.press("Escape");
   await question.getByRole("button", { name: "Discard" }).click();
-  await expect(addBookWindow(page)).toHaveCount(0);
+  await expect(findWindow(page)).toHaveCount(0);
   await expect(page.locator("[data-leaving]")).toHaveCount(0);
   await expect(findButton(page)).toBeFocused();
 });
@@ -1063,28 +1063,30 @@ const titles = (seen: Settling[], changes: string) =>
     .map(({ title }) => title)
     .sort();
 
-/** Stops the next movement of the books after `ms`; the returned function goes on. */
+/**
+ * Stops the next movement of the books after `ms`; the returned function goes
+ * on. Each is stopped as it starts: on a slow computer a fade is over before
+ * the next frame is drawn.
+ */
 async function holdBooks(page: Page, ms = 0) {
   const held = page.evaluate(
     (ms) =>
       new Promise<void>((resolve) => {
-        const before = new Set(document.getAnimations());
-        const look = () => {
-          const started = document
-            .getAnimations()
-            .filter((animation) => !before.has(animation))
-            .filter(({ effect }) =>
-              (effect as KeyframeEffect).target?.matches("[data-settles]"),
-            );
-          if (started.length === 0) return requestAnimationFrame(look);
-          for (const animation of started) {
+        const { animate } = Element.prototype;
+        Element.prototype.animate = function (...how) {
+          const animation = animate.apply(this, how);
+          if (this.matches("[data-settles]")) {
             animation.pause();
             const end = Number(animation.effect?.getTiming().duration);
             animation.currentTime = Math.min(ms, end - 1);
+            // All of one movement start together.
+            queueMicrotask(() => {
+              Element.prototype.animate = animate;
+              resolve();
+            });
           }
-          resolve();
+          return animation;
         };
-        look();
       }),
     ms,
   );

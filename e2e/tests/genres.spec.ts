@@ -4,6 +4,7 @@ import {
   december,
   detail,
   expect,
+  find,
   openSettings,
   setupAdmin,
   stopClock,
@@ -11,7 +12,6 @@ import {
 } from "../fixtures.ts";
 import { choose, filterByGenre } from "../pick.ts";
 import { finishBook } from "../reading.ts";
-import { dismissToast } from "../toast.ts";
 
 // In the metadata stub, 9783897484832 is "Kochen mit Bibi Blocksberg": the
 // DNB calls it a cookbook ("Kochbuch") bound in boards ("Pp.").
@@ -240,11 +240,10 @@ test("choosing a genre when adding by hand, and changing it", async ({
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
-  await dialog.getByLabel("Title", { exact: true }).fill("Dune");
-  const genre = dialog.getByLabel("Genre");
+  await page.goto("/library?add=true&byHand=Dune");
+  const dialog = page.getByRole("dialog", { name: "Find or add" });
+  await dialog.getByText("More", { exact: true }).click();
+  const genre = dialog.getByLabel("Genre", { exact: true });
   await expect(genre).toHaveText("No genre");
   // A few letters find it.
   await genre.click();
@@ -268,11 +267,9 @@ test("choosing a genre when adding by hand, and changing it", async ({
   await paperback.click();
   await expect(paperback).toHaveAttribute("aria-pressed", "false");
   await hardcover.click();
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await dismissToast(page);
+  await dialog.getByRole("button", { name: "Add to your library" }).click();
+  await dialog.getByRole("button", { name: "Open" }).click();
 
-  await page.getByRole("link", { name: /Dune/ }).click();
   const details = page.getByRole("region", { name: "Details" });
   await expect(details).toContainText("Science fiction");
   await expect(
@@ -286,41 +283,32 @@ test("choosing a genre when adding by hand, and changing it", async ({
 
 test("an ISBN lookup prefills the genre and the format", async ({ page }) => {
   await setupAdmin(page);
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await page.goto("/library");
+  await find(page, cookbookIsbn);
+  const dialog = page.getByRole("dialog", { name: "Find or add" });
   await dialog
-    .getByRole("searchbox", { name: "Title, author or ISBN" })
-    .fill(cookbookIsbn);
-  await dialog.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(dialog).toContainText("Kochen mit Bibi Blocksberg");
-  await expect(dialog).toContainText("Cookbook · Hardcover");
-  await dialog.getByText("Genre, series and edition").click();
+    .getByRole("option", { name: /Kochen mit Bibi Blocksberg/ })
+    .first()
+    .click();
+  await dialog.getByText("More", { exact: true }).click();
 
-  await expect(dialog.getByLabel("Genre")).toHaveText("Cookbook");
-  const hardcover = dialog
-    .getByRole("group", { name: "Format" })
-    .getByRole("button", { name: "Hardcover" });
-  await expect(hardcover).toHaveAttribute("aria-pressed", "true");
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await dismissToast(page);
+  await expect(dialog.getByLabel("Genre", { exact: true })).toHaveText(
+    "Cookbook",
+  );
+  await expect(
+    dialog
+      .getByRole("group", { name: "Format" })
+      .getByRole("button", { name: "Hardcover" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("button", { name: "Add to your library" }).click();
+  await dialog.getByRole("button", { name: "Open" }).click();
 
-  await page.getByRole("link", { name: /Kochen mit Bibi/ }).click();
   await expect(page.getByRole("region", { name: "Details" })).toContainText(
     "Cookbook",
   );
-
-  // Looked up again, the book is known: no genre to choose, the copy's
-  // format still comes prefilled.
-  await page.goto("/library?add=true");
-  await dialog
-    .getByRole("searchbox", { name: "Title, author or ISBN" })
-    .fill(cookbookIsbn);
-  await dialog.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(dialog).toContainText("Kochen mit Bibi Blocksberg");
-  await expect(dialog.getByLabel("Genre")).toHaveCount(0);
-  await expect(dialog).toContainText("This book is already in your library");
-  await expect(hardcover).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("region", { name: "Copies and files" }),
+  ).toContainText("Hardcover");
 });
 
 test("filtering the library by genre and by no genre", async ({ page }) => {

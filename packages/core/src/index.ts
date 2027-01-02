@@ -5,6 +5,7 @@ export {
   type Clock,
   createAction,
 } from "./action.ts";
+export { addWords } from "./add-words.ts";
 export { audiobookOnly } from "./audiobook-only.ts";
 export { dayEntry, type LoggedEntry, raisesProgress } from "./auto-progress.ts";
 export {
@@ -24,6 +25,7 @@ export {
   latestPublishedYear,
 } from "./book-numbers.ts";
 export { type BookQuery, parseBookQuery } from "./book-query.ts";
+export { wrongFields } from "./by-hand.ts";
 export { catalogueAsk } from "./catalogue-ask.ts";
 export { closeMatches, closeWordsIn } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";
@@ -195,6 +197,7 @@ export {
   type PlanOwnership,
   planAddToMatch,
   replacesExistingFile,
+  whichBook,
 } from "./match-plan.ts";
 export {
   type OpenPlayer,
@@ -311,6 +314,7 @@ export {
 } from "./sleep-timer.ts";
 export { guessSortKey } from "./sort-key.ts";
 export { bookThickness, spineSize } from "./spine.ts";
+export { takeBackParts } from "./take-back.ts";
 export {
   type Notice,
   type Software,

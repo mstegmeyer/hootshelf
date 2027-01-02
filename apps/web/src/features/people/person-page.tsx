@@ -104,6 +104,7 @@ function Name({ person }: { person: Contact }) {
   return (
     <EditInPlace
       value={person.name}
+      className="touch:min-h-11"
       label={t("contacts:renameTitle", { name: person.name })}
       pressLabel={t("person.renamePress", { name: person.name })}
       maxLength={maxContactName}

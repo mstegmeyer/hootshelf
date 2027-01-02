@@ -10,22 +10,31 @@ Older versions are described on the
 
 ### Highlights
 
-- **A new look** in light and dark for the web app and the phone apps. On the web, a book's cover moves to its page and back, and windows open out of the button you pressed.
-- A book's page in the phone apps starts with its cover, its place and the next thing to do.
-- Covers are tried right on the book, in the phone apps and the web app.
-- **Today** in the phone apps is the new start page: the book you are reading, what needs you, your goal and the household.
-- **Journal**, in place of Statistics: your year as a shelf of the books you finished, as print, e-book or audiobook, with your goal, your pages and listening time and the books you stopped.
-- **People**, in place of Loans: who has which book, one press when it is back, and a page for everyone at home and everyone you lend to.
-- **Shelves** in the phone apps' library: see your books where they stand, drag one to another shelf, and add, rename and move places there.
-- **Library:** all filters are in one place, and the books that stay move instead of the page going empty.
-- **Several books at once:** in the web app, moving them and giving them a genre each take one choice, with Undo.
-- **Lending** in the web app is a face to press and a day to give the book back, with Undo.
-- **Lending** in the web app is a face to press and a day to give the book back, with Undo. A loan is changed right in its row, without a window.
-- **Undo** in place of questions: for ten seconds you can bring back what you deleted. Revoking an app password or an API key asks first.
-- **What you want to read** goes into your own order, by dragging.
+- **A new look** in light and dark, for the web app and the phone apps. On the web, a book's cover moves to its page and back, and windows open out of the button you pressed.
+- **Four places** in place of the old menu and tabs: Today, Library, Journal and People. Old bookmarks still lead there.
+- **Today** is the new start page: the book you are reading, what needs you, your goal and the household.
+- **Journal**, in place of Statistics: your year as a shelf of the books you finished, as print, e-book or audiobook, with your lists, goals and figures.
+- **People**, in place of Loans: who has which book, and a page for everyone at home and everyone you lend to.
+- **Lending** is a face and a day, and one press says that a book is back. Both can be undone.
+- **Find or add** is one field for everything (⌘K or Ctrl K on the web): it finds your books and people, and adds new books on a short card.
+- **Many new books:** scan one after the other in the phone apps and put the whole pile on a shelf, or switch on "Keep adding" on the web.
+- **Shelves:** see your books where they stand, drag one to another shelf, and add, rename and move places right there. "Location" is now "Place" everywhere.
+- **A book's page** starts with its cover, its place and the next thing to do. Details are changed right where you read them, and new covers are tried right on the book.
+- **Finishing a book** is a moment of its own: your stars, a note, the day and what comes next.
 - **The page you have reached** is changed by dragging the bar or typing the number.
+- **What you want to read** goes into your own order, by dragging.
+- **The player** has a large cover, its controls under your thumb and room for the whole transcript, with a search field. On the web it grows out of a small bar.
+- **Highlights and bookmarks** of a book are one list, and a note is written right on its entry.
+- **Undo** in place of questions: for ten seconds you can bring back what you deleted. Revoking an app password or an API key asks first.
+- **Buttons** show when saving takes a moment, and when it is done.
+- **Settings** are one page with tabs and save by themselves.
+- **Library:** all filters are in one place, and on the web you move several books or give them a genre with one choice.
+- **Genres** are added, renamed and deleted in one list.
+- **Imports** on the web are sorted into what is ready, what needs your decision and what cannot be read, and start without waiting for the catalogues. Files go on uploading while you look at other pages.
+- **Connecting a phone** means scanning the code in the web app. An e-reader or an assistant takes three steps there.
+- **Your wishlist** shows what others will see before you share it.
 - **Settings** are in tabs on one page and save by themselves.
-- **Web app:** one field, **Find or add** (⌘K or Ctrl K), finds your books and people and adds new ones.
+- **Web app:** one field, **Find or add** (⌘K or Ctrl K), finds your books and people and adds new ones, on a card with Undo. Drop a file on the page to add it.
 - **Find** in the phone apps says of a book you already have where it stands. Every way to add a book there uses the same short card, with "Undo".
 - **Scan** one book after the other in the phone apps and put the whole pile on a shelf.
 - **Genres** are changed in their list in the phone apps.
@@ -79,8 +88,17 @@ Older versions are described on the
 
 ### Fixed
 
+- Web app: turning a page while a book is still opening no longer loses your place in it.
 - Android app: pages no longer keep the old colours when your device changes between light and dark while the app is closed.
 - Android app: the keyboard no longer covers the field for the server address when you sign in.
+
+### Good to know
+
+- The sleep timer offers 45 minutes in place of 60, and the speed says how long the rest of the book takes.
+- A finished audiobook counts as listening time in your figures, no longer as pages.
+- "Not finished yet" keeps your rating and your note: both show again once you finish the book.
+- A series goes by itself with its last book.
+- Adding a person needs only a name and an e-mail address.
 
 ### App stores: English
 

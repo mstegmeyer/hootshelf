@@ -1,6 +1,14 @@
 import type { Translation } from "../types.ts";
 
 const add = {
+  back: "Terug naar de resultaten",
+  another: "Nog een toevoegen",
+  keep: {
+    switch: "Blijven toevoegen",
+    next: "De volgende: titel of ISBN",
+    tray: "Zojuist toegevoegd",
+    adding: "Toevoegen…",
+  },
   where: {
     here: "Van jou, op {{place}}",
     noPlace: "Van jou, zonder plek",
@@ -43,6 +51,15 @@ const add = {
     noTitle: "Geef het boek eerst een titel.",
   },
   file: {
+    goesWithChosen: "{{name}} hoort bij het boek dat je kiest",
+    leftOut_one:
+      "Alleen e-books en audiobestanden kunnen worden toegevoegd. {{names}} is weggelaten.",
+    leftOut_other:
+      "Alleen e-books en audiobestanden kunnen worden toegevoegd. {{names}} zijn weggelaten.",
+    next: "Volgende: {{name}}",
+    nextMore_one: "Volgende: {{name}}, nog {{count}}",
+    nextMore_other: "Volgende: {{name}}, nog {{count}}",
+    folderHint: "Kijk voor een hele map bij Instellingen, Bestanden.",
     goesWith: "{{name}} hoort bij {{title}}",
     dropped: "{{name}} is niet toegevoegd",
   },

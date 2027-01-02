@@ -13,8 +13,6 @@ export default {
   empty: {
     returned: "Es wurde noch keine Ausleihe zurückgegeben.",
   },
-  borrowedNote:
-    "Ausgeliehene Bücher gehören nicht zu deiner Bibliothek. Nach der Rückgabe bleiben sie in deinem Leseverlauf.",
   columns: {
     book: "Buch",
   },

@@ -81,7 +81,7 @@ test("the finished books stand in their months, told apart by their type", async
   await setupAdmin(page);
   await threeKinds(page);
   await page.goto("/journal");
-  await expect(page).toHaveTitle(`Your ${year} · Hootshelf`);
+  await expect(page).toHaveTitle("Journal · Hootshelf");
   await expect(
     page.getByRole("heading", { name: String(year), level: 1 }),
   ).toBeVisible();

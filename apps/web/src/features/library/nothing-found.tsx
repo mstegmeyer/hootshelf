@@ -7,16 +7,15 @@ import { Button } from "../../components/ui/button";
 import { useHeld } from "../../lib/held";
 import { heldBook } from "../books/removal";
 import { useHeldBooks } from "../books/use-held-books";
+import { useFind } from "../find/use-find";
 import { emptyAdvice } from "./empty-advice";
 import type { Filter } from "./library-filters";
 import { facetsQuery, suggestionsQuery } from "./queries";
 import {
-  catalogueLookupOf,
   filterCount,
   type LibraryFilters,
   type LibrarySearch,
   noFilters,
-  parseLibrarySearch,
 } from "./search";
 
 /** In place of the books when none fits: what to take away to see some. */
@@ -31,6 +30,7 @@ export function NothingFound({
   onChange: (changes: Partial<LibrarySearch>) => void;
 }) {
   const { t } = useTranslation("library");
+  const find = useFind();
   const { data: facets } = useQuery(facetsQuery(filters, useHeldBooks()));
   const advice = facets && emptyAdvice(filters, facets);
   const dropped = named.find((filter) => filter.key === advice?.drop);
@@ -62,16 +62,13 @@ export function NothingFound({
       {q && (
         <div className="mt-5 flex flex-col items-center gap-2">
           <Suggestions q={q} />
-          <Link
-            to="/library"
-            search={(prev) => ({
-              ...parseLibrarySearch(prev),
-              ...catalogueLookupOf(q),
-            })}
-            className="font-semibold"
+          <button
+            type="button"
+            onClick={() => find.open({ text: q })}
+            className="cursor-pointer font-semibold text-accent hover:text-accent-hover"
           >
             {t("lookUpInCatalogues", { q })}
-          </Link>
+          </button>
         </div>
       )}
     </EmptyState>

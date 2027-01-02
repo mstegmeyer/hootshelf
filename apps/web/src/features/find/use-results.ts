@@ -8,7 +8,6 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../../lib/api";
 import { useHeld } from "../../lib/held";
 import { queryKeys } from "../../lib/query-keys";
-import { sessionQuery } from "../../lib/session";
 import { lookupIsbn, searchCatalogues } from "../books/queries";
 import { heldBook } from "../books/removal";
 import { useHeldBooks } from "../books/use-held-books";
@@ -62,6 +61,7 @@ function useCatalogues(q: string) {
     looking,
     silent: isOffline || (due && query.isError && !looking),
     candidates: (due && query.data) || [],
+    retry: () => void query.refetch(),
     settled: ask === null || isOffline || (due && !query.isPending),
   };
 }
@@ -148,10 +148,8 @@ export function useResults(text: string) {
 
 /** The commands the person may use. */
 export function useCommands(labels: Record<string, string>): Command[] {
-  const { data: session } = useQuery(sessionQuery);
   const { data: summary } = useQuery(summaryQuery);
   const may: Record<string, boolean> = {
-    upload: session?.user.role === "admin",
     lend: !!summary?.books,
   };
   return Object.entries(labels)

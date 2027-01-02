@@ -71,6 +71,33 @@ test("the open book's page is logged and the sentence follows", async ({
   );
 });
 
+test("a pace of less than a page a day is not said", async ({ page }) => {
+  const now = await stopClock(page, december);
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Middlemarch",
+    pageCount: 30,
+    copy: {},
+  });
+  await setStatus(page.request, book.id, "reading", "2026-10-01");
+  await addProgress(page.request, book.id, today(now), 20);
+  await page.goto("/today");
+
+  await expect(stage(page)).toContainText(/You finish around \w+ \d+\./);
+  await expect(stage(page)).not.toContainText("a day");
+});
+
+test("the stage meets the top of a short window's sheet", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await setupAdmin(page);
+  await open(page, "Middlemarch", "2026-01-01");
+  await page.goto("/today");
+  await expect(onStage(page, "Middlemarch")).toBeVisible();
+
+  // The sheet begins 10px below the window's top.
+  expect((await stage(page).boundingBox())?.y).toBe(10);
+});
+
 test("another open book is put on the stage and stays there", async ({
   page,
 }) => {
@@ -373,77 +400,103 @@ test("Today shows what the others are reading and did lately", async ({
 });
 
 const addBook = (page: Page) =>
-  page.getByRole("link", { name: "Add a book you are reading" });
+  page.getByRole("button", { name: "Add a book you are reading" });
 const addDialog = (page: Page) =>
-  page.getByRole("dialog", { name: "Add a book" });
+  page.getByRole("dialog", { name: "Find or add" });
 
-async function lookUp(page: Page, isbn: string) {
+async function enterByHand(page: Page, title: string) {
+  // The catalogues' answer would draw the rows anew under the click.
+  await page.route("**/api/v1/metadata/**", (route) => route.abort());
+  await addBook(page).click();
   const dialog = addDialog(page);
-  await dialog
-    .getByRole("searchbox", { name: "Title, author or ISBN" })
-    .fill(isbn);
-  await dialog.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(dialog).toContainText("Fantastic Mr. Fox");
+  await dialog.getByRole("combobox", { name: "Find or add" }).fill(title);
+  await dialog.getByRole("option", { name: /by hand/ }).click();
+  return dialog;
 }
 
 test("a book added as one you are reading is being read", async ({ page }) => {
   await setupAdmin(page);
   await page.goto("/today");
 
-  await addBook(page).click();
-  const dialog = addDialog(page);
-  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
+  const dialog = await enterByHand(page, "Field Notes");
   await expect(dialog.getByRole("radio", { name: /^Borrowed/ })).toBeChecked();
-  await expect(dialog).toContainText("Starts as “Reading” today.");
-  await dialog.getByLabel("Title", { exact: true }).fill("Field Notes");
-  await dialog.getByRole("radio", { name: "In our library" }).check();
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(
+    dialog.getByRole("switch", { name: "I am reading it" }),
+  ).toBeChecked();
+  await dialog.getByText("It is ours", { exact: true }).click();
+  await dialog.getByRole("button", { name: "Add to your library" }).click();
 
+  await expect(
+    dialog.getByRole("heading", { name: "In your library" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/today$/);
   await expect(onStage(page, "Field Notes")).toBeVisible();
 });
 
+/** The card of a found book, which may be the volume one has. */
+async function addFoundFox(page: Page) {
+  await addBook(page).click();
+  const dialog = addDialog(page);
+  await dialog
+    .getByRole("combobox", { name: "Find or add" })
+    .fill("9780140328721");
+  await dialog
+    .getByRole("option", { name: /Fantastic Mr. Fox/ })
+    .first()
+    .click();
+  await dialog.getByRole("radio", { name: /Band 2/ }).check();
+  await dialog.getByText("One more copy", { exact: true }).click();
+  return dialog;
+}
+
+const volume = (page: Page) =>
+  createBook(page, {
+    title: "Fantastic Mr. Fox (Band 2)",
+    authors: ["Roald Dahl"],
+    copy: {},
+  });
+
 test("a wanted book added as one you are reading is started", async ({
   page,
 }) => {
   await setupAdmin(page);
-  await createBook(page, {
-    title: "Fantastic Mr. Fox",
-    isbns: ["9780140328721"],
-    wantToRead: true,
-  });
+  const book = await volume(page);
+  await setStatus(page.request, book.id, "want");
   await page.goto("/today");
-  await addBook(page).click();
-  await lookUp(page, "9780140328721");
-  const dialog = addDialog(page);
-  await dialog.getByRole("radio", { name: /reading list/i }).check();
-  await expect(dialog).toContainText("Starts as “Reading” today.");
-  await dialog.getByRole("button", { name: "Add to this book" }).click();
 
-  await expect(dialog).toBeHidden();
-  await expect(onStage(page, "Fantastic Mr. Fox")).toBeVisible();
+  const dialog = await addFoundFox(page);
+  await expect(
+    dialog.getByRole("switch", { name: "I am reading it" }),
+  ).toBeChecked();
+  await dialog.getByRole("button", { name: "Add to your library" }).click();
+
+  await expect(
+    dialog.getByRole("heading", { name: /is in your library/ }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(onStage(page, "Fantastic Mr. Fox (Band 2)")).toBeVisible();
 });
 
 test("a finished book added as one you are reading stays finished", async ({
   page,
 }) => {
   await setupAdmin(page);
-  const book = await createBook(page, {
-    title: "Fantastic Mr. Fox",
-    isbns: ["9780140328721"],
-    copy: {},
-  });
+  const book = await volume(page);
   await finishBook(page.request, book.id, null);
   await page.goto("/today");
-  await addBook(page).click();
-  await lookUp(page, "9780140328721");
-  const dialog = addDialog(page);
-  await dialog.getByRole("radio", { name: "In our library" }).check();
-  await expect(dialog).not.toContainText("Starts as “Reading” today.");
-  await dialog.getByRole("button", { name: "Add another copy" }).click();
 
-  await expect(toasts(page)).toContainText("already has a reading status");
+  const dialog = await addFoundFox(page);
+  await expect(
+    dialog.getByRole("switch", { name: "I am reading it" }),
+  ).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Add to your library" }).click();
+
+  await expect(
+    dialog.getByRole("heading", { name: /is in your library/ }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(onStage(page, "No book is open")).toBeVisible();
 });
 

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { createBook, createCopy, createLocation } from "../catalogue.ts";
-import { expect, setupAdmin, test } from "../fixtures.ts";
+import { expect, find, setupAdmin, test } from "../fixtures.ts";
 import { lendCopy } from "../loans.ts";
 import { choose, pick } from "../pick.ts";
 import { toasts } from "../toast.ts";
@@ -821,25 +821,136 @@ test("a place that is made late changes nothing else about a new book", async ({
 }) => {
   await setupAdmin(page);
   await createLocation(page, "Study");
-  await page.goto("/library?add=true");
+  await page.goto("/library");
   const release = await holdNewPlaces(page);
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  const text = dialog.getByRole("searchbox", { name: "Title, author or ISBN" });
-  await text.fill("9780140328721");
-  await text.press("Enter");
-  const place = dialog.getByLabel("Shelf");
-  await place.click();
+  await find(page, "9780140328721");
+  const dialog = page.getByRole("dialog", { name: "Find or add" });
+  await dialog
+    .getByRole("option", { name: /Fantastic Mr. Fox/ })
+    .first()
+    .click();
+  await dialog.getByRole("button", { name: "Another place" }).click();
   const search = page.getByRole("combobox", { name: "Find or add a place" });
   await search.fill("Attic");
   await page.getByRole("treeitem", { name: "Add “Attic”" }).click();
   await search.press("Escape");
-  const wish = dialog.getByRole("radio", { name: /reading list/i });
+  const wish = dialog.getByRole("radio", { name: "Wishlist" });
   await wish.check();
   const made = page.waitForResponse(
     (res) => res.request().method() === "POST" && res.status() === 201,
   );
   release();
   await made;
-  await expect(place).toContainText("Attic");
   await expect(wish).toBeChecked();
+  // The list was closed before the place was there: it is made, not chosen.
+  await dialog.getByRole("radio", { name: "It is ours" }).check();
+  await expect(
+    dialog.getByRole("button", { name: "Without a place" }),
+  ).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a room's name starts where its heading does", async ({ page }) => {
+  await seed(page);
+  await page.goto("/library?view=shelves");
+
+  const name = page.getByRole("button", { name: "Rename Study" });
+  const [text, heading] = await name.evaluate((button) => {
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    return [
+      range.getBoundingClientRect().x,
+      button.closest("h2")?.getBoundingClientRect().x,
+    ];
+  });
+
+  expect(text).toBeCloseTo(heading ?? 0, 0);
+});
+
+test("a place that can still be brought back is no place to move to", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const study = await createLocation(page, "Study");
+  await createLocation(page, "Attic");
+  await createBook(page, { title: "Dune", copy: { locationId: study.id } });
+  await createBook(page, { title: "Emma", copy: {} });
+  await page.goto("/library?view=shelves");
+  await placeMenu(page, "Attic", "Delete");
+  const option = (name: string) =>
+    page
+      .getByRole("treeitem", { name, exact: true })
+      .or(page.getByRole("option", { name, exact: true }));
+  await page.getByRole("button", { name: "Covers" }).click();
+
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await bar.getByRole("button", { name: "All 2 shown" }).click();
+  await bar.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(option("Study")).toBeVisible();
+  await expect(option("Attic")).toHaveCount(0);
+});
+
+test("a message does not take a press meant for a place", async ({ page }) => {
+  const { study } = await seed(page);
+  await createBook(page, { title: "Emma", copy: { locationId: study.id } });
+  await page.goto("/library");
+  const bar = page.getByRole("region", { name: "Selected books" });
+  const move = async () => {
+    const select = page.getByRole("button", { name: "Select", exact: true });
+    if (await select.isVisible()) {
+      await select.click();
+      await bar.getByRole("button", { name: "All 2 shown" }).click();
+    }
+    await bar.getByRole("button", { name: "Move", exact: true }).click();
+  };
+  await expect(
+    page.getByRole("button", { name: "Select", exact: true }),
+  ).toBeVisible();
+  await move();
+  await pick(page, "Study");
+  const message = toasts(page)
+    .getByRole("listitem")
+    .filter({ hasText: "Study" });
+  await expect(message).toBeVisible();
+  await move();
+  const list = page.getByRole("dialog", { name: "Move to" });
+  await expect(list).toBeVisible();
+
+  // Where the two lie over each other, the list is on top.
+  const box = await message.boundingBox();
+  const onTop = await list.evaluate((picker, under) => {
+    const own = picker.getBoundingClientRect();
+    const x =
+      (Math.max(own.left, under.x) +
+        Math.min(own.right, under.x + under.width)) /
+      2;
+    const y =
+      (Math.max(own.top, under.y) +
+        Math.min(own.bottom, under.y + under.height)) /
+      2;
+    return picker.contains(document.elementFromPoint(x, y));
+  }, box ?? { x: 0, y: 0, width: 0, height: 0 });
+  expect(onTop).toBe(true);
+});
+
+test("the field of a new place goes as its shelf comes", async ({ page }) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  await page.goto("/library?view=shelves");
+  await expect(shelf(page, "Study")).toBeVisible();
+
+  const { promise, resolve } = Promise.withResolvers<void>();
+  // The places arrive first, the books on the shelves keep the save waiting.
+  await page.route("**/api/v1/books/shelves?**", async (route) => {
+    await promise;
+    await route.continue();
+  });
+  await addPlace(page).click();
+  await typeName(page, "Loft");
+  await expect(heading(page, "Loft")).toBeVisible();
+
+  // Out of sight, but still there to hold the focus.
+  await expect(page.locator(".sr-only").getByRole("textbox")).toHaveCount(1);
+  resolve();
+  await expect(page.getByRole("button", { name: "Rename Loft" })).toBeFocused();
 });

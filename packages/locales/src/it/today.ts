@@ -49,6 +49,7 @@ export default {
     activity_other: "{{count}} cose da controllare",
   },
   pace: {
+    plain: "Finisci intorno al {{date}}.",
     pages_one: "Con {{value}} pagina al giorno finisci intorno al {{date}}.",
     pages_other: "Con {{value}} pagine al giorno finisci intorno al {{date}}.",
     time: "Con {{time}} al giorno finisci intorno al {{date}}.",

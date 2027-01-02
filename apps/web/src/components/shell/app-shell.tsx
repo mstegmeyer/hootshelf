@@ -11,11 +11,11 @@ import { activities } from "../../features/activity/activities";
 import { ActivityAnnouncer } from "../../features/activity/activity-pill";
 import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
-import { AddBookDialog } from "../../features/books/add-book-dialog";
 import { FindProvider } from "../../features/find/find-dialog";
 import { useFind } from "../../features/find/use-find";
 import { FinishProvider } from "../../features/finish/finish-provider";
 import { dropImports } from "../../features/imports/run-store";
+import { findOptionsOf } from "../../features/library/search";
 import { TranscriberProvider } from "../../features/transcripts/transcriber-provider";
 import { UploadEffects } from "../../features/uploads/upload-effects";
 import { dropUploads } from "../../features/uploads/upload-runs";
@@ -43,10 +43,10 @@ export function AppShell() {
       <ToastProvider>
         <HeldProvider>
           <ActivityAnnouncer />
-          <UploadEffects />
           <TranscriberProvider>
             <FinishProvider>
               <FindProvider>
+                <UploadEffects />
                 <Shell />
               </FindProvider>
             </FinishProvider>
@@ -120,6 +120,16 @@ function useShortcuts(isReader: boolean) {
   }, []);
 }
 
+const noAdding = {
+  add: undefined,
+  own: undefined,
+  start: undefined,
+  isbn: undefined,
+  title: undefined,
+  lookupIsbn: undefined,
+  byHand: undefined,
+};
+
 function Shell() {
   const { t } = useTranslation();
   const isReader = Boolean(
@@ -132,41 +142,27 @@ function Shell() {
   const dock = useDock("dock");
   const toast = useDock("toast");
 
-  const addBook = (
-    <AddBookDialog
-      open={search.add === true}
-      own={search.own}
-      start={search.start}
-      isbn={search.isbn}
-      title={search.title}
-      lookupIsbn={search.lookupIsbn}
-      byHand={search.byHand}
-      onOpenChange={(open) =>
-        void navigate({
-          to: ".",
-          search: (prev) => ({
-            ...prev,
-            add: open || undefined,
-            own: undefined,
-            start: undefined,
-            isbn: undefined,
-            title: undefined,
-            lookupIsbn: undefined,
-            byHand: undefined,
-          }),
-          replace: true,
-          resetScroll: false,
-        })
-      }
-    />
-  );
+  // An address that says what to add opens "Find or add", once.
+  const find = useFind();
+  const asked = useRef<object>(null);
+  useEffect(() => {
+    const options = findOptionsOf(search);
+    if (!options || asked.current === search) return;
+    asked.current = search;
+    void navigate({
+      to: ".",
+      search: (prev) => ({ ...prev, ...noAdding }),
+      hash: true,
+      replace: true,
+      resetScroll: false,
+    }).then(() => find.open(options));
+  }, [search, navigate, find]);
 
   if (isReader) {
     return (
       <>
         <Outlet />
         <ToastViewport />
-        {addBook}
       </>
     );
   }
@@ -217,7 +213,6 @@ function Shell() {
         // stands at the bottom, where room is left.
         className="in-[body:has([data-player-full]):not(:has([role=dialog]:not([data-player-full])))]:top-auto! in-[body:has([data-player-full]):not(:has([role=dialog]:not([data-player-full])))]:bottom-3! in-[body:has([data-player-full]):not(:has([role=dialog]:not([data-player-full])))]:items-end! md:right-(--sheet-right) md:left-(--sheet-left) max-md:in-[body:has([role=dialog])]:top-[calc(env(safe-area-inset-top)+16px)] max-md:in-[body:has([role=dialog])]:bottom-auto max-md:in-[body:has([role=dialog])]:items-start"
       />
-      {addBook}
     </>
   );
 }

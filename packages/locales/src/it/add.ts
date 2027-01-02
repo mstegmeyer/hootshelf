@@ -1,6 +1,14 @@
 import type { Translation } from "../types.ts";
 
 const add = {
+  back: "Torna ai risultati",
+  another: "Aggiungine un altro",
+  keep: {
+    switch: "Continua ad aggiungere",
+    next: "Il prossimo: titolo o ISBN",
+    tray: "Appena aggiunti",
+    adding: "Aggiunta in corso…",
+  },
   where: {
     here: "Tuo, in {{place}}",
     noPlace: "Tuo, senza luogo",
@@ -43,6 +51,15 @@ const add = {
     noTitle: "Prima dai un titolo al libro.",
   },
   file: {
+    goesWithChosen: "{{name}} va con il libro che scegli",
+    leftOut_one:
+      "Si possono aggiungere solo e-book e file audio. {{names}} è stato escluso.",
+    leftOut_other:
+      "Si possono aggiungere solo e-book e file audio. {{names}} sono stati esclusi.",
+    next: "Avanti: {{name}}",
+    nextMore_one: "Avanti: {{name}}, altri {{count}}",
+    nextMore_other: "Avanti: {{name}}, altri {{count}}",
+    folderHint: "Per un'intera cartella, guarda in Impostazioni, File.",
     goesWith: "{{name}} va con {{title}}",
     dropped: "{{name}} non è stato aggiunto",
   },

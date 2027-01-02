@@ -75,28 +75,23 @@ function safeAreasOf(locator: Locator) {
   });
 }
 
-test("the Add dialog fits the phone in German, without small fields", async ({
+test("Find or add fits the phone in German, without small fields", async ({
   page,
 }) => {
   await german(page);
   await setupAdmin(page);
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Buch hinzufügen" });
+  await page.goto("/library?add=true&byHand=Momo");
+  const dialog = page.getByRole("dialog", { name: "Finden oder hinzufügen" });
   await expect(dialog).toBeVisible();
-  expect(await safeAreasOf(dialog)).toEqual(["bottom", "top"]);
+  // A sheet from below on a phone: it never reaches the top.
+  expect(await safeAreasOf(dialog)).toContain("bottom");
 
   await expectInside(dialog);
-  await expectInside(dialog.getByRole("tablist"));
-  await dialog.getByRole("tab").first().waitFor();
-  for (const tab of await dialog.getByRole("tab").all()) {
-    await expectInside(tab);
-    await tab.click();
-    await expectInside(dialog);
-    await expectFieldsZoomFree(page);
-  }
-  await dialog.getByRole("tab", { name: "Suchen" }).click();
+  await dialog.getByText("Mehr", { exact: true }).click();
+  await expectInside(dialog);
+  await expectFieldsZoomFree(page);
   await expectInside(
-    dialog.getByRole("button", { name: "Suchen", exact: true }),
+    dialog.getByRole("button", { name: "Zur Bibliothek hinzufügen" }),
   );
 });
 
@@ -182,9 +177,9 @@ test("the genres page and the genre and format selects fit in German", async ({
     list.getByRole("listitem").filter({ hasText: "Rückgängig" }),
   );
 
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Buch hinzufügen" });
-  await dialog.getByRole("tab", { name: "Von Hand eingeben" }).click();
+  await page.goto("/library?add=true&byHand=Momo");
+  const dialog = page.getByRole("dialog", { name: "Finden oder hinzufügen" });
+  await dialog.getByText("Mehr", { exact: true }).click();
   const genre = dialog.getByLabel("Genre", { exact: true });
   const formats = dialog.getByRole("group", { name: "Ausgabe" });
   for (const control of [genre, ...(await formats.getByRole("button").all())]) {

@@ -126,10 +126,6 @@
         "url": "https://www.npmjs.com/package/@radix-ui/react-switch"
       },
       {
-        "name": "@radix-ui/react-tabs",
-        "url": "https://www.npmjs.com/package/@radix-ui/react-tabs"
-      },
-      {
         "name": "@radix-ui/react-toast",
         "url": "https://www.npmjs.com/package/@radix-ui/react-toast"
       },

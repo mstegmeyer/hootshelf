@@ -1,15 +1,8 @@
 import { todayIso } from "@hootshelf/core";
-import { useTranslation } from "react-i18next";
-import { Field } from "../../components/ui/field";
-import { Segmented } from "../../components/ui/segmented";
-import { cn } from "../../lib/cn";
-import { PersonPicker } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
-import { LocationSelect } from "../locations/location-select";
-import type { NewPlace } from "../locations/new-place";
 import { copyFormat } from "./copy-format";
 
-export const ownershipKinds = ["library", "borrowed", "reading-list"] as const;
+const ownershipKinds = ["library", "borrowed", "reading-list"] as const;
 export type OwnershipKind = (typeof ownershipKinds)[number];
 
 export type Ownership = {
@@ -40,112 +33,4 @@ export function ownershipJson(ownership: Ownership) {
       format: copyFormat(ownership.format),
     },
   };
-}
-
-// One set of radios: a segmented control on phones (as on the scan board),
-// rows with the picker beside each choice from `sm` up (as on the add board),
-// where the segments' wrapper dissolves into the rows' grid.
-const segment =
-  "flex items-center gap-2.5 max-sm:justify-center max-sm:px-1 max-sm:text-center max-sm:text-[13px] sm:min-h-10 sm:font-normal";
-const rowPlacement = {
-  library: "sm:row-start-1",
-  borrowed: "sm:row-start-2",
-  "reading-list": "sm:col-span-2 sm:row-start-3",
-};
-
-/** "This book is": in our library, borrowed from someone, or only wanted. */
-export function OwnershipFieldset({
-  newPlace,
-  value,
-  onChange,
-  startsReading,
-}: {
-  newPlace: NewPlace;
-  value: Ownership;
-  onChange: (value: Ownership) => void;
-  /** The book starts as "Reading", so it is not put under "Want to read". */
-  startsReading?: boolean;
-}) {
-  const { t } = useTranslation(["books", "loans"]);
-  const choice = (kind: OwnershipKind, short: string, long: string) => ({
-    value: kind,
-    className: rowPlacement[kind],
-    label: (
-      <>
-        <span className="sm:hidden">{short}</span>
-        <span className="max-sm:hidden">{long}</span>
-      </>
-    ),
-  });
-
-  return (
-    <fieldset className="min-w-0">
-      <legend className="mb-2 font-semibold text-[13px] leading-[18px]">
-        {t("add.thisBookIs")}
-      </legend>
-      <div className="flex flex-col gap-3 sm:grid sm:grid-cols-[210px_minmax(0,1fr)] sm:items-center sm:gap-x-3 sm:gap-y-2">
-        <Segmented
-          kind="choice"
-          name="ownership"
-          className="grid grid-cols-3 sm:contents"
-          itemClassName={segment}
-          idleClassName="max-sm:text-ink-muted"
-          thumbClassName="sm:hidden"
-          inputClassName="size-[18px] shrink-0 accent-accent max-sm:absolute max-sm:inset-0 max-sm:size-full max-sm:cursor-pointer max-sm:opacity-0"
-          items={[
-            choice("library", t("add.inLibrary"), t("add.inLibrary")),
-            choice("borrowed", t("add.borrowedShort"), t("add.borrowedFrom")),
-            choice(
-              "reading-list",
-              t("add.readingListShort"),
-              t("add.readingList"),
-            ),
-          ]}
-          value={value.kind}
-          onChange={(kind) => onChange({ ...value, kind })}
-        />
-        <div
-          className={cn(
-            "flex min-w-0 gap-2 sm:col-start-2 sm:row-start-1",
-            value.kind !== "library" && "max-sm:hidden",
-          )}
-        >
-          <LocationSelect
-            newPlace={newPlace}
-            label={t("add.shelf")}
-            hideLabel
-            noneLabel={t("add.noLocation")}
-            value={value.locationId}
-            disabled={value.kind !== "library"}
-            onChange={(locationId) => onChange({ ...value, locationId })}
-            className="flex-1"
-          />
-        </div>
-        {value.kind === "borrowed" && (
-          <div className="flex flex-col gap-3 sm:col-start-2 sm:row-start-2">
-            <PersonPicker
-              label={t("add.person")}
-              value={value.person}
-              onChange={(person) => onChange({ ...value, person })}
-            />
-            <Field
-              label={t("loans:lend.dueOn")}
-              type="date"
-              value={value.dueOn}
-              min={todayIso()}
-              onChange={(event) =>
-                onChange({ ...value, dueOn: event.target.value })
-              }
-            />
-            <p className="text-ink-muted text-sm">{t("loans:borrowedNote")}</p>
-          </div>
-        )}
-        {value.kind === "reading-list" && !startsReading && (
-          <p className="flex min-h-14 items-center rounded-xl bg-raised px-3.5 text-ink-nav text-sm leading-5 sm:hidden">
-            {t("add.readingListHint")}
-          </p>
-        )}
-      </div>
-    </fieldset>
-  );
 }

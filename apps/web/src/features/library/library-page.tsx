@@ -301,13 +301,13 @@ export function LibraryPage() {
           <EmptyState>
             <p>{t("empty")}</p>
             <p className="mt-1">{t("emptyHow")}</p>
-            <Link
-              to="/library"
-              search={{ add: true }}
-              className="mt-2 inline-block font-semibold"
+            <button
+              type="button"
+              onClick={() => find.open()}
+              className="mt-2 inline-block cursor-pointer font-semibold text-accent hover:text-accent-hover"
             >
               {t("addFirst")}
-            </Link>
+            </button>
           </EmptyState>
         ))}
 

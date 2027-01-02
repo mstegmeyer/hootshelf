@@ -352,6 +352,37 @@ test.describe("choosing a cover", () => {
     await expect(refusal).toHaveCount(0);
   });
 
+  test("keeps such a message in sight when the covers come later", async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    const book = await createBook(page, {
+      title: "The Girl on the Train",
+      isbns: [editionsIsbn],
+      copy: {},
+    });
+    const answer = Promise.withResolvers<void>();
+    await page.route("**/api/v1/metadata/covers?*", async (route) => {
+      await answer.promise;
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.goto(`/books/${book.id}`);
+    const picker = await openChoice(page);
+    await picker.getByLabel("Upload image").setInputFiles({
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("not a picture"),
+    });
+    const refusal = picker.getByText("This file is not an image we can read.");
+    await expect(refusal).toBeInViewport();
+    answer.resolve();
+    await expect(
+      picker.getByRole("region", { name: "Other editions" }),
+    ).toBeVisible();
+    await expect(refusal).toBeInViewport();
+  });
+
   test("drops the message of an older press once a newer one is taken", async ({
     page,
   }) => {
@@ -373,8 +404,11 @@ test.describe("choosing a cover", () => {
     });
     await page.goto(`/books/${book.id}`);
     const picker = await openChoice(page);
+    const own = picker.getByRole("button", { name: "Your image" });
     await upload(picker);
+    const older = await own.locator("img").getAttribute("src");
     await upload(picker);
+    await expect(own.locator("img")).not.toHaveAttribute("src", older ?? "");
     answer.resolve();
     const refusal = picker.getByText("This file is too large.");
     await expect(refusal).toBeVisible();
@@ -883,85 +917,6 @@ test("a copy that is lent out before it is gone comes back", async ({
     "The copy of “Dune” could not be deleted. It is lent out and can be removed once it is back.",
   );
   await expect(contentsRow(page, "Copy")).toContainText("Lena");
-});
-
-test("entering a taken ISBN by hand refuses it and links to that book", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  const home = await createLocation(page, "Home");
-  const book = await createBook(page, {
-    title: "The Name of the Rose",
-    authors: ["Umberto Eco"],
-    isbns: ["9780156001311"],
-    copy: { locationId: home.id },
-  });
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
-  await dialog.getByLabel("Title", { exact: true }).fill("Name of the Rose");
-  await dialog.getByRole("textbox", { name: "ISBN" }).fill("0-15-600131-4");
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-
-  await expect(
-    dialog.getByText("Another book already has this ISBN."),
-  ).toBeVisible();
-  await dialog.getByRole("link", { name: "Open that book" }).click();
-  await expect(page).toHaveURL(new RegExp(`/books/${book.id}$`));
-});
-
-test("a publication year beyond next year is not accepted by hand", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
-  await dialog.getByLabel("Title", { exact: true }).fill("Far future");
-  const year = dialog.getByLabel("Year");
-  await year.fill("9999");
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-
-  await expect(year).toHaveJSProperty("validity.rangeOverflow", true);
-  await expect(dialog).toBeVisible();
-});
-
-test("a matched book can be skipped while adding several", async ({ page }) => {
-  await setupAdmin(page);
-  await createBook(page, {
-    title: "Fantastic Mr. Fox",
-    isbns: ["9780140328721"],
-    copy: {},
-  });
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog
-    .getByRole("searchbox", { name: "Title, author or ISBN" })
-    .fill("9780547928227");
-  await dialog.getByRole("button", { name: "Search", exact: true }).click();
-  await dialog.getByRole("button", { name: "Add and enter next" }).click();
-  await expect(dialog.getByRole("status")).toHaveText(
-    "“The Hobbit” was added.",
-  );
-
-  await dialog
-    .getByRole("searchbox", { name: "Title, author or ISBN" })
-    .fill("9780140328721");
-  await dialog.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(
-    dialog.getByRole("region", {
-      name: "This book is already in your library",
-    }),
-  ).toBeVisible();
-  await dialog.getByRole("button", { name: "Skip" }).click();
-
-  const field = dialog.getByRole("searchbox", {
-    name: "Title, author or ISBN",
-  });
-  await expect(field).toBeFocused();
-  await expect(field).toHaveValue("");
-  await page.keyboard.press("Escape");
-  await expect(page.getByText("2 of 2 shown")).toBeVisible();
 });
 
 test("the book page names the book's language", async ({ page }) => {

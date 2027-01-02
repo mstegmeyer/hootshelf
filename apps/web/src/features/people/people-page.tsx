@@ -11,7 +11,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useHeld, useHeldDeletions } from "../../lib/held";
@@ -20,6 +20,7 @@ import { useToday } from "../../lib/use-today";
 import { BookCover } from "../books/book-cover";
 import { heldBook } from "../books/removal";
 import { contactsQuery } from "../contacts/queries";
+import { useFind } from "../find/use-find";
 import { withKept } from "../loans/kept-loans";
 import { LendButton, useLend } from "../loans/lend-panel";
 import { heldLoan } from "../loans/loan-dialogs";
@@ -36,7 +37,7 @@ import { householdWishlistsQuery } from "../wishlist/queries";
 import { AtHome } from "./at-home";
 import { Avatar } from "./avatar";
 import { keepPlaces, loansByPerson, type PersonLoans } from "./by-person";
-import { addBorrowed, memberWishes, personPage, returnedLoans } from "./links";
+import { memberWishes, personPage, returnedLoans } from "./links";
 import { LoanRow } from "./loan-row";
 import { isAwaited, Section, SectionError, useOnce } from "./section";
 
@@ -52,6 +53,7 @@ export function PeoplePage() {
   const kept = useKept();
   const away = useAway(kept);
   const lend = useLend();
+  const find = useFind();
   const isHomeAwaited = useQueries({
     queries: [membersQuery, currentQuery, householdCurrentQuery],
     combine: isOneAwaited,
@@ -76,12 +78,12 @@ export function PeoplePage() {
               label={t("loans:lendBook")}
               icon={<HandHelping aria-hidden size={18} />}
             />
-            <Link
-              {...addBorrowed}
-              className={buttonVariants({ variant: "secondary" })}
+            <Button
+              variant="secondary"
+              onClick={() => find.open({ own: "borrowed" })}
             >
               {t("addBorrowed")}
-            </Link>
+            </Button>
           </div>
         }
       />
@@ -93,7 +95,7 @@ export function PeoplePage() {
         <Link
           {...returnedLoans}
           hidden={!showsOthers}
-          className="self-start font-semibold text-ink-muted text-sm hover:text-ink"
+          className="self-start font-semibold text-ink-muted text-sm hover:text-ink touch:inline-flex touch:min-h-11 touch:items-center"
         >
           {t("returned.everything")}
         </Link>

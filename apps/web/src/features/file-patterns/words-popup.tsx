@@ -38,7 +38,7 @@ export function WordsPopup({
         if (event.key === "Tab") onLeave();
         else moveFocus(event);
       }}
-      className="z-50 max-h-(--radix-popover-content-available-height) w-[340px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-border bg-surface p-1.5 shadow-xl"
+      className="z-[70] max-h-(--radix-popover-content-available-height) w-[340px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-border bg-surface p-1.5 shadow-xl"
       {...props}
     >
       {words.map((word) => (

@@ -13,8 +13,6 @@ export default {
   empty: {
     returned: "Ancora nessun prestito restituito.",
   },
-  borrowedNote:
-    "I libri presi in prestito non fanno parte della tua biblioteca. Dopo la restituzione restano nella tua cronologia di lettura.",
   columns: {
     book: "Libro",
   },

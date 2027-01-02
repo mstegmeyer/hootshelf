@@ -659,9 +659,17 @@ test("the page's head leads to lending a book and to adding one that is borrowed
   await setupAdmin(page);
   await page.goto("/people");
   await expect(button(page, "Lend a book")).toBeVisible();
-  await page.getByRole("link", { name: "Add a book you borrowed" }).click();
-  await expect(page.getByRole("dialog", { name: "Add a book" })).toBeVisible();
-  await expect(page).toHaveURL(/\/library\?.*own=borrowed/);
+  await page.getByRole("button", { name: "Add a book you borrowed" }).click();
+  const dialog = page.getByRole("dialog", { name: "Find or add" });
+  await dialog
+    .getByRole("combobox", { name: "Find or add" })
+    .fill("9780140328721");
+  await dialog
+    .getByRole("option", { name: /Fantastic Mr. Fox/ })
+    .first()
+    .click();
+  await expect(dialog.getByRole("radio", { name: /^Borrowed/ })).toBeChecked();
+  await expect(page).toHaveURL(/\/people$/);
 });
 
 test("each button names its book", async ({ page }) => {

@@ -91,6 +91,8 @@ export const fingerprint = (files: { name: string; size: number }[]) =>
     .sort()
     .join("\n");
 
+export const ebookTypes = ".epub,.pdf,application/epub+zip,application/pdf";
+
 export const ebookFingerprint = (file: Pick<Named, "name" | "size">) =>
   fingerprint([{ name: file.name, size: file.size }]);
 

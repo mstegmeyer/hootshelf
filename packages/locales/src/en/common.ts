@@ -37,8 +37,6 @@ const common = {
     save: "Save",
     close: "Close",
     done: "Done",
-    chooseFile: "Choose file",
-    noFileChosen: "No file chosen",
     required: "Required",
   },
   action: {

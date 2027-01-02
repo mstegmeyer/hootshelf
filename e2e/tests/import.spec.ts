@@ -49,13 +49,8 @@ test("e-books in the import folder go into the library at once", async ({
   await page.getByText("First Import").first().click();
   await expect(contentsRow(page, /^E-book · /)).toBeVisible();
 
-  // Nothing is left to import. The upload tab leads there as well.
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload a file" }).click();
-  await dialog.getByRole("link", { name: /^Many files/ }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page).toHaveURL(/\/settings\/import-ebooks$/);
+  // Nothing is left to import.
+  await page.goto("/settings/import-ebooks");
   await expect(
     page.getByText("The import folder holds no e-books."),
   ).toBeVisible();

@@ -484,14 +484,14 @@ test("a book added under Wishlist is wished for", async ({ page }) => {
     .getByRole("dialog", { name: "Find or add" })
     .getByRole("option", { name: "Enter a book by hand" })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
-  await expect(
-    dialog.getByRole("radio", { name: /reading list/i }),
-  ).toBeChecked();
+  const dialog = page.getByRole("dialog", { name: "Find or add" });
+  await expect(dialog.getByRole("radio", { name: "Wishlist" })).toBeChecked();
   await dialog.getByLabel("Title", { exact: true }).fill("Field Notes");
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog).toBeHidden();
+  await dialog.getByRole("button", { name: "Put on my wishlist" }).click();
+  await expect(
+    dialog.getByRole("heading", { name: /wishlist/i }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(
     page.getByRole("region", { name: "Your wishlist" }),
   ).toContainText("Field Notes");

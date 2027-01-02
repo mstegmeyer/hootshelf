@@ -49,6 +49,7 @@ export default {
     activity_other: "{{count}} dingen om te bekijken",
   },
   pace: {
+    plain: "Je bent rond {{date}} klaar.",
     pages_one: "Met je {{value}} pagina per dag ben je rond {{date}} klaar.",
     pages_other:
       "Met je {{value}} pagina’s per dag ben je rond {{date}} klaar.",

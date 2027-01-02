@@ -49,6 +49,7 @@ export default {
     activity_other: "{{count}} Sachen zum Ansehen",
   },
   pace: {
+    plain: "Du bist etwa am {{date}} fertig.",
     pages_one:
       "Bei deiner {{value}} Seite am Tag bist du etwa am {{date}} fertig.",
     pages_other:

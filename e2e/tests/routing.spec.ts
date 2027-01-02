@@ -109,7 +109,7 @@ test("a broken page of the menu is called by its name", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
 });
 
-test("an address that asks for Add book preserves library filters and current route", async ({
+test("an address that asks for Find or add preserves library filters and current route", async ({
   page,
 }) => {
   await setupAdmin(page);
@@ -120,20 +120,24 @@ test("an address that asks for Add book preserves library filters and current ro
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Solaris/ })).toHaveCount(0);
 
-  await page.goto("/library?q=dune&add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await expect(dialog).toBeVisible();
-  await expect(page).toHaveURL(/\/library\?.*q=dune/);
+  await page.goto("/library?q=dune&add=true&title=Momo");
+  const dialog = page.getByRole("dialog", { name: "Find or add" });
+  await expect(dialog.getByRole("combobox")).toHaveValue("Momo");
+  await expect(page).toHaveURL(/\/library\?q=dune$/);
 
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/library\?q=dune$/);
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Solaris/ })).toHaveCount(0);
 
-  await page.goto("/people?add=true");
+  await page.goto("/people?add=true&title=Momo");
   await expect(dialog).toBeVisible();
-  await expect(page).toHaveURL(/\/people\?add=true$/);
+  await expect(page).toHaveURL(/\/people$/);
+
+  await page.goto("/library?add=true");
+  await expect(dialog.getByRole("combobox")).toHaveValue("");
+  await expect(page).toHaveURL(/\/library$/);
 });
 
 const oldAddresses = [
@@ -145,36 +149,30 @@ const oldAddresses = [
   ["/locations", "/library?view=shelves"],
 ] as const;
 
-/** The old address with "Add a book" asked for, and where that leads. */
-const withAdd = (old: string, home: string) => {
+/** The old address with "Find or add" asked for, and where that leads. */
+const withAdd = (old: string) => {
   const from = new URL(old, "http://x");
-  const to = new URL(home, "http://x");
   from.searchParams.set("add", "true");
-  to.searchParams.set("add", "true");
-  to.searchParams.sort();
-  return {
-    from: `${from.pathname}${from.search}`,
-    to: `${to.pathname}${to.search}${to.hash}`,
-  };
+  from.searchParams.set("title", "Momo");
+  return `${from.pathname}${from.search}`;
 };
 
+/** The words are taken out of the address once the window has them. */
 const address = (page: Page) => {
-  const { pathname, searchParams, hash } = new URL(page.url());
-  searchParams.sort();
-  return `${pathname}?${searchParams}${hash}`;
+  const { pathname, search, hash } = new URL(page.url());
+  return `${pathname}${search}${hash}`;
 };
 
 test("the old addresses lead on, and keep what they asked for", async ({
   page,
 }) => {
   await setupAdmin(page);
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  const dialog = page.getByRole("dialog", { name: "Find or add" });
 
   for (const [old, home] of oldAddresses) {
-    const { from, to } = withAdd(old, home);
-    await page.goto(from);
+    await page.goto(withAdd(old));
     await expect(dialog).toBeVisible();
-    await expect.poll(() => address(page)).toBe(to);
+    await expect.poll(() => address(page)).toBe(home);
   }
 });
 
@@ -199,14 +197,14 @@ test("signing in leads through an old address to its new home", async ({
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
 
-  await page.goto("/household?view=wishlists&add=true");
+  await page.goto("/household?view=wishlists&add=true&title=Momo");
   await expect(page).toHaveURL(/\/login\?redirect=/);
   await page.getByLabel("Email").fill(admin.email);
   await page.getByLabel("Password").fill(admin.password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page.getByRole("dialog", { name: "Add a book" })).toBeVisible();
-  await expect.poll(() => address(page)).toBe("/people?add=true#wishes");
+  await expect(page.getByRole("dialog", { name: "Find or add" })).toBeVisible();
+  await expect.poll(() => address(page)).toBe("/people#wishes");
 });
 
 test("the menu has the four places and no others", async ({ page }) => {

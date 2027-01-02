@@ -9,6 +9,8 @@ export default {
   scanHint: "Inquadra un codice a barre dopo l’altro",
   otherWays: "Altri modi",
   addFile: "Aggiungi un file di e-book o audiolibro",
+  uploadFiles: "Carica file",
+  uploadFolder: "Carica una cartella",
   byHandRow: "Inserisci un libro a mano",
   lately: "Visti di recente",
   yours: "Nella tua biblioteca",

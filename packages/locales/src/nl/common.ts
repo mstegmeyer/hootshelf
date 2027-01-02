@@ -39,8 +39,6 @@ export default {
     save: "Opslaan",
     close: "Sluiten",
     done: "Klaar",
-    chooseFile: "Bestand kiezen",
-    noFileChosen: "Geen bestand gekozen",
     required: "Verplicht",
   },
   action: {

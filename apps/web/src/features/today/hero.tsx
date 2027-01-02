@@ -207,18 +207,21 @@ function Pace({
     today,
     reached: (inTime ? time : page) ?? 0,
     total: inTime ? book.duration : book.pageCount,
+    unit: inTime ? 60_000 : 1,
   });
   if (!pace) return null;
   const date = format.dayMonth(fromIsoDate(pace.finishOn));
   return (
     <p className="mt-2 text-[17px] text-ink-muted">
-      {inTime
-        ? t("pace.time", { time: format.length(pace.perDay), date })
-        : t("pace.pages", {
-            count: pace.perDay,
-            value: format.number(pace.perDay),
-            date,
-          })}
+      {pace.perDay === null
+        ? t("pace.plain", { date })
+        : inTime
+          ? t("pace.time", { time: format.length(pace.perDay), date })
+          : t("pace.pages", {
+              count: pace.perDay,
+              value: format.number(pace.perDay),
+              date,
+            })}
     </p>
   );
 }

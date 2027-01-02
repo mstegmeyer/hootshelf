@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { sessionQuery } from "../../lib/session";
 import { phoneAppSectionId } from "../account/phone-app";
+import { useFind } from "../find/use-find";
 import { usersQuery } from "../users/queries";
 import {
   type GettingStartedStep,
@@ -16,13 +17,13 @@ import {
   writeGettingStarted,
 } from "./getting-started-steps";
 
-/** Where each step is done. */
+/** Where each step is done; books are added in "Find or add". */
 const targets = {
   people: { to: "/settings/household" },
   places: { to: "/library", search: { view: "shelves" } },
-  books: { to: "/library", search: { add: true } },
+  books: null,
   phone: { to: "/settings/devices", hash: phoneAppSectionId },
-} satisfies Record<GettingStartedStep, LinkProps>;
+} satisfies Record<GettingStartedStep, LinkProps | null>;
 
 /**
  * The "Get started" card at the top of the Library page: the steps that make
@@ -35,6 +36,7 @@ export function GettingStarted({
 }) {
   const { t } = useTranslation("onboarding");
   const titleId = useId();
+  const find = useFind();
   const { data: session } = useSuspenseQuery(sessionQuery);
   const isAdmin = session?.user.role === "admin";
   const [state, setState] = useState(() => readGettingStarted(localStorage));
@@ -95,6 +97,7 @@ export function GettingStarted({
           <li key={step} className="flex">
             <StepLink
               target={targets[step]}
+              onOpen={() => find.open()}
               done={done}
               onClick={
                 step === "phone"
@@ -114,12 +117,15 @@ export function GettingStarted({
 
 function StepLink({
   target,
+  onOpen,
   done,
   onClick,
   title,
   children,
 }: {
-  target: LinkProps;
+  target: LinkProps | null;
+  /** What a step without a page opens. */
+  onOpen: () => void;
   done: boolean;
   onClick?: () => void;
   title: string;
@@ -127,12 +133,10 @@ function StepLink({
 }) {
   const { t } = useTranslation("onboarding");
   const Icon = done ? CircleCheck : Circle;
-  return (
-    <Link
-      {...target}
-      onClick={onClick}
-      className="flex flex-1 gap-3 rounded-lg border border-border p-3.5 text-ink no-underline hover:bg-raised hover:text-ink"
-    >
+  const className =
+    "flex flex-1 gap-3 rounded-lg border border-border p-3.5 text-ink no-underline hover:bg-raised hover:text-ink";
+  const content = (
+    <>
       <Icon
         aria-hidden
         size={20}
@@ -151,6 +155,19 @@ function StepLink({
         </span>
         <span className="text-[13px] text-ink-muted leading-5">{children}</span>
       </span>
+    </>
+  );
+  return target ? (
+    <Link {...target} onClick={onClick} className={className}>
+      {content}
     </Link>
+  ) : (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`${className} cursor-pointer text-left`}
+    >
+      {content}
+    </button>
   );
 }

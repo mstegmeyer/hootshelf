@@ -17,6 +17,7 @@ import { sessionQuery } from "../../lib/session";
 import { useToday } from "../../lib/use-today";
 import { BookCover } from "../books/book-cover";
 import { heldBook } from "../books/removal";
+import { useFind } from "../find/use-find";
 import { useIsCleared } from "../reading/clear-status";
 import { currentQuery, type ReadingItem } from "../reading/queries";
 import { statisticsQuery } from "../statistics/queries";
@@ -70,6 +71,7 @@ function useStageBook(items: ReadingItem[] | undefined) {
 }
 
 export function TodayPage() {
+  const { open: openFind } = useFind();
   const { t, i18n } = useTranslation("today");
   useDocumentTitle(t("title"));
   const today = useToday();
@@ -151,10 +153,9 @@ export function TodayPage() {
         ) : (
           items && <NothingOpen onStart={(id) => stage.choose(id, true)} />
         )}
-        <Link
-          to="/today"
-          search={{ add: true, own: "borrowed", start: true }}
-          resetScroll={false}
+        <button
+          type="button"
+          onClick={() => openFind({ own: "borrowed", start: true })}
           className={cn(
             buttonVariants({ variant: "glass", size: "small" }),
             "mt-6",
@@ -162,7 +163,7 @@ export function TodayPage() {
         >
           <Plus aria-hidden size={16} />
           {t("addReading")}
-        </Link>
+        </button>
       </Stage>
       <Sheet className={cn("flex flex-col gap-10", isSettling && "invisible")}>
         <Needs />

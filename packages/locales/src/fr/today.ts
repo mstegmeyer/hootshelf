@@ -49,6 +49,7 @@ export default {
     activity_other: "{{count}} choses à regarder",
   },
   pace: {
+    plain: "Vous aurez fini vers le {{date}}.",
     pages_one:
       "À raison de {{value}} page par jour, vous aurez fini vers le {{date}}.",
     pages_other:

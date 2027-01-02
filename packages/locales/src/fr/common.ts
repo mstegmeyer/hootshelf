@@ -39,8 +39,6 @@ export default {
     save: "Enregistrer",
     close: "Fermer",
     done: "OK",
-    chooseFile: "Choisir un fichier",
-    noFileChosen: "Aucun fichier choisi",
     required: "Obligatoire",
   },
   action: {

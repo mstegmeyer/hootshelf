@@ -11,8 +11,6 @@ const loans = {
   empty: {
     returned: "No loan has been returned yet.",
   },
-  borrowedNote:
-    "Borrowed books are not part of your library. They stay in your reading history after you give them back.",
   columns: {
     book: "Book",
   },

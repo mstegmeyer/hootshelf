@@ -132,7 +132,7 @@ function BarRows({
   const { t } = useTranslation("statistics");
   const most = Math.max(1, ...rows.map((row) => row.books));
   return (
-    <dl className="flex flex-col gap-2.5">
+    <dl className="flex flex-col gap-2.5 touch:gap-6">
       {rows.map((row) => (
         <div key={row.id} className="group relative flex items-center gap-3">
           <dt
@@ -149,7 +149,7 @@ function BarRows({
                 count: row.books,
               })}
               onClick={row.onSelect}
-              className="cursor-pointer text-left after:absolute after:inset-x-0 after:-inset-y-[5px]"
+              className="cursor-pointer text-left after:absolute after:inset-x-0 after:-inset-y-[5px] touch:after:-inset-y-3"
             >
               {row.label}
             </button>

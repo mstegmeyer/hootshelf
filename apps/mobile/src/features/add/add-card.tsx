@@ -1,9 +1,10 @@
 import {
+  addWords,
   extraIsbns,
   hasReadingUnchanged,
-  isCertainMatch,
-  matchesToChoose,
   replacesExistingFile,
+  whichBook,
+  wrongFields,
 } from "@hootshelf/core";
 import { router, Stack, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -83,7 +84,6 @@ import {
   withMade,
 } from "./adding.ts";
 import { ByHandHead, ByHandRest } from "./by-hand.tsx";
-import { wrongFields } from "./by-hand-rules.ts";
 import { EditionChoice } from "./edition-choice.tsx";
 import { initialOwnership } from "./initial-ownership.ts";
 import { useStandingWords } from "./standing-words.ts";
@@ -162,10 +162,8 @@ export function AddCard({
   const missing = useLocalData((db) =>
     shelf ? unscannedBooks(db, shelf.locationId) : [],
   );
-  const likely = candidate ? matchesToChoose(candidate.matches) : [];
-  const certain = likely.filter(
-    (match) => candidate && isCertainMatch(candidate.title, match),
-  );
+  const which = whichBook(candidate?.title ?? "", candidate?.matches ?? []);
+  const { likely, certain } = which;
   const { same, choices } = sameFirst(
     likely,
     candidate?.matches ?? [],
@@ -182,12 +180,10 @@ export function AddCard({
     const recorded = missing.find((each) => each.bookId === bookId);
     return recorded && placeOfCheck(recorded.locationId);
   };
-  const unsure =
-    same.length > 0 ||
-    (likely.length > 0 && (certain.length !== 1 || likely.length > 1));
+  const unsure = same.length > 0 || which.unsure;
   const [chosen, setChosen] = useState(() => {
     if (same.length === 1) return same[0]?.book.id;
-    return unsure ? undefined : (certain[0]?.book.id ?? null);
+    return unsure ? undefined : which.chosen;
   });
   /** "It is another book" was said of the one a file goes with. */
   const [refused, setRefused] = useState(false);
@@ -271,22 +267,6 @@ export function AddCard({
         added: t("added.library", { title }),
       };
     }
-    if (ownership.kind === "borrowed") {
-      return {
-        idle: person
-          ? t("button.borrowed", { person })
-          : t("button.borrowedNobody"),
-        done: t("done.borrowed"),
-        added: t("added.borrowed", { title, person: person ?? "" }),
-      };
-    }
-    if (ownership.kind === "reading-list") {
-      return {
-        idle: t("button.wish"),
-        done: t("done.wish"),
-        added: t("added.wish", { title }),
-      };
-    }
     // Scanned for the shelf, though the household has it by now.
     if (
       entry &&
@@ -302,17 +282,13 @@ export function AddCard({
         added: t("added.library", { title }),
       };
     }
-    return place
-      ? {
-          idle: t("button.place", { place }),
-          done: t("done.place", { place }),
-          added: t("added.place", { title, place }),
-        }
-      : {
-          idle: t("button.library"),
-          done: t("done.library"),
-          added: t("added.library", { title }),
-        };
+    const keys = addWords({ kind: ownership.kind, person, place });
+    const values = { title, ...keys.values };
+    return {
+      idle: t(keys.idle, values),
+      done: t(keys.done, values),
+      added: t(keys.added, values),
+    };
   })();
 
   const isNew = match === null;

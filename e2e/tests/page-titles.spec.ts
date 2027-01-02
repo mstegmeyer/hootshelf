@@ -10,7 +10,7 @@ test("each signed-in page names itself in the document title", async ({
 
   for (const [path, title] of [
     ["/today", "Today · Hootshelf"],
-    ["/journal", /^Your \d{4} · Hootshelf$/],
+    ["/journal", "Journal · Hootshelf"],
     ["/people", "People · Hootshelf"],
   ] as const) {
     await page.goto(path);
@@ -23,7 +23,7 @@ test("an old address is titled like the page it leads to", async ({ page }) => {
   for (const [path, title] of [
     ["/reading", "Today · Hootshelf"],
     ["/household", "People · Hootshelf"],
-    ["/statistics", /^Your \d{4} · Hootshelf$/],
+    ["/statistics", "Journal · Hootshelf"],
     ["/loans", "People · Hootshelf"],
     ["/locations", "Library · Hootshelf"],
   ] as const) {

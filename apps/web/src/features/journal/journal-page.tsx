@@ -62,6 +62,7 @@ function useTitles() {
 
 export function JournalPage() {
   const { t } = useTranslation("journal");
+  const { t: common } = useTranslation("common");
   const search = useSearch({ from: "/_app/journal" });
   const navigate = useNavigate({ from: "/journal" });
   const choose = (changes: Partial<JournalSearch>) =>
@@ -95,14 +96,7 @@ export function JournalPage() {
       ?.name;
 
   const titleOf = useTitles();
-  useDocumentTitle(
-    titleOf({
-      year,
-      isHousehold: userId === undefined,
-      isSelf: userId === me?.id,
-      name: nameOf(userId),
-    }),
-  );
+  useDocumentTitle(common("nav.journal"));
   // What the page shows, which follows the choice when the answer is there.
   const shownYear = journal?.year ?? year;
   const shownUser = journal ? journal.userId : userId;

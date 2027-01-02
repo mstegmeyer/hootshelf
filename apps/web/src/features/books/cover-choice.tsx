@@ -123,10 +123,6 @@ function makeTrial(book: BookDetail, queryClient: QueryClient) {
  */
 const sending = new Map<string, ReturnType<typeof makeTrial>>();
 
-/** What is said at the end of the choice may lie out of sight. */
-const scrollToIt = (element: HTMLElement | null) =>
-  element?.scrollIntoView({ block: "nearest" });
-
 const useOnline = () =>
   useSyncExternalStore(
     (onChange) => onlineManager.subscribe(onChange),
@@ -309,6 +305,13 @@ function Choices({
   const [broken, setBroken] = useState<string[]>([]);
   const [oldUrl, setOldUrl] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  // What is said may lie out of sight, or be moved there by covers that
+  // arrive later.
+  const said = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the covers move it
+  useEffect(() => {
+    said.current?.scrollIntoView({ block: "nearest" });
+  }, [failure, refused, covers.data]);
   const yoursId = useId();
   const othersId = useId();
   const ownId = useId();
@@ -492,7 +495,7 @@ function Choices({
         </p>
       )}
       {failure && (
-        <div ref={scrollToIt}>
+        <div ref={said}>
           <FormError>{failure}</FormError>
         </div>
       )}
@@ -566,7 +569,7 @@ function Choices({
           {t("covers.upload")}
         </Button>
         {refused && (
-          <div ref={scrollToIt}>
+          <div ref={said}>
             <FormError>{t("form.imageInvalid")}</FormError>
           </div>
         )}

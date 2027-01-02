@@ -1,5 +1,5 @@
 import { homeOf, placesOutside, topEntry } from "@hootshelf/core";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, MapPin } from "lucide-react";
 import { type Ref, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,10 +16,11 @@ import {
 } from "../../components/ui/edit-in-place";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
+import { cn } from "../../lib/cn";
 import { invalidate } from "../../lib/query-keys";
 import { useLocationErrorMessage } from "../locations/location-error-message";
 import { PlaceList } from "../locations/place-list";
-import type { LocationNode } from "../locations/queries";
+import { type LocationNode, locationsQuery } from "../locations/queries";
 
 const maxPlaceName = 100;
 
@@ -131,7 +132,7 @@ export function PlaceName({
         await invalidate(queryClient, "locations");
       }}
       reason={(error) => errorMessage(error as Error)}
-      className="px-1 touch:min-h-11"
+      className="-mx-1 px-1 touch:min-h-11"
     />
   );
 }
@@ -148,9 +149,19 @@ export function NewPlaceRow({
   const { t } = useTranslation("locations");
   const queryClient = useQueryClient();
   const errorMessage = useLocationErrorMessage();
+  /** A ref: the close after the save is the one of before it. */
   const made = useRef<string>(undefined);
+  const { data: places = [] } = useQuery(locationsQuery);
+  // The save goes on while its shelf already stands there. Hiding all of it
+  // would take the field's focus.
+  const hasArrived = places.some(({ id }) => id === made.current);
   return (
-    <div className="flex basis-full items-center gap-3">
+    <div
+      className={cn(
+        "flex basis-full items-center gap-3",
+        hasArrived && "sr-only",
+      )}
+    >
       <MapPin aria-hidden size={19} className="shrink-0" />
       <h2 className="min-w-0 max-w-md flex-1 font-semibold font-serif text-[21px] leading-7">
         <EditInPlace

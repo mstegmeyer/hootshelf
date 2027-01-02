@@ -24,6 +24,8 @@ type BookChoice = {
    * where the book has another by now, it is asked again.
    */
   replaces?: string;
+  /** Given on the adding card: its arrival offers to take the file away. */
+  undo?: boolean;
 };
 
 export type UploadInput = {
@@ -43,6 +45,7 @@ export type UploadRun = {
   bookId: string | null;
   bookTitle: string | null;
   replace: boolean;
+  undoable: boolean;
   /** From 0 to 1, or null while it waits for its turn. */
   share: number | null;
   /** Which of several files is under way. */
@@ -81,19 +84,26 @@ export const isRefusedFile = (error: Error | null) =>
 const isPdf = (file: File) =>
   file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
 
+/** The book's file of the kind that is on its way. */
+function fileOf<Stored extends { format: string }>(
+  stored: Stored[],
+  { kind, files }: Pick<UploadInput, "kind" | "files">,
+) {
+  const format = kind === "ebook" && (isPdf(files[0] as File) ? "pdf" : "epub");
+  return stored.find((file) =>
+    format
+      ? file.format === format
+      : file.format !== "epub" && file.format !== "pdf",
+  );
+}
+
 /** Whether the file the person agreed to replace is still the book's. */
 async function mayReplace({ kind, files, book }: UploadInput) {
   if (!book?.replaces) return false;
   const detail = await unwrap(
     api.books[":id"].$get({ param: { id: book.id } }),
   );
-  const format = kind === "ebook" && (isPdf(files[0] as File) ? "pdf" : "epub");
-  const current = detail.files.find((file) =>
-    format
-      ? file.format === format
-      : file.format !== "epub" && file.format !== "pdf",
-  );
-  return current?.id === book.replaces;
+  return fileOf(detail.files, { kind, files })?.id === book.replaces;
 }
 
 /** Above the pages, so that an upload goes on while other pages are open. */
@@ -139,7 +149,8 @@ export function startUpload(input: UploadInput): string {
   const bookId = input.book?.id ?? null;
   for (const [id, entry] of entries) {
     if (entry.print !== print || entry.run.bookId !== bookId) continue;
-    if (entry.run.state === "running") return id;
+    const { state } = entry.run;
+    if (state === "running" || state === "ready") return id;
     // What is chosen again takes the place of what failed.
     if (entry.run.state === "failed") entries.delete(id);
   }
@@ -155,6 +166,7 @@ export function startUpload(input: UploadInput): string {
       bookId,
       bookTitle: input.book?.title ?? null,
       replace: Boolean(input.book?.replaces),
+      undoable: false,
       share: null,
       file: null,
       continued: false,
@@ -226,7 +238,8 @@ async function execute(entry: Entry) {
       const attached = await attachUpload(bookId, upload, replace);
       forgetUpload(upload);
       if (isOver()) return;
-      change(entry, { state: "done", attaching: false, fileId: attached.id });
+      const fileId = fileOf(attached.files, entry.input)?.id ?? null;
+      change(entry, { state: "done", attaching: false, fileId });
     }
   } catch (error) {
     if (isOver()) return;
@@ -263,6 +276,7 @@ export function giveUploadTo(id: string, book: BookChoice) {
     bookId: book.id,
     bookTitle: book.title,
     replace: Boolean(book.replaces),
+    undoable: !book.replaces && (book.undo ?? entry.run.undoable),
     error: null,
   });
   pump();

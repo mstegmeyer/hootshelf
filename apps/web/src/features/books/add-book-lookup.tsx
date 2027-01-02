@@ -8,31 +8,15 @@ import { ApiError } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { BookCover } from "./book-cover";
-import { CoverButton, CoverPicker, type PickedCover } from "./cover-picker";
 import { type Candidate, lookupIsbn, searchCatalogues } from "./queries";
-
-/** The cover chosen for a book that is not added yet. */
-export type CandidateCover = {
-  picked: (PickedCover & { previewUrl: string }) | undefined;
-  /** False when the book is one the library has, which keeps its cover. */
-  canPick: boolean;
-  onPick: (cover: PickedCover | undefined) => void;
-};
 
 type SearchProps = {
   /** Fills the field with this and looks it up or searches for it. */
   initialQuery?: string;
   /** What was found for `initialQuery` before, which is not asked for again. */
   initialResults?: Candidate[];
-  autoFocus?: boolean;
   /** A book was found or picked. */
   onChoose: (candidate: Candidate) => void;
-  /** Something else is being looked for. */
-  onNewSearch?: () => void;
-  /** Manual entry, with the ISBN when there is one; not offered without it. */
-  onManual?: (isbn?: string) => void;
-  /** The book to confirm; the results show while there is none. */
-  children?: ReactNode;
 };
 
 /** Runs `run` once when the search opens with a value, as if it was entered. */
@@ -62,31 +46,22 @@ const lookupCodes = ["metadata_not_found", "metadata_unavailable"];
 export function BookSearch({
   initialQuery,
   initialResults,
-  autoFocus = true,
   onChoose,
-  onNewSearch,
-  onManual,
-  children,
 }: SearchProps) {
   const { t } = useTranslation("books");
   const id = useId();
   const [query, setQuery] = useState(initialQuery ?? "");
   const lookup = useMutation({ mutationFn: lookupIsbn, onSuccess: onChoose });
   const search = useMutation({ mutationFn: searchCatalogues });
-  /** The ISBN that was looked up last, if it was one. */
-  const isbn = lookup.variables;
   const run = (value: string) => {
     const asked = parseBookQuery(value);
     if (!asked) return;
     lookup.reset();
     search.reset();
-    onNewSearch?.();
     if (asked.kind === "isbn") lookup.mutate(asked.isbn13);
     else search.mutate(asked.text);
   };
   useInitialRun(initialResults ? undefined : initialQuery, run);
-
-  if (children) return <div className="flex flex-col gap-5">{children}</div>;
 
   const error = lookup.error ?? search.error;
   const code = errorCode(error);
@@ -95,12 +70,6 @@ export function BookSearch({
     : lookup.isIdle && search.isIdle
       ? initialResults
       : search.data;
-  const manual = onManual && (
-    <Button variant="secondary" onClick={() => onManual(isbn)}>
-      {t("lookup.enterManually")}
-    </Button>
-  );
-
   return (
     <div className="flex flex-col gap-5">
       <form
@@ -124,9 +93,8 @@ export function BookSearch({
             onChange={(event) => setQuery(event.target.value)}
             maxLength={200}
             autoComplete="off"
-            // Opening the dialog and "Add and enter next" start typing here.
-            // biome-ignore lint/a11y/noAutofocus: the field is the dialog's purpose
-            autoFocus={autoFocus}
+            // biome-ignore lint/a11y/noAutofocus: searching is what it was opened for
+            autoFocus
             className="h-10 min-w-0 flex-1 rounded-lg border border-control bg-surface px-3 text-ink text-sm"
           />
           <Button
@@ -143,48 +111,29 @@ export function BookSearch({
           {t("lookup.searching")}
         </p>
       )}
-      {code === "metadata_not_found" && (
-        <Problem text={t("lookup.notFound")}>{manual}</Problem>
-      )}
+      {code === "metadata_not_found" && <Problem text={t("lookup.notFound")} />}
       {code === "metadata_unavailable" && (
         <Problem text={t("lookup.unavailable")}>
           <Button variant="secondary" onClick={() => run(query)}>
             {t("lookup.tryAgain")}
           </Button>
-          {manual}
         </Problem>
       )}
       {error && !lookupCodes.includes(code ?? "") && (
         <UnexpectedError error={error} />
       )}
-      {results?.length === 0 && (
-        <Problem text={t("lookup.noResults")}>{manual}</Problem>
-      )}
+      {results?.length === 0 && <Problem text={t("lookup.noResults")} />}
       {results && results.length > 0 && (
-        <>
-          <ul aria-label={t("lookup.results")} className="flex flex-col">
-            {results.map((candidate, index) => (
-              // A result list is replaced as a whole, never reordered, and
-              // results without an ISBN have nothing else unique.
-              // biome-ignore lint/suspicious/noArrayIndexKey: see above
-              <li key={index} className="border-border border-t">
-                <SearchResult candidate={candidate} onPick={onChoose} />
-              </li>
-            ))}
-          </ul>
-          {onManual && (
-            <p className="border-border border-t pt-3 text-ink-muted text-sm">
-              {t("lookup.notInList")}{" "}
-              <button
-                type="button"
-                onClick={() => onManual(isbn)}
-                className="cursor-pointer font-semibold text-accent underline hover:text-accent-hover"
-              >
-                {t("lookup.enterByHand")}
-              </button>
-            </p>
-          )}
-        </>
+        <ul aria-label={t("lookup.results")} className="flex flex-col">
+          {results.map((candidate, index) => (
+            // A result list is replaced as a whole, never reordered, and
+            // results without an ISBN have nothing else unique.
+            // biome-ignore lint/suspicious/noArrayIndexKey: see above
+            <li key={index} className="border-border border-t">
+              <SearchResult candidate={candidate} onPick={onChoose} />
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -244,13 +193,13 @@ function SearchResult({
   );
 }
 
-function Problem({ text, children }: { text: string; children: ReactNode }) {
+function Problem({ text, children }: { text: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col gap-3">
       <p role="alert" className="text-sm">
         {text}
       </p>
-      <div className="flex flex-wrap gap-2">{children}</div>
+      {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </div>
   );
 }
@@ -258,107 +207,4 @@ function Problem({ text, children }: { text: string; children: ReactNode }) {
 function UnexpectedError({ error }: { error: Error }) {
   const errorMessage = useErrorMessage();
   return <FormError>{errorMessage(error)}</FormError>;
-}
-
-/** The book a lookup found, as the add board shows it. */
-export function CandidateCard({
-  candidate,
-  imageUrl = candidate.coverPreviewUrl,
-  cover,
-  onNotRight,
-}: {
-  candidate: Candidate;
-  imageUrl?: string | null;
-  cover: CandidateCover;
-  onNotRight: (candidate: Candidate) => void;
-}) {
-  const { t } = useTranslation("books");
-  const format = useFormat();
-  const language = candidate.language && format.language(candidate.language);
-  const facts = [
-    candidate.publisher,
-    candidate.publishedYear,
-    candidate.format && t(`copies.formats.${candidate.format}`),
-    language,
-    candidate.pageCount && t("page.pages", { count: candidate.pageCount }),
-    candidate.series &&
-      (candidate.series.position !== null
-        ? `${candidate.series.name} #${candidate.series.position}`
-        : candidate.series.name),
-  ].filter(Boolean);
-  const sources = format.list(
-    candidate.sources.map((source) => t(`sources.${source}`)),
-  );
-  const [picking, setPicking] = useState(false);
-  const picked = cover.canPick ? cover.picked : undefined;
-  const image = (
-    <BookCover
-      id={candidate.isbn13 ?? candidate.title}
-      title={candidate.title}
-      authors={candidate.authors}
-      imageUrl={picked?.previewUrl ?? imageUrl}
-      size="small"
-    />
-  );
-
-  return (
-    <div className="flex gap-4 rounded-xl border border-border bg-raised p-4">
-      {cover.canPick ? (
-        <CoverButton
-          onClick={() => setPicking(true)}
-          badgeClassName="-right-1.5 -bottom-1.5 size-7"
-        >
-          {image}
-        </CoverButton>
-      ) : (
-        image
-      )}
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-semibold font-serif text-lg leading-6">
-          {candidate.title}
-        </span>
-        <span className="text-sm">{candidate.authors.join(", ")}</span>
-        {facts.length > 0 && (
-          <span className="text-[13px] text-ink-muted leading-[18px]">
-            {facts.join(" · ")}
-          </span>
-        )}
-        <span className="mt-auto pt-1 text-[13px] text-ink-muted leading-[18px]">
-          {t("lookup.foundOn", { sources })} ·{" "}
-          <button
-            type="button"
-            onClick={() => onNotRight(candidate)}
-            className="cursor-pointer text-accent underline hover:text-accent-hover"
-          >
-            {t("lookup.notRight")}
-          </button>
-        </span>
-      </div>
-      <CoverPicker
-        open={picking}
-        onOpenChange={setPicking}
-        isbns={candidate.isbn13 ? [candidate.isbn13] : []}
-        language={candidate.language}
-        title={candidate.title}
-        authors={candidate.authors}
-        currentCover={
-          imageUrl
-            ? {
-                previewUrl: imageUrl,
-                // An EPUB's own cover is no catalogue's.
-                url:
-                  imageUrl === candidate.coverPreviewUrl
-                    ? candidate.coverUrl
-                    : null,
-              }
-            : null
-        }
-        picked={picked}
-        onUse={(next) => {
-          cover.onPick(next);
-          setPicking(false);
-        }}
-      />
-    </div>
-  );
 }

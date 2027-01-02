@@ -2,7 +2,12 @@
 
 In the browser, **Find or add** (the menu, ⌘K or Ctrl K, or the / key) finds your books and
 people and offers what the catalogues have, each with "+ Add"; for an ISBN also "To the
-wishlist". It also lets you enter a book by hand or upload a file. In the phone app, the tab
+wishlist". A book picked there opens as a card in the same window: say whether it is yours,
+borrowed or a wish, and where it goes; "Undo" takes it back. When the library may have it
+already, the card asks which one it is: one of yours, or another book. **Enter a book by
+hand** opens the same card with fields for title and authors; the rest of the details and the
+cover are under "More". **Upload files** and **Upload a folder** in the window take e-books and
+audiobooks, and you can also drop them anywhere on the page. In the phone app, the tab
 **Find** offers **Scan a stack**, **Add an e-book or audiobook file** and **Enter
 a book by hand**, and what you type there is also looked up in the catalogues. Search
 results show publisher, binding and language, on the web also the ISBN, and mark
@@ -22,8 +27,8 @@ from Google Books if you set an API key (see
 - In the phone app, every book is added on the same short card, whether you
   found it, typed it in or took it from a file; the message afterwards has
   "Undo".
-- With a stack of books, "Add and enter next" in the browser adds the book and
-  goes straight on to the next one. In the phone app, **Scan a stack** reads one
+- With a stack of books, **Keep adding** in the browser goes straight on to the
+  next one after each book. In the phone app, **Scan a stack** reads one
   barcode after the other: each book lands on a pile, and one button puts the
   whole pile on a shelf, adds it as borrowed or puts it on your wishlist. Books
   you have already are not added again.

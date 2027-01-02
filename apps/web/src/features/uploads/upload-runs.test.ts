@@ -83,7 +83,7 @@ const fetchMock = async (input: RequestInfo | URL, init?: RequestInit) => {
       error: { code: "format_exists", message: "Exists", bookId: "b1" },
     });
   }
-  return json(201, { id: "file-1" });
+  return json(201, { id: "b1", files: [{ id: "file-1", format: "epub" }] });
 };
 
 beforeEach(() => {
