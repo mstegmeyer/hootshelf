@@ -1,4 +1,6 @@
+import { eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
+import { book } from "../../db/schema.ts";
 import type { Deps } from "../../deps.ts";
 import { resolveCatalogues } from "../catalogues/service.ts";
 import type { ContactInput } from "../contacts/service.ts";
@@ -35,6 +37,7 @@ type Ownership = {
 
 export type AddInput = BookInput &
   Ownership & {
+    id?: string;
     /** How the book sorts by author; guessed from the first author when empty. */
     sortAs?: string;
     /** A cover found by a lookup; downloaded when the book is created. */
@@ -53,6 +56,10 @@ export async function addBook(
   userId: string,
   input: AddInput,
 ) {
+  // Sent again after a lost answer: the first try used up the ISBN and upload.
+  if (input.id && db.select().from(book).where(eq(book.id, input.id)).get()) {
+    return input.id;
+  }
   // Refused before anything is created: the status is set last.
   assertNotInFuture(clock, input.startedOn ?? null);
   const opened = input.upload

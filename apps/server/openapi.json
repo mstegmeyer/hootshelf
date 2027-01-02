@@ -6161,6 +6161,11 @@
                     "nullable": true,
                     "type": "string"
                   },
+                  "id": {
+                    "description": "The new book's id: sent again, after its answer was lost, the request answers with that book as it is and changes nothing",
+                    "format": "uuid",
+                    "type": "string"
+                  },
                   "isbns": {
                     "items": {
                       "description": "ISBN-10 or ISBN-13, hyphens allowed; stored as ISBN-13",
@@ -8140,6 +8145,7 @@
     },
     "/api/v1/books/{id}/copies": {
       "post": {
+        "description": "An `id` for the copy lets the request be sent again after a lost answer: a copy the book has by that id is not added twice. Another book's copy id gives 409 `id_taken`.",
         "parameters": [
           {
             "in": "path",
@@ -8158,6 +8164,10 @@
                   "format": {
                     "enum": ["paperback", "hardcover", "other", null],
                     "nullable": true,
+                    "type": "string"
+                  },
+                  "id": {
+                    "format": "uuid",
                     "type": "string"
                   },
                   "locationId": {
