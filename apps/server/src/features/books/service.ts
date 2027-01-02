@@ -149,6 +149,7 @@ export function createBook(
   db: Db,
   userId: string,
   input: BookInput & {
+    id?: string;
     sortAs?: string;
     copy?: CopyInput;
     sources?: string[];
@@ -166,6 +167,7 @@ export function createBook(
       const created = tx
         .insert(book)
         .values({
+          id: input.id,
           ...bookFields(input),
           seriesId,
           seriesPosition: seriesId ? (input.seriesPosition ?? null) : null,

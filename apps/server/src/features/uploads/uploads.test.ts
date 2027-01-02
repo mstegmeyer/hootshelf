@@ -552,6 +552,18 @@ describe("an audiobook's narrators", () => {
     return { ...app, id, json };
   }
 
+  it("add one book when the request is sent again", async () => {
+    const { json, id } = await staged();
+    const send = () =>
+      json("", "POST", {
+        id: "6f1c1f0a-5a4a-4d55-9c0e-3a2b1f6d7e81",
+        title: "New",
+        upload: id,
+      });
+    const book = await send();
+    expect(await send()).toEqual(book);
+  });
+
   it("are offered for the form", async () => {
     const { state, id } = await staged();
     expect((await state(id)).body.contents).toMatchObject({

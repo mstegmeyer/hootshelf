@@ -37,6 +37,7 @@ Older versions are described on the
 
 ### Fixed
 
+- Adding a book or a copy again after the connection was lost no longer adds it twice.
 - Web app: turning a page while a book is still opening no longer loses your place in it.
 - Android app: pages no longer keep the old colours when your device changes between light and dark while the app is closed.
 - Android app: the keyboard no longer covers the field for the server address when you sign in.

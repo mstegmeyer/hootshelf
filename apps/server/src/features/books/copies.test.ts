@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { bookFile, contact, loan, location } from "../../db/schema.ts";
+import { bookFile, contact, loan, location, reading } from "../../db/schema.ts";
 import { bareBook } from "../../test/books.ts";
 import { deleteBookIfUnreferenced } from "./service.ts";
 import { setup, shelves } from "./test-setup.ts";
@@ -288,5 +288,47 @@ describe("changing several books at once", () => {
     });
     expect(back.body).toEqual({ moved: 0, skipped: 1 });
     expect(await where(one.id)).toEqual(["Study"]);
+  });
+});
+
+describe("sending an add again", () => {
+  const bookId = "0b8a4c2e-9d7f-4e1a-b3c5-1f2a3b4c5d6e";
+  const copyId = "7e6d5c4b-3a29-4817-a605-9f8e7d6c5b4a";
+
+  it.each([
+    ["with an ISBN", { isbns: ["9780156001311"] }],
+    ["without an ISBN", {}],
+  ])("makes one book %s", async (_, isbns) => {
+    const { call, db } = await setup();
+    const send = () =>
+      call("/books", "POST", {
+        id: bookId,
+        title: "Dune",
+        copy: {},
+        startedOn: "2026-10-02",
+        ...isbns,
+      });
+    const first = await send();
+    const second = await send();
+    expect(second).toEqual(first);
+    expect(second.body.id).toBe(bookId);
+    expect(second.body.copies).toHaveLength(1);
+    expect((await call("/books")).body.total).toBe(1);
+    expect(db.select().from(reading).all()).toHaveLength(1);
+  });
+
+  it("makes one copy, and refuses another book's id", async () => {
+    const { call, addBook } = await setup();
+    const dune = await addBook({ title: "Dune" });
+    const emma = await addBook({ title: "Emma" });
+    const send = (id: string) =>
+      call(`/books/${id}/copies`, "POST", { id: copyId });
+    await send(dune.id);
+    const again = await send(dune.id);
+    expect(again.status).toBe(201);
+    expect(again.body.copies).toHaveLength(2);
+    const other = await send(emma.id);
+    expect(other.status).toBe(409);
+    expect(other.body.error.code).toBe("id_taken");
   });
 });

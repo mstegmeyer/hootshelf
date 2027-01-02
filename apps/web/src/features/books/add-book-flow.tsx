@@ -1,4 +1,9 @@
-import { type PlanFile, planAddToMatch, todayIso } from "@hootshelf/core";
+import {
+  type PlanFile,
+  planAddToMatch,
+  todayIso,
+  withAddId,
+} from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api, unwrap } from "../../lib/api";
@@ -19,7 +24,6 @@ import {
   attachUpload,
   type BookMatch,
   type Candidate,
-  fetchBook,
   uploadCover,
 } from "./queries";
 
@@ -114,7 +118,6 @@ async function startReading({ book, reading }: BookMatch) {
 // adds only what is missing. Outside the card, which may be closed before the
 // attempt ends; once a card that said the failure closes, it is forgotten.
 const madeAlready = new Map<string, unknown>();
-const unanswered = new Set<string>();
 
 /**
  * The ownership (with the remembered shelf) and saving: either creating a new
@@ -174,8 +177,6 @@ export function useAddBook({
   };
 
   const sentTo = useRef("");
-  // One id for the same choices: sent again, the server answers with the loan.
-  const sentLoan = useRef<{ choices: string; id: string }>(null);
   const isShown = useRef(true);
   const said = useRef(new Set<string>());
   useEffect(() => {
@@ -199,19 +200,18 @@ export function useAddBook({
       );
       const goes = ownershipJson(chosen);
       const { note } = request;
-      const book = await unwrap(
-        api.books.$post({
-          json: {
-            ...rest,
-            ...seriesFields,
-            ...(file
-              ? { upload: file.id }
-              : "copy" in goes && goes.copy && note
-                ? { copy: { ...goes.copy, note } }
-                : goes),
-            ...(start ? { startedOn: todayIso() } : {}),
-          },
-        }),
+      const json = {
+        ...rest,
+        ...seriesFields,
+        ...(file
+          ? { upload: file.id }
+          : "copy" in goes && goes.copy && note
+            ? { copy: { ...goes.copy, note } }
+            : goes),
+        ...(start ? { startedOn: todayIso() } : {}),
+      };
+      const book = await withAddId(json, randomId, (id) =>
+        unwrap(api.books.$post({ json: { ...json, id } })),
       );
       // The book exists now, so a refused cover is no failed add.
       let coverError: string | undefined;
@@ -275,44 +275,29 @@ export function useAddBook({
       };
     }
     if (action.kind === "copy") {
-      const had = new Set(request.match.copies.map((copy) => copy.id));
-      // A lost answer says nothing: the copy may be there already.
-      const arrived = unanswered.has(action.bookId)
-        ? await fetchBook(action.bookId).then((book) =>
-            book.copies.some(
-              (copy) =>
-                !had.has(copy.id) &&
-                (copy.location?.id ?? null) === action.locationId &&
-                copy.format === action.format,
-            )
-              ? book
-              : undefined,
-          )
-        : undefined;
-      unanswered.add(action.bookId);
-      const updated =
-        arrived ??
-        (await unwrap(
-          api.books[":id"].copies.$post({
-            param: { id: action.bookId },
-            json: {
-              locationId: action.locationId,
-              format: action.format,
-              ...(request.note ? { note: request.note } : {}),
-            },
-          }),
-        ));
-      unanswered.delete(action.bookId);
+      const json = {
+        locationId: action.locationId,
+        format: action.format,
+        ...(request.note ? { note: request.note } : {}),
+      };
+      const added = await withAddId(
+        { bookId: action.bookId, ...json },
+        randomId,
+        async (id) => ({
+          id,
+          book: await unwrap(
+            api.books[":id"].copies.$post({
+              param: { id: action.bookId },
+              json: { ...json, id },
+            }),
+          ),
+        }),
+      );
       return {
         bookId: action.bookId,
-        title: updated.title,
+        title: added.book.title,
         statusKept: false,
-        made: {
-          newBook: false,
-          copyIds: updated.copies
-            .map((copy) => copy.id)
-            .filter((id) => !had.has(id)),
-        },
+        made: { newBook: false, copyIds: [added.id] },
       };
     }
     if (action.kind === "borrowed") {
@@ -322,16 +307,9 @@ export function useAddBook({
         startedOn: action.startedOn,
         dueOn: action.dueOn,
       };
-      const choices = JSON.stringify(json);
-      if (sentLoan.current?.choices !== choices)
-        sentLoan.current = { choices, id: randomId() };
-      const loan = await unwrap(
-        api.loans.borrowed.$post({
-          json: { ...json, id: sentLoan.current.id },
-        }),
+      const loan = await withAddId(json, randomId, (id) =>
+        unwrap(api.loans.borrowed.$post({ json: { ...json, id } })),
       );
-      // After an Undo the same choices are a new loan.
-      sentLoan.current = null;
       return {
         bookId: request.match.book.id,
         title: request.match.book.title,

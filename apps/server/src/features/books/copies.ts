@@ -22,8 +22,19 @@ export function addCopy(
   clock: Clock,
   userId: string,
   bookId: string,
-  input: CopyInput,
+  input: CopyInput & { id?: string },
 ) {
+  if (input.id) {
+    const existing = db
+      .select({ bookId: copy.bookId })
+      .from(copy)
+      .where(eq(copy.id, input.id))
+      .get();
+    if (existing?.bookId === bookId) return;
+    if (existing) {
+      throw new ApiError(409, "id_taken", "The copy id is already taken");
+    }
+  }
   const found = db
     .select({ id: book.id })
     .from(book)

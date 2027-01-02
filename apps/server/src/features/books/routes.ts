@@ -718,6 +718,10 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
           content: {
             "application/json": {
               schema: BookFields.extend({
+                id: z.uuid().optional().openapi({
+                  description:
+                    "The new book's id: sent again, after its answer was lost, the request answers with that book as it is and changes nothing",
+                }),
                 sortAs: SortAs,
                 copy: CopyFields.optional(),
                 borrowedFrom: ContactInput.optional(),
@@ -1235,11 +1239,17 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       path: "/{id}/copies",
       tags: ["Books"],
       summary: "Add a copy",
+      description:
+        "An `id` for the copy lets the request be sent again after a lost answer: a copy the book has by that id is not added twice. Another book's copy id gives 409 `id_taken`.",
       request: {
         params: BookParams,
         body: {
           required: true,
-          content: { "application/json": { schema: CopyFields } },
+          content: {
+            "application/json": {
+              schema: CopyFields.extend({ id: z.uuid().optional() }),
+            },
+          },
         },
       },
       responses: { 201: json(Book, "The book with its copies"), ...errors },

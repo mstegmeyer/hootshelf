@@ -1,4 +1,4 @@
-import { planAddToMatch, toIsoDate } from "@hootshelf/core";
+import { planAddToMatch, toIsoDate, withAddId } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import Storage from "expo-sqlite/kv-store";
@@ -198,18 +198,17 @@ export function useAddBook({
       if (request.kind === "create") {
         const { cover } = request;
         const goes = ebook ? { upload: ebook.id } : ownershipJson(owned);
-        const book = await callServer((api) =>
-          api.books.$post({
-            json: {
-              ...request.payload,
-              ...(cover && {
-                coverUrl: "url" in cover ? cover.url : undefined,
-              }),
-              ...goes,
-              ...("copy" in goes && note && { copy: { ...goes.copy, note } }),
-              ...(startedOn && { startedOn }),
-            },
+        const json = {
+          ...request.payload,
+          ...(cover && {
+            coverUrl: "url" in cover ? cover.url : undefined,
           }),
+          ...goes,
+          ...("copy" in goes && note && { copy: { ...goes.copy, note } }),
+          ...(startedOn && { startedOn }),
+        };
+        const book = await withAddId(json, randomUUID, (id) =>
+          callServer((api) => api.books.$post({ json: { ...json, id } })),
         );
         if (cover && "file" in cover) {
           // The book is added by now: failing would have it added twice.
@@ -273,32 +272,44 @@ export function useAddBook({
       }
       if (action.kind === "copy") {
         const before = await have();
-        const updated = await callServer((api) =>
-          api.books[":id"].copies.$post({
-            param: { id: bookId },
-            json: {
-              locationId: action.locationId,
-              format: action.format,
-              ...(note && { note }),
-            },
+        const json = {
+          locationId: action.locationId,
+          format: action.format,
+          ...(note && { note }),
+        };
+        const { id: sent, book } = await withAddId(
+          { bookId, ...json },
+          randomUUID,
+          async (id) => ({
+            id,
+            book: await callServer((api) =>
+              api.books[":id"].copies.$post({
+                param: { id: bookId },
+                json: { ...json, id },
+              }),
+            ),
           }),
         );
-        const made = updated.copies.filter(
-          ({ id }) => !before.copies.some((copy) => copy.id === id),
-        );
+        // A 1.0.0 server ignores the id, so ours is the one new since before.
+        const made = book.copies.some(({ id }) => id === sent)
+          ? [sent]
+          : book.copies
+              .map(({ id }) => id)
+              .filter((id) => !before.copies.some((copy) => copy.id === id));
         // With a second new one there is no telling which is ours.
-        if (made.length === 1) added.copyIds = made.map(({ id }) => id);
+        if (made.length === 1) added.copyIds = made;
       }
       if (action.kind === "borrowed") {
-        const made = await callServer((api) =>
-          api.loans.borrowed.$post({
-            json: {
-              bookId,
-              contact: action.contact,
-              startedOn: action.startedOn,
-              dueOn: action.dueOn,
-            },
-          }),
+        const json = {
+          bookId,
+          contact: action.contact,
+          startedOn: action.startedOn,
+          dueOn: action.dueOn,
+        };
+        const made = await withAddId(json, randomUUID, (id) =>
+          callServer((api) =>
+            api.loans.borrowed.$post({ json: { ...json, id } }),
+          ),
         );
         added.loanId = made.id;
       }
