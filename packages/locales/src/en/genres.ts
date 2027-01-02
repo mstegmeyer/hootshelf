@@ -15,6 +15,7 @@ const genres = {
   deleteText_other:
     "{{count}} books have this genre. They will then have none.",
   deleteSubmit: "Delete",
+  deleted: "{{name}} deleted",
   exists: "There is already a genre with this name.",
   books_one: "{{count}} book",
   books_other: "{{count}} books",

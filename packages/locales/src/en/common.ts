@@ -42,6 +42,7 @@ const common = {
     required: "Required",
   },
   action: {
+    saved: "Saved",
     undo: "Undo",
     undone: "Undone",
     about: "{{word}}: {{about}}",
@@ -72,6 +73,7 @@ const common = {
   errors: {
     generic: "Something went wrong. Please try again.",
     network: "The server cannot be reached.",
+    notDeleted: "{{name}} could not be deleted. {{reason}}",
     dayInFuture: "A day cannot be in the future.",
     retry: "Try again",
     pageTitle: "Something went wrong",

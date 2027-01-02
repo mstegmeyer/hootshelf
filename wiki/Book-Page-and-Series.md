@@ -40,5 +40,6 @@ it is ("Book 2 of Dune"), and the library can be filtered by series.
 In the browser, a filtered series also shows the numbers you do not have, such
 as "Book 3 · not in the library", up to the last book you own. The "…" menu
 beside the series' name renames it, and deletes it when no book is left in it.
+"Undo" brings it back for ten seconds.
 
 ![The library filtered to the Dune series, with both books in their order](images/series.webp)

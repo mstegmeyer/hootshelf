@@ -129,7 +129,7 @@ function TargetRow({
       <div aria-hidden className="h-2.5 overflow-hidden rounded-full bg-border">
         <div
           className={cn(
-            "h-full rounded-full transition-[width] duration-300",
+            "h-full rounded-full transition-[width] duration-(--d-settle) ease-settle",
             barTone[item.pace.status],
           )}
           style={{ width: `${barWidth}%` }}

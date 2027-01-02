@@ -28,6 +28,11 @@ export default {
   abandonedToast: {
     marked: "Has abandonado “{{title}}”",
   },
+  notSavedToast: {
+    message:
+      "No se ha guardado para “{{title}}”: {{place}}. Una entrada de hoy está más avanzada.",
+    openBook: "Abrir libro",
+  },
   format: {
     question: "¿Cómo lo has leído?",
     skip: "Omitir",
@@ -50,12 +55,13 @@ export default {
     notSet: "Sin definir",
     status: "Estado de lectura",
     clear: "Quitar estado",
+    cleared: "Estado quitado",
+    statusOf: "Tu estado de “{{title}}”",
     more: "Más opciones para tu estado de lectura",
     clearTitle: "¿Quitar tu estado de lectura?",
     clearText: "Con esto se elimina:",
     clearStatus: "Tu estado “{{status}}”",
     clearProgress: "Tu progreso, hasta la página {{page}}",
-    clearReached: "Tu progreso: {{place}}",
     wantSince: "En tu lista desde el {{date}}",
     updateProgress: "Actualizar progreso",
     finished: "Terminado",
@@ -138,6 +144,7 @@ export default {
     entryCount_one: "{{count}} entrada",
     entryCount_other: "{{count}} entradas",
     removeEntry: "Quitar {{place}} ({{date}})",
+    entryRemoved: "Entrada quitada: {{place}}",
   },
   startDate: {
     title: "¿Cuándo empezaste?",

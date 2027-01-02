@@ -53,12 +53,8 @@ export default {
   wishlistLinks: {
     title: "Liens vers les listes d’envies",
     label: "Autoriser les personnes sans compte à ouvrir les listes d’envies",
-    hint: "Le serveur doit être accessible depuis l’extérieur de chez vous.",
+    hint: "Le serveur doit être accessible depuis l’extérieur de chez vous. Les liens déjà envoyés ne fonctionnent que lorsque l’option est activée.",
     demo: "Dans la démo, les réglages de partage ne peuvent pas être modifiés.",
-    offTitle: "Désactiver les liens vers les listes d’envies ?",
-    offText:
-      "Les liens déjà envoyés ne fonctionnent plus tant que l’option n’est pas réactivée. En attendant, « Partager la liste » propose la liste sous forme de texte.",
-    offAction: "Désactiver",
   },
   defaultLanguage: {
     title: "Langue des nouveaux utilisateurs",

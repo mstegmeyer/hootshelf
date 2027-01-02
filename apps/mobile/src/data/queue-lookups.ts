@@ -180,7 +180,7 @@ export function deleteEntry(
   db.delete(readingProgress).where(eq(readingProgress.id, entry.id)).run();
   if (reopens) {
     db.update(reading)
-      .set({ status: "reading", endedOn: null, ...noReview })
+      .set({ status: "reading", endedOn: null })
       .where(eq(reading.id, entry.readingId))
       .run();
   }

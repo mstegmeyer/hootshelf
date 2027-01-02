@@ -155,10 +155,11 @@ export default {
     removed: "File eliminato",
     stays: "Il file resta, perché nel frattempo è stato sostituito.",
     missing: "Manca nella cartella della biblioteca",
-    missingTitle: "Rimuovere il file mancante?",
-    missingText:
-      "Il file non è più nella cartella della biblioteca. Così lo rimuovi dal catalogo.",
     removeMissing: "Rimuovi dal catalogo",
+    missingRemoved: "File mancante rimosso",
+    missingOf: "File mancante di “{{title}}”",
+    isBack:
+      "Il file di “{{title}}” resta, perché è di nuovo nella cartella della biblioteca.",
     protected:
       "Protetto da copia: titolo, autori e copertina non vengono scritti nel file.",
     uploading: "Caricamento…",
@@ -250,9 +251,12 @@ export default {
     removedCopy: "Copia rimossa",
     removedBook: "“{{title}}” rimosso dalla biblioteca",
     removeLent: "Questa copia è in prestito, quindi non si può rimuovere.",
+    copyOf: "Copia di “{{title}}”",
+    lentOut: "È in prestito. Potrai rimuoverla dopo la restituzione.",
   },
   remove: {
     action: "Rimuovi dalla biblioteca…",
+    actionNow: "Rimuovi dalla biblioteca",
     title_one: "Rimuovere questo libro dalla biblioteca?",
     title_other: "Rimuovere {{count}} libri dalla biblioteca?",
     summary_one: "Rimuove {{count}} libro dalla biblioteca.",
@@ -284,6 +288,7 @@ export default {
     add: "Aggiungi",
     newVersion: "Carica una nuova versione",
     more: "Altro per {{name}}",
+    lastRemoved: "{{removed}}. Così il libro esce dalla biblioteca.",
   },
   details: {
     title: "Dettagli",

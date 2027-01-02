@@ -35,6 +35,9 @@ export type Candidate = Awaited<ReturnType<typeof lookupIsbn>>;
 /** A book of the library that a lookup or upload may belong to. */
 export type BookMatch = Candidate["matches"][number];
 
+/** Of an e-book on its way to the book on its page. */
+export const ebookUploadKey = (bookId: string) => ["ebookUpload", bookId];
+
 /** Gives the book the e-book or audiobook of a finished upload. */
 export const attachUpload = (
   bookId: string,
@@ -49,15 +52,22 @@ export const attachUpload = (
   );
 
 /**
- * Deletes a file of a book, unless it was replaced since `createdAt`; the book
- * goes with its last file.
+ * Deletes a file of a book, unless it was replaced since `createdAt`, or with
+ * `missing` is on the disk; the book goes with its last file.
  */
-export const removeFile = (fileId: string, createdAt: number) =>
+export const removeFile = (
+  fileId: string,
+  { createdAt, missing }: { createdAt: number; missing?: true },
+  init?: RequestInit,
+) =>
   unwrap(
-    api.files[":fileId"].$delete({
-      param: { fileId },
-      query: { createdAt: String(createdAt) },
-    }),
+    api.files[":fileId"].$delete(
+      {
+        param: { fileId },
+        query: { createdAt: String(createdAt), missing: missing && "true" },
+      },
+      { init },
+    ),
   );
 
 /** The languages the library's books are in, each with how many have it. */

@@ -88,18 +88,19 @@ function booksFor(db: LocalDb, check: Check, scope: string[]) {
       title: book.title,
       authors: book.authors,
       coverPath: book.coverPath,
+      coverTone: book.coverTone,
     })
     .from(book)
     .where(inArray(book.id, ids))
     .orderBy(asc(book.foldedTitle), asc(book.id))
     .all()
-    .map(({ coverPath, ...found }) => {
+    .map(({ coverPath, coverTone, ...found }) => {
       const bookLoans = loans.get(found.id) ?? [];
       const borrowedFrom =
         bookLoans.find((l) => l.direction === "borrowed") ?? null;
       return {
         ...found,
-        thumbnailUrl: coverUrls(found.id, coverPath).thumbnailUrl,
+        thumbnailUrl: coverUrls(found.id, coverPath, coverTone).thumbnailUrl,
         isbns: (identifiers.get(found.id) ?? []).map((i) => i.isbn13),
         copies: (copies.get(found.id) ?? []).map(({ id, locationId }) => {
           const lentTo = bookLoans.find((l) => l.copyId === id) ?? null;

@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import type { Db } from "../../db/client.ts";
 import {
   bookFile,
   book as bookRow,
@@ -525,6 +526,39 @@ describe("clearing the status", () => {
     await ben.setStatus(book, "reading");
     expect((await clear(book)).body).toEqual({ bookKept: true });
   });
+
+  it("leaves a reading alone that is no longer the one that was seen", async () => {
+    const { addBook, setStatus, finish, state, call } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    await setStatus(book, "want");
+    const wanted = (await state(book)).current?.id;
+    const clearSeen = (status: string) =>
+      call(
+        `/reading/books/${book}?readingId=${wanted}&status=${status}`,
+        "DELETE",
+      );
+
+    await setStatus(book, "reading");
+    const refused = await clearSeen("want");
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe("reading_changed");
+    expect((await state(book)).current?.status).toBe("reading");
+
+    await finish(book, today());
+    await setStatus(book, "reading");
+    expect((await clearSeen("reading")).status).toBe(409);
+    expect((await state(book)).earlier).toHaveLength(1);
+  });
+
+  it("clears the reading that was seen", async () => {
+    const { addBook, setStatus, state, call } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    await setStatus(book, "reading");
+    const id = (await state(book)).current?.id;
+    const path = `/reading/books/${book}?readingId=${id}&status=reading`;
+    expect((await call(path, "DELETE")).body).toEqual({ bookKept: true });
+    expect((await call(path, "DELETE")).status).toBe(404);
+  });
 });
 
 describe("listening time", () => {
@@ -682,26 +716,82 @@ describe("reviews", () => {
     );
   });
 
-  it("drops the review when the reading is reopened or taken up again", async () => {
-    const { addBook, setStatus, finish, call, state } = await setup();
+  const reviewOf = (db: Db, id: string | undefined) =>
+    db
+      .select({ rating: reading.rating, note: reading.note })
+      .from(reading)
+      .where(eq(reading.id, id ?? ""))
+      .get();
+  const good = { rating: 4, note: "Good" };
+  const none = { rating: null, note: null };
+
+  it("keeps the review of a book that is not finished yet, and shows it again once it is", async () => {
+    const { addBook, finish, call, state, db } = await setup();
     const book = await addBook({ title: "Dune", copy: {} });
     await finish(book, "2026-03-01");
-    await review(call, book, { rating: 4, note: "Good" });
-    await reopen(call, book, "reading");
-    expect((await state(book)).current).toMatchObject({
-      status: "reading",
-      rating: null,
-      note: null,
-    });
+    await review(call, book, good);
 
-    const other = await addBook({ title: "Momo", copy: {} });
-    await setStatus(other, "abandoned");
-    await review(call, other, { rating: 1, note: "Dull" });
-    await setStatus(other, "reading");
-    expect((await state(other)).current).toMatchObject({
+    const reopened = await reopen(call, book, "reading");
+    expect(reopened.body.current).toMatchObject({
       status: "reading",
-      rating: null,
-      note: null,
+      endedOn: null,
+      ...none,
+    });
+    expect(reviewOf(db, reopened.body.current.id)).toEqual(good);
+
+    await finish(book, "2026-03-05");
+    expect((await state(book)).current).toMatchObject({
+      status: "read",
+      endedOn: "2026-03-05",
+      ...good,
+    });
+  });
+
+  it("shows nobody the rating of a book that is being read", async () => {
+    const { addBook, finish, call, addMember } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    await finish(book, "2026-03-01");
+    await review(call, book, good);
+    const ben = await addMember("Ben", "ben@example.com");
+    const others = async () =>
+      (await ben.call(`/reading/books/${book}/household`)).body.items;
+    const average = async () =>
+      (await call("/statistics?year=2026&today=2026-12-31")).body.averageRating;
+    expect(await others()).toMatchObject([{ status: "read", ...good }]);
+    expect(await average()).toBe(4);
+
+    await reopen(call, book, "reading");
+    expect(await others()).toMatchObject([{ status: "reading", ...none }]);
+    expect((await call("/reading/current")).body.items).toMatchObject([none]);
+    expect(await average()).toBeNull();
+  });
+
+  it("forgets the review of a book that is wanted again", async () => {
+    const { addBook, finish, call, db } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    await finish(book, "2026-03-01");
+    await review(call, book, good);
+    const wanted = await reopen(call, book, "want");
+    expect(reviewOf(db, wanted.body.current.id)).toEqual(none);
+  });
+
+  it("keeps the review of an abandoned book on every way back", async () => {
+    const { addBook, setStatus, finish, call } = await setup();
+    const book = await addBook({ title: "Momo", copy: {} });
+    await setStatus(book, "abandoned");
+    const { id } = (await review(call, book, good)).body.current;
+    for (const status of ["reading", "want", "reading"]) {
+      const { current } = (await setStatus(book, status)).body;
+      expect(current).toMatchObject({ id, status, ...none });
+    }
+    expect((await setStatus(book, "abandoned")).body.current).toMatchObject({
+      id,
+      ...good,
+    });
+    await setStatus(book, "reading");
+    expect((await finish(book, null)).body.current).toMatchObject({
+      id,
+      ...good,
     });
   });
 

@@ -4,6 +4,7 @@ import {
   latestDay,
   ownedFormats,
   type ReadFormat,
+  shownReview,
   startsNewReadThrough,
 } from "@hootshelf/core";
 import {
@@ -45,7 +46,7 @@ export type ActiveStatus = "want" | "reading" | "abandoned";
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** A review belongs to a finished or abandoned read-through only. */
-export const noReview = { rating: null, note: null };
+const noReview = { rating: null, note: null };
 
 export const readingChanged = () =>
   new ApiError(409, "reading_changed", "The reading changed in the meantime");
@@ -206,8 +207,7 @@ export function getMyReading(db: Db, userId: string, bookId: string) {
           status: current.status,
           startedOn: current.startedOn,
           endedOn: current.endedOn,
-          rating: current.rating,
-          note: current.note,
+          ...shownReview(current),
           format: current.format,
           createdAt: current.createdAt,
           page: latest?.page ?? null,
@@ -263,7 +263,9 @@ export function assertNotInFuture(clock: Clock, date: string | null) {
 
 /**
  * `date` is the day of the change in the reader's calendar, which starting to
- * read and abandoning record; `want` records none.
+ * read and abandoning record; `want` records none. A read-through that goes on
+ * keeps its review, hidden until it ends: a stale one can be changed then, a
+ * lost one not brought back.
  */
 export function setStatus(
   db: Db,
@@ -314,12 +316,7 @@ export function setStatus(
       const endedOn = status === "abandoned" ? date : null;
       assertDateOrder(startedOn, endedOn);
       tx.update(reading)
-        .set({
-          status,
-          startedOn,
-          endedOn,
-          ...(status === "abandoned" ? {} : noReview),
-        })
+        .set({ status, startedOn, endedOn })
         .where(eq(reading.id, current.id))
         .run();
     }
@@ -504,7 +501,9 @@ export function finish(
 /**
  * Undoes finishing: the current read-through, which must be read, gets
  * `status` again, loses its finish date and the final entry finishing added.
- * On `want` it loses its format too, or the next finish would keep that guess.
+ * On `reading` it keeps its review, hidden until it is finished again. On
+ * `want` it loses that and its format too, or the next finish would keep that
+ * guess.
  */
 export function reopen(
   db: Db,
@@ -533,8 +532,7 @@ export function reopen(
       .set({
         status,
         endedOn: null,
-        ...noReview,
-        ...(status === "want" && { format: null }),
+        ...(status === "want" && { ...noReview, format: null }),
       })
       .where(eq(reading.id, current.id))
       .run();
@@ -596,17 +594,24 @@ export function setReview(
 /**
  * Removes the current read-through with its progress, so an earlier one
  * becomes current again. Deletes the book when nothing refers to it any more.
+ * With `seen`, only that read-through while it has that status: a client may
+ * wait before it sends this, and what came since then stays.
  */
 export async function clearStatus(
   db: Db,
   paths: Paths,
   userId: string,
   bookId: string,
+  seen: { readingId?: string; status?: string } = {},
 ) {
   const { kept, coverPath } = db.transaction((tx) => {
     findBook(db, bookId);
     const [current] = readThroughs(db, userId, bookId);
     if (!current) throw new ApiError(404, "not_found", "No reading status");
+    const { readingId = current.id, status = current.status } = seen;
+    if (readingId !== current.id || status !== current.status) {
+      throw readingChanged();
+    }
     tx.delete(reading).where(eq(reading.id, current.id)).run();
     return deleteUnreferencedBook(tx, bookId);
   });

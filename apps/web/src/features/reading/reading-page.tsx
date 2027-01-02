@@ -25,19 +25,22 @@ import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
+import { useHeld } from "../../lib/held";
 import { instanceQuery, sessionQuery } from "../../lib/session";
 import { useDesktop } from "../../lib/use-desktop";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { ListenButton } from "../audiobooks/listen-button";
 import { BookCover } from "../books/book-cover";
+import { heldBook } from "../books/removal";
 import { ReadButton } from "../reader/read-button";
 import { PaceIcon } from "../statistics/goal-card";
 import { GoalDialog } from "../statistics/goal-dialog";
 import { statisticsQuery } from "../statistics/queries";
 import { wishlistLinkQuery } from "../wishlist/queries";
 import { ShareWishlistDialog } from "../wishlist/share-dialog";
-import { placeTranslate, Reached } from "./book-reading";
-import { ProgressDialog } from "./progress-dialog";
+import { placeTranslate } from "./book-reading";
+import { useIsCleared } from "./clear-status";
+import { CurrentPlace } from "./current-place";
 import {
   abandonedQuery,
   currentQuery,
@@ -286,6 +289,7 @@ function CurrentlyReading() {
   const format = useFormat();
   const current = useQuery(currentQuery);
   const finish = useFinish();
+  const isCleared = useIsCleared();
   const toast = useToast();
   const errorMessage = useErrorMessage();
   const add = <AddBookLink describedBy="current-title" own="borrowed" start />;
@@ -301,14 +305,17 @@ function CurrentlyReading() {
   }
   const { data } = current;
   if (!data) return null;
+  const items = data.items.filter(
+    ({ id }) => !isCleared({ id, status: "reading" }),
+  );
 
   return (
     <Section id="current-title" title={t("current.title")} aside={add}>
-      {data.items.length === 0 ? (
+      {items.length === 0 ? (
         <p className={muted}>{t("current.empty")}</p>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(380px,100%),1fr))] gap-3 md:gap-4">
-          {data.items.map((item) => (
+          {items.map((item) => (
             <li
               key={item.id}
               className="flex gap-3.5 rounded-xl border border-border bg-surface p-3.5 md:gap-5 md:p-5"
@@ -340,11 +347,10 @@ function CurrentlyReading() {
                   <OutsideBadge borrowedFrom={item.borrowedFrom} />
                 )}
                 <div className="mt-auto flex flex-col gap-2 pt-2.5 md:pt-3">
-                  <Reached
+                  <CurrentPlace
+                    book={item.book}
                     page={item.page}
                     time={item.time}
-                    pageCount={item.book.pageCount}
-                    duration={item.book.duration}
                   />
                   <div className="mt-1 flex flex-wrap gap-2">
                     {item.book.audiobookFileId && (
@@ -369,24 +375,6 @@ function CurrentlyReading() {
                         className="h-9 px-3 md:px-3.5"
                       />
                     )}
-                    <ProgressDialog
-                      book={item.book}
-                      page={item.page}
-                      time={item.time}
-                      timeOnly={item.book.audiobookOnly}
-                      trigger={
-                        <Button
-                          variant={
-                            item.book.audiobookFileId || item.book.epubFileId
-                              ? "secondary"
-                              : "primary"
-                          }
-                          className="h-9 px-3 md:px-3.5"
-                        >
-                          {t("book.updateProgress")}
-                        </Button>
-                      }
-                    />
                     <Button
                       variant="secondary"
                       pending={
@@ -402,7 +390,10 @@ function CurrentlyReading() {
                           },
                           {
                             onError: (error) =>
-                              toast({ message: errorMessage(error) }),
+                              toast({
+                                message: errorMessage(error),
+                                tone: "error",
+                              }),
                           },
                         )
                       }
@@ -463,6 +454,11 @@ function WantSection({
   const { t } = useTranslation("reading");
   const { t: tWishlist } = useTranslation("wishlist");
   const list = useInfiniteQuery(wantQuery(reach));
+  const isCleared = useIsCleared();
+  const { has } = useHeld();
+  // Gone from the library, a book is within reach only if it is borrowed.
+  const isLeavingReach = ({ book, borrowedFrom }: ReadingItem) =>
+    reach === "within" && !borrowedFrom && has(heldBook(book.id));
   const [expanded, setExpanded] = useState(false);
   const [sharing, setSharing] = useState(false);
   const isDesktop = useDesktop();
@@ -485,9 +481,12 @@ function WantSection({
       </Section>
     );
   }
-  if (!first || (upNext && first.total === 0)) return null;
+  const items = pages
+    .flatMap((page) => page.items)
+    .filter(({ id }) => !isCleared({ id, status: "want" }))
+    .filter((item) => !isLeavingReach(item));
+  if (!first || (upNext && items.length === 0)) return null;
 
-  const items = pages.flatMap((page) => page.items);
   // An empty list is still shared while a link to it is on.
   const share = key === "wishlist" && (first.total > 0 || link?.token) && (
     <button
@@ -537,7 +536,7 @@ function WantSection({
     >
       {buttonsBeside && <p>{total}</p>}
       {sharing && <ShareWishlistDialog onClose={() => setSharing(false)} />}
-      {first.total === 0 && <p className={muted}>{t(`${key}.empty`)}</p>}
+      {items.length === 0 && <p className={muted}>{t(`${key}.empty`)}</p>}
       <ul
         ref={ref}
         aria-labelledby={id}
@@ -634,8 +633,11 @@ function FinishedSection() {
     enabled: !!session,
   });
   const list = useInfiniteQuery(finishedQuery(year));
+  const isCleared = useIsCleared();
   const first = list.data?.pages[0];
-  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const items = (list.data?.pages ?? [])
+    .flatMap((page) => page.items)
+    .filter(({ id }) => !isCleared({ id, status: "read" }));
   const years = [...new Set([thisYear, year, ...(stats?.years ?? [])])]
     .filter((y) => y !== "undated")
     .sort((a, b) => Number(b) - Number(a));
@@ -671,7 +673,7 @@ function FinishedSection() {
     >
       {list.isError ? (
         <QueryError error={list.error} onRetry={() => void list.refetch()} />
-      ) : first?.total === 0 ? (
+      ) : first && items.length === 0 ? (
         <p className={muted}>
           {year === "undated"
             ? t("finished.emptyUndated")
@@ -764,6 +766,7 @@ function AbandonedSection() {
   const toast = useToast();
   const errorMessage = useErrorMessage();
   const list = useInfiniteQuery(abandonedQuery);
+  const isCleared = useIsCleared();
   const pickUp = useMutation({
     mutationFn: (bookId: string) =>
       unwrap(
@@ -773,7 +776,7 @@ function AbandonedSection() {
         }),
       ),
     onSuccess: () => refreshReading(queryClient),
-    onError: (error) => toast({ message: errorMessage(error) }),
+    onError: (error) => toast({ message: errorMessage(error), tone: "error" }),
   });
   const pages = list.data?.pages ?? [];
   const first = pages[0];
@@ -785,11 +788,13 @@ function AbandonedSection() {
     );
   }
   if (!first) return null;
-  const items = pages.flatMap((page) => page.items);
+  const items = pages
+    .flatMap((page) => page.items)
+    .filter(({ id }) => !isCleared({ id, status: "abandoned" }));
 
   return (
     <Section id="abandoned-title" title={t("abandoned.title")}>
-      {first.total === 0 ? (
+      {items.length === 0 ? (
         <p className={muted}>{t("abandoned.empty")}</p>
       ) : (
         <>

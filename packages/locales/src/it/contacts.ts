@@ -21,6 +21,9 @@ export default {
   deleteText:
     "Si possono eliminare solo le persone senza prestiti, né in corso né restituiti.",
   inUse: "{{name}} compare ancora nei prestiti: impossibile eliminare.",
+  hasLoans:
+    "Ci sono ancora prestiti con questa persona, in corso o restituiti.",
+  deleted: "Hai eliminato {{name}}",
   exists: "Esiste già una persona con questo nome.",
   picker: {
     find: "Trova o aggiungi una persona",

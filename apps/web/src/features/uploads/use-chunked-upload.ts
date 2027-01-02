@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { type MutationKey, useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../lib/api";
 import { cancelRememberedUpload, type Progress } from "./upload";
@@ -17,6 +17,8 @@ export function shouldCancelRemembered(error: unknown): boolean {
 }
 
 export type ChunkedUploadOptions<TInput, TResult> = {
+  /** For whoever has to know that it runs. */
+  mutationKey?: MutationKey;
   fingerprint: (input: TInput) => string;
   upload: (
     input: TInput,
@@ -32,6 +34,7 @@ export type ChunkedUploadOptions<TInput, TResult> = {
  * cancel-on-unmount behaviour.
  */
 export function useChunkedUpload<TInput, TResult>({
+  mutationKey,
   fingerprint,
   upload,
   finish,
@@ -43,6 +46,7 @@ export function useChunkedUpload<TInput, TResult>({
   const [continued, setContinued] = useState(false);
 
   const mutation = useMutation({
+    mutationKey,
     mutationFn: async (input: TInput) => {
       setContinued(false);
       const controller = new AbortController();

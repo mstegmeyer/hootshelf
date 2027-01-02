@@ -25,6 +25,9 @@ const wishlist = {
     offline:
       "You are offline. Connect to the server to see or change the link.",
     switchedOff: "Link switched off",
+    goingOff: "Your link will be switched off",
+    notSwitchedOff:
+      "The link to your wishlist could not be switched off. {{reason}}",
     linksOff:
       "Links to wishlists are turned off here. You can still send your list as text, and your household sees it on the Household page.",
   },

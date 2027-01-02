@@ -5,6 +5,7 @@ import {
   maxPages,
   normalizeIsbn,
 } from "@hootshelf/core";
+import { compress } from "hono/compress";
 import { limitBody } from "../../api/body-limit.ts";
 import { ApiError } from "../../api/errors.ts";
 import {
@@ -33,6 +34,7 @@ import { editBook, replaceCover } from "./edit.ts";
 import { findKnown } from "./known.ts";
 import {
   libraryFacets,
+  libraryShelves,
   librarySummary,
   listLanguages,
   listLibrary,
@@ -406,9 +408,11 @@ export const libraryFilters = {
   }),
 };
 
+const librarySort = z.enum(["added", "title", "author"]).optional();
+
 const LibraryQuery = PaginationQuery.extend({
   ...libraryFilters,
-  sort: z.enum(["added", "title", "author"]).optional(),
+  sort: librarySort,
 });
 
 const Facet = z
@@ -436,6 +440,54 @@ const LibraryFacets = z
     narrator: Facet.openapi({ description: "Values are narrators' names" }),
   })
   .openapi("LibraryFacets");
+
+const LibraryShelves = z
+  .object({
+    books: z
+      .array(
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          authors: z.array(z.string()),
+          pageCount: z.number().int().nullable(),
+          duration: z.number().int().nullable().openapi({
+            description: "Length of the audiobook in milliseconds",
+          }),
+          thumbnailUrl: z.string().nullable(),
+        }),
+      )
+      .openapi({ description: "Each matching book once, sorted" }),
+    copies: z
+      .array(
+        z.object({
+          id: z.string(),
+          bookId: z.string(),
+          locationId: z.string().nullable().openapi({
+            description:
+              "Where the copy stands, or comes back to while it is lent out; null if not placed",
+          }),
+          lent: z
+            .object({
+              loanId: z.string(),
+              name: z.string().openapi({ description: "Who has the copy" }),
+              dueOn: z.string().nullable().openapi({
+                description: "The day the copy should be back by",
+              }),
+            })
+            .nullable(),
+        }),
+      )
+      .openapi({ description: "Every copy of the books, the oldest first" }),
+    files: z
+      .array(
+        SeenFile.extend({
+          bookId: z.string(),
+          format: z.enum(fileFormats),
+        }),
+      )
+      .openapi({ description: "Every e-book and audiobook of the books" }),
+  })
+  .openapi("LibraryShelves");
 
 const BookIds = z.array(z.string()).min(1).max(maxBookBatch);
 
@@ -479,6 +531,27 @@ export const booksRoutes = createRouter()
     }),
     (c) =>
       c.json(libraryFacets(c.var.db, c.var.user.id, c.req.valid("query")), 200),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/shelves",
+      tags: ["Books"],
+      summary: "Tell where every copy stands",
+      description:
+        "Takes the search, filters and sort of `GET /books` and answers all matching books at once, about 1.5 MB for 3000 books before compression. A matching book comes with every copy and file it has, also those outside the location or format asked for.",
+      middleware: [compress({ encoding: "gzip" })] as const,
+      request: { query: z.object({ ...libraryFilters, sort: librarySort }) },
+      responses: {
+        200: json(LibraryShelves, "The books, their copies and their files"),
+        ...errors,
+      },
+    }),
+    (c) =>
+      c.json(
+        libraryShelves(c.var.db, c.var.user.id, c.req.valid("query")),
+        200,
+      ),
   )
   .openapi(
     createRoute({

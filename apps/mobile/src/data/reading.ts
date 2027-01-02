@@ -3,7 +3,7 @@
 // rules mirror apps/server/src/features/reading/; the parity tests
 // in reading.test.ts compare the two.
 
-import { zoneShifts } from "@hootshelf/core";
+import { shownReview, zoneShifts } from "@hootshelf/core";
 import {
   and,
   asc,
@@ -88,6 +88,9 @@ const epubFileId = sql<
   string | null
 >`(select ${bookFile.id} from ${bookFile} where ${bookFile.bookId} = ${reading.bookId} and ${bookFile.format} = 'epub' and ${bookFile.isProtected} = 0)`;
 
+/** The server's `wantedAt`: a wanted book's place, the highest on top. */
+const wantedAt = sql<number>`coalesce(${reading.wantOrder}, ${reading.createdAt})`;
+
 const listColumns = {
   id: reading.id,
   status: reading.status,
@@ -104,16 +107,17 @@ const listColumns = {
   pageCount: book.pageCount,
   duration: book.duration,
   coverPath: book.coverPath,
+  coverTone: book.coverTone,
   audiobookFileId,
   epubFileId,
   audiobookOnly: audiobookOnly.mapWith(Boolean),
 };
 
-/** The user's read-throughs matching `where`, newest first by `sortBy`. */
+/** The user's read-throughs matching `where`, highest `sortBy` first. */
 function readingList(
   db: LocalDb,
   where: SQL | undefined,
-  sortBy: typeof reading.createdAt | typeof reading.endedOn,
+  sortBy: typeof reading.createdAt | typeof wantedAt | typeof reading.endedOn,
   nullableSort = false,
 ): ReadingList {
   const orderBy = nullableSort
@@ -134,19 +138,21 @@ function readingList(
         pageCount,
         duration,
         coverPath,
+        coverTone,
         audiobookFileId,
         epubFileId,
         audiobookOnly,
         ...rest
       }) => ({
         ...rest,
+        ...shownReview(rest),
         book: {
           id: bookId,
           title,
           authors,
           pageCount,
           duration,
-          ...coverUrls(bookId, coverPath),
+          ...coverUrls(bookId, coverPath, coverTone),
           audiobookFileId,
           epubFileId,
           audiobookOnly,
@@ -169,7 +175,7 @@ export function listCurrent(db: LocalDb, userId: string): CurrentReading {
 /**
  * Books the user wants to read. "Within reach" means the household owns a
  * copy or an e-book file or has borrowed the book; everything else is the
- * wishlist.
+ * wishlist. Both follow the one order the user gave their books.
  */
 export function listWanted(
   db: LocalDb,
@@ -184,7 +190,7 @@ export function listWanted(
       eq(reading.status, "want"),
       reach === "within" ? withinReach : not(withinReach),
     ),
-    reading.createdAt,
+    wantedAt,
   );
 }
 
@@ -204,6 +210,7 @@ export function listHouseholdWishlists(db: LocalDb, userId: string) {
       title: book.title,
       authors: book.authors,
       coverPath: book.coverPath,
+      coverTone: book.coverTone,
     })
     .from(reading)
     .innerJoin(book, eq(book.id, reading.bookId))
@@ -215,9 +222,12 @@ export function listHouseholdWishlists(db: LocalDb, userId: string) {
         not(sql`(${owned} or ${borrowed})`),
       ),
     )
+    // Not `wantedAt`: others' `wantOrder` only counts, so it cannot be compared
+    // with a moment. A wish without one goes below those that have one.
     .orderBy(
       asc(member.name),
       asc(member.id),
+      desc(reading.wantOrder),
       desc(reading.createdAt),
       desc(reading.id),
     )
@@ -242,7 +252,8 @@ export function listHouseholdWishlists(db: LocalDb, userId: string) {
         id: row.bookId,
         title: row.title,
         authors: row.authors,
-        thumbnailUrl: coverUrls(row.bookId, row.coverPath).thumbnailUrl,
+        thumbnailUrl: coverUrls(row.bookId, row.coverPath, row.coverTone)
+          .thumbnailUrl,
       },
     });
   }
@@ -345,6 +356,7 @@ export function getMyReading(
   return {
     current: {
       ...current,
+      ...shownReview(current),
       page: latest?.page ?? null,
       time: latest?.time ?? null,
       entries,
@@ -386,6 +398,7 @@ export function householdReading(
     .map(({ userId: id, name, ...status }) => ({
       user: { id, name },
       ...status,
+      ...shownReview(status),
     }));
   return { items };
 }
@@ -405,6 +418,7 @@ type ActivityRow = {
   title: string | null;
   authors: string | null;
   coverPath: string | null;
+  coverTone: string | null;
   bookCount: number;
   rating: number | null;
   note: string | null;
@@ -417,6 +431,7 @@ type AddedPreviewRow = {
   title: string;
   authors: string;
   coverPath: string | null;
+  coverTone: string | null;
 };
 
 /**
@@ -542,6 +557,7 @@ export function listHouseholdActivity(
       "book"."title" as "title",
       "book"."authors" as "authors",
       "book"."cover_path" as "coverPath",
+      "book"."cover_tone" as "coverTone",
       "a"."book_count" as "bookCount",
       "a"."rating" as "rating",
       "a"."note" as "note"
@@ -560,6 +576,7 @@ export function listHouseholdActivity(
         "book"."title" as "title",
         "book"."authors" as "authors",
         "book"."cover_path" as "coverPath",
+        "book"."cover_tone" as "coverTone",
         row_number() over (
           partition by "book"."created_by", ${day}
           order by "book"."created_at" desc, "book"."id" desc
@@ -567,7 +584,7 @@ export function listHouseholdActivity(
       from "book"
       where "book"."created_by" is not null
     )
-    select "userId", "day", "id", "title", "authors", "coverPath"
+    select "userId", "day", "id", "title", "authors", "coverPath", "coverTone"
     from ranked
     where "rn" <= ${addedPreviewLimit}
     order by "userId", "day", "rn"
@@ -581,7 +598,8 @@ export function listHouseholdActivity(
       id: row.id,
       title: row.title,
       authors: JSON.parse(row.authors) as string[],
-      thumbnailUrl: coverUrls(row.id, row.coverPath).thumbnailUrl,
+      thumbnailUrl: coverUrls(row.id, row.coverPath, row.coverTone)
+        .thumbnailUrl,
     });
     previews.set(key, list);
   }
@@ -595,8 +613,11 @@ export function listHouseholdActivity(
               id: row.bookId ?? "",
               title: row.title ?? "",
               authors: JSON.parse(row.authors ?? "[]") as string[],
-              thumbnailUrl: coverUrls(row.bookId ?? "", row.coverPath)
-                .thumbnailUrl,
+              thumbnailUrl: coverUrls(
+                row.bookId ?? "",
+                row.coverPath,
+                row.coverTone,
+              ).thumbnailUrl,
             },
           ];
     const [first] = books;
@@ -641,6 +662,7 @@ export function listHouseholdCurrent(
       title: book.title,
       authors: book.authors,
       coverPath: book.coverPath,
+      coverTone: book.coverTone,
     })
     .from(reading)
     .innerJoin(member, eq(member.id, reading.userId))
@@ -656,7 +678,8 @@ export function listHouseholdCurrent(
         id: row.bookId,
         title: row.title,
         authors: row.authors,
-        thumbnailUrl: coverUrls(row.bookId, row.coverPath).thumbnailUrl,
+        thumbnailUrl: coverUrls(row.bookId, row.coverPath, row.coverTone)
+          .thumbnailUrl,
       },
     }));
   return { items };

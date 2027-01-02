@@ -19,6 +19,8 @@ const contacts = {
   deleteText:
     "Only people without any loans, open or returned, can be deleted.",
   inUse: "{{name}} still appears in loans and cannot be deleted.",
+  hasLoans: "There are still loans with this person, open or returned.",
+  deleted: "{{name}} deleted",
   exists: "There is already a person with this name.",
   picker: {
     find: "Find or add a person",

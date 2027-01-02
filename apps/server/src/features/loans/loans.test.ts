@@ -104,6 +104,52 @@ describe("loans", () => {
     ).toMatchObject({ total: 1, items: [{ id: borrowed.id }] });
   });
 
+  it("lists only the loans of one person", async () => {
+    const { addBook, lend, call } = await setup();
+    const returned = async (title: string, name: string, endedOn: string) => {
+      const { copies } = await addBook(title);
+      const { body } = await lend(copies[0]?.id ?? "", { name });
+      await call(`/loans/${body.id}/return`, "POST", { endedOn });
+      return body as { id: string; contact: { id: string } };
+    };
+    const first = await returned("Dune", "Lena", "2026-10-03");
+    await returned("Momo", "Sophie", "2026-10-04");
+    const last = await returned("Emma", "Lena", "2026-10-05");
+    const lena = first.contact.id;
+
+    const page = (await call(`/loans/returned?contactId=${lena}&limit=1`)).body;
+    expect(page).toMatchObject({ total: 2, items: [{ id: last.id }] });
+    expect(
+      (
+        await call(
+          `/loans/returned?contactId=${lena}&limit=1&cursor=${page.nextCursor}`,
+        )
+      ).body,
+    ).toMatchObject({ total: 2, items: [{ id: first.id }], nextCursor: null });
+
+    const lent: Record<string, string> = {};
+    const borrowed: Record<string, string> = {};
+    for (const name of ["Lena", "Sophie"]) {
+      const book = await addBook(`Lent to ${name}`);
+      lent[name] = (await lend(book.copies[0]?.id ?? "", { name })).body.id;
+      borrowed[name] = (
+        await call("/loans/borrowed", "POST", {
+          bookId: book.id,
+          contact: { name },
+          startedOn: "2026-10-02",
+        })
+      ).body.id;
+    }
+    for (const [list, ids] of Object.entries({ lent, borrowed })) {
+      expect(
+        (await call(`/loans/${list}?contactId=${lena}`)).body,
+      ).toMatchObject({ total: 1, items: [{ id: ids.Lena }] });
+      expect(
+        (await call(`/loans/${list}?contactId=nobody`)).body,
+      ).toMatchObject({ total: 0, items: [] });
+    }
+  });
+
   it("allows one active loan per copy", async () => {
     const { addBook, lend, call } = await setup();
     const book = await addBook("Dune");

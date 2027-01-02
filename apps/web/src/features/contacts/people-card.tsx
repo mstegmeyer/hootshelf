@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogFooter,
 } from "../../components/ui/dialog";
@@ -16,8 +15,11 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Field, FormError } from "../../components/ui/field";
+import { HeldRow } from "../../components/ui/held-row";
+import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
-import { invalidate, queryKeys } from "../../lib/query-keys";
+import { type HeldKey, useHeld } from "../../lib/held";
+import { invalidate, invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { type Contact, contactsQuery } from "./queries";
 
@@ -69,9 +71,31 @@ export function PeopleCard() {
 
 function Person({ contact }: { contact: Contact }) {
   const { t } = useTranslation("contacts");
-  const [dialog, setDialog] = useState<"rename" | "delete">();
-  const onOpenChange = (open: boolean) => {
-    if (!open) setDialog(undefined);
+  const errorMessage = useErrorMessage();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const { hold } = useHeld();
+  const [renaming, setRenaming] = useState(false);
+  const held: HeldKey = `contact:${contact.id}`;
+  const remove = () => {
+    if (contact.lastLoanOn) {
+      toast({ message: t("inUse", { name: contact.name }), tone: "error" });
+      return;
+    }
+    hold({
+      keys: [held],
+      name: contact.name,
+      send: (init) =>
+        unwrap(
+          api.contacts[":id"].$delete({ param: { id: contact.id } }, { init }),
+        ),
+      refresh: () =>
+        invalidateHeld(queryClient, "contacts", queryKeys.contacts.all),
+      errorMessage: (error) =>
+        error instanceof ApiError && error.code === "contact_has_loans"
+          ? t("hasLoans")
+          : errorMessage(error),
+    });
   };
   const lentYou = { count: contact.borrowed };
   const summary =
@@ -87,7 +111,11 @@ function Person({ contact }: { contact: Contact }) {
         : t("noLoans");
 
   return (
-    <li className="flex items-center gap-3">
+    <HeldRow
+      held={held}
+      label={t("deleted", { name: contact.name })}
+      className="flex items-center gap-3"
+    >
       <span
         aria-hidden
         className="flex size-8 shrink-0 items-center justify-center rounded-full bg-chip font-semibold text-sm"
@@ -110,20 +138,18 @@ function Person({ contact }: { contact: Contact }) {
           <MoreHorizontal aria-hidden size={18} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setDialog("rename")}>
+          <DropdownMenuItem onSelect={() => setRenaming(true)}>
             {t("rename")}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setDialog("delete")}>
-            {t("delete")}
-          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={remove}>{t("delete")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <NameDialog
         title={t("renameTitle", { name: contact.name })}
         submit={t("save")}
         initial={contact.name}
-        open={dialog === "rename"}
-        onOpenChange={onOpenChange}
+        open={renaming}
+        onOpenChange={setRenaming}
         save={(name) =>
           unwrap(
             api.contacts[":id"].$patch({
@@ -133,12 +159,7 @@ function Person({ contact }: { contact: Contact }) {
           )
         }
       />
-      <DeleteDialog
-        contact={contact}
-        open={dialog === "delete"}
-        onOpenChange={onOpenChange}
-      />
-    </li>
+    </HeldRow>
   );
 }
 
@@ -217,70 +238,5 @@ function NameForm({ submit, initial = "", hint, save, onDone }: NameFormProps) {
         </Button>
       </DialogFooter>
     </form>
-  );
-}
-
-function DeleteDialog({
-  contact,
-  open,
-  onOpenChange,
-}: {
-  contact: Contact;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const { t } = useTranslation(["contacts", "common"]);
-  const cancel = useRef<HTMLButtonElement>(null);
-  const textId = useId();
-  const errorMessage = useErrorMessage();
-  const queryClient = useQueryClient();
-  const remove = useMutation({
-    mutationFn: () =>
-      unwrap(api.contacts[":id"].$delete({ param: { id: contact.id } })),
-    onSuccess: async () => {
-      onOpenChange(false);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.contacts.all });
-    },
-  });
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next);
-        remove.reset();
-      }}
-    >
-      <DialogContent
-        title={t("deleteTitle", { name: contact.name })}
-        describedBy={textId}
-        initialFocus={cancel}
-      >
-        <p id={textId} className="text-sm">
-          {t("deleteText")}
-        </p>
-        <FormError>
-          {remove.error &&
-            (remove.error instanceof ApiError &&
-            remove.error.code === "contact_has_loans"
-              ? t("inUse", { name: contact.name })
-              : errorMessage(remove.error))}
-        </FormError>
-        <DialogFooter>
-          <Button
-            variant="dangerSolid"
-            pending={remove.isPending}
-            onClick={() => remove.mutate()}
-          >
-            {t("delete")}
-          </Button>
-          <DialogClose asChild>
-            <Button ref={cancel} variant="secondary">
-              {t("common:form.cancel")}
-            </Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

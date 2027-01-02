@@ -153,10 +153,11 @@ export default {
     removed: "Bestand verwijderd",
     stays: "Het bestand blijft, omdat het intussen is vervangen.",
     missing: "Ontbreekt in de bibliotheekmap",
-    missingTitle: "Het ontbrekende bestand verwijderen?",
-    missingText:
-      "Het bestand staat niet meer in de bibliotheekmap. Hiermee haal je het uit de catalogus.",
     removeMissing: "Uit de catalogus halen",
+    missingRemoved: "Ontbrekend bestand verwijderd",
+    missingOf: "Ontbrekend bestand van “{{title}}”",
+    isBack:
+      "Het bestand van “{{title}}” blijft, omdat het weer in de bibliotheekmap staat.",
     protected:
       "Met kopieerbeveiliging: titel, auteurs en omslag worden er niet in gezet.",
     uploading: "Uploaden…",
@@ -249,9 +250,12 @@ export default {
     removedBook: "“{{title}}” uit de bibliotheek verwijderd",
     removeLent:
       "Dit exemplaar is uitgeleend en kan daarom niet worden verwijderd.",
+    copyOf: "Exemplaar van “{{title}}”",
+    lentOut: "Het is uitgeleend. Je kunt het verwijderen zodra het terug is.",
   },
   remove: {
     action: "Uit de bibliotheek verwijderen…",
+    actionNow: "Uit de bibliotheek verwijderen",
     title_one: "Dit boek uit de bibliotheek verwijderen?",
     title_other: "{{count}} boeken uit de bibliotheek verwijderen?",
     summary_one: "Verwijdert {{count}} boek uit de bibliotheek.",
@@ -283,6 +287,7 @@ export default {
     add: "Toevoegen",
     newVersion: "Nieuwe versie uploaden",
     more: "Meer voor {{name}}",
+    lastRemoved: "{{removed}}. Het boek verdwijnt daarmee uit de bibliotheek.",
   },
   details: {
     title: "Gegevens",

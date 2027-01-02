@@ -1,0 +1,331 @@
+import type { ActionView } from "@hootshelf/core";
+import { createButtonAction } from "../../components/ui/button-action";
+import type { ToastOptions } from "../../components/ui/toast";
+
+/** Where a reading stands: a page, or a time in the audio in milliseconds. */
+export type Place = { page: number } | { time: number };
+export type Entry = Place & { id: string; date: string };
+
+type Given<State> = {
+  /** Once `hurried` resolves, the request must not wait for anything. */
+  add(entry: Entry, hurried: Promise<void>): Promise<State>;
+  /** Takes an entry that is gone already as done. */
+  remove(id: string): Promise<unknown>;
+  /** Brings what the screen shows up to date. */
+  refresh(): Promise<unknown>;
+  saved(place: number): void;
+  /** The entry was the last page: the book is read, which has its own undo. */
+  finished(state: State): void;
+  /** Another entry would stay the latest, so this one was not sent. */
+  outranked(entry: Entry): void;
+  toast(options: ToastOptions): void;
+  errorMessage(error: Error): string;
+  retryLabel: string;
+};
+
+type Told = {
+  /** What happened, said at the bottom with "Undo" when the page was left. */
+  gone: string;
+  /**
+   * Whether another entry than the ones it replaces would stay the latest.
+   * In a hurry it answers with what is known already.
+   */
+  isOutranked(replaced: string[], isHurried?: true): Promise<boolean>;
+};
+
+type Move = Told & {
+  entry: Entry;
+  /** The one before, until this one is sent and takes its place. */
+  before: Move | null;
+  /** The ids of the entries it still has to remove. */
+  clears: string[];
+  /** The entry its undo brings back. */
+  restores: Entry | null;
+  /** "over" once it can no longer be undone, or was. */
+  state: "checking" | "saving" | "failed" | "saved" | "over";
+  /** It is for good: no undo is offered once it is saved. */
+  isKept: boolean;
+  isRefreshed: boolean;
+  isPressed: boolean;
+  action: ReturnType<typeof createButtonAction>;
+};
+
+type View = ActionView & {
+  /** The id of the entry of the last move. */
+  entryId: string | null;
+  /** The place moved to, until the refreshed data has it. */
+  to: number | null;
+  /** The button beside the place was pressed, to undo or to try again. */
+  isPressed: boolean;
+  isUndoing: boolean;
+};
+
+const nothing: View = {
+  phase: "idle",
+  error: null,
+  entryId: null,
+  to: null,
+  isPressed: false,
+  isUndoing: false,
+};
+
+const amount = (place: Place) => ("page" in place ? place.page : place.time);
+
+/** What a move made after `before` replaces, and where its undo leads. */
+function following(
+  before: Move | null,
+): Pick<Move, "before" | "clears" | "restores"> {
+  if (!before || before.state === "over") {
+    return { before, clears: [], restores: null };
+  }
+  const { entry, clears, restores, state } = before;
+  // Nothing of it was sent, and now it never will be.
+  if (state === "checking") return { before: before.before, clears, restores };
+  return {
+    before,
+    // One that failed may have got as far as its entry.
+    clears: [entry.id, ...clears],
+    restores: state === "failed" ? restores : entry,
+  };
+}
+
+/** A signal that can be given again and again: each reaches who waits by then. */
+function createSignal() {
+  let give = () => {};
+  let given = Promise.resolve();
+  const renew = () => {
+    given = new Promise((resolve) => {
+      give = resolve;
+    });
+  };
+  renew();
+  return {
+    next: () => given,
+    give() {
+      give();
+      renew();
+    },
+  };
+}
+
+/**
+ * Saves the places moved to in one book, the last of them with an undo. A move
+ * made while the one before can still be undone replaces its entry: trying out
+ * a place leaves one entry in the history, not one for every touch. Whatever
+ * is sent goes out in turn, and new entries before old ones go, so that a lost
+ * connection never loses the place.
+ */
+export function createPlaceSaver<
+  State extends { current: { status: string } | null },
+>(first: Given<State>) {
+  let given = first;
+  let last: Move | null = null;
+  let view = nothing;
+  let turn: Promise<unknown> = Promise.resolve();
+  const hurry = createSignal();
+  const listeners = new Set<() => void>();
+
+  const inTurn = <T>(step: (hurried: Promise<void>) => Promise<T>) => {
+    const hurried = hurry.next();
+    const answer = Promise.race([turn, hurried]).then(() => step(hurried));
+    turn = answer.catch(() => {});
+    return answer;
+  };
+
+  const show = () => {
+    if (last) {
+      const { action, entry, state, isRefreshed, isPressed } = last;
+      view = {
+        ...action.view(),
+        entryId: entry.id,
+        to: isRefreshed ? null : amount(entry),
+        isPressed,
+        isUndoing: state === "over",
+      };
+    } else {
+      view = nothing;
+    }
+    for (const listener of listeners) listener();
+  };
+
+  /** Puts another move in the last one's place, which says nothing any more. */
+  const follow = (next: Move | null) => {
+    const before = last;
+    last = next;
+    before?.before?.action.leave();
+    before?.action.leave();
+    show();
+  };
+
+  const refresh = (move: Move) =>
+    void given.refresh().then(() => {
+      move.isRefreshed = true;
+      if (move === last) show();
+    });
+
+  /** Adds an entry, then removes others. Answers when that finished the book. */
+  const exchange = async (
+    entry: Entry | null,
+    ids: string[],
+    hurried: Promise<void>,
+  ) => {
+    const requests: Promise<unknown>[] = [];
+    const send = <T>(request: Promise<T>) => {
+      requests.push(request);
+      return Promise.race([request, hurried]);
+    };
+    const state = entry && (await send(given.add(entry, hurried)));
+    if (state?.current?.status === "read") return state;
+    for (const id of ids) await send(given.remove(id));
+    await Promise.all(requests);
+    return null;
+  };
+
+  const put = async (move: Move, hurried: Promise<void>) => {
+    if (move.state === "checking") {
+      const isOutranked = await Promise.race([
+        move.isOutranked(move.clears),
+        hurried.then(() => move.isOutranked(move.clears, true)),
+      ]);
+      // Another one has followed in the meantime.
+      if (move !== last) return;
+      if (isOutranked) {
+        last = move.before;
+        move.action.leave();
+        show();
+        given.outranked(move.entry);
+        return;
+      }
+      move.before?.action.leave();
+      move.before = null;
+      move.state = "saving";
+    }
+    const finished = await exchange(move.entry, move.clears, hurried);
+    if (finished) {
+      if (move === last) {
+        // What it was typed into would be left for the question that follows,
+        // and send it again.
+        given.saved(amount(move.entry));
+        follow(null);
+      }
+      given.finished(finished);
+      return;
+    }
+    move.clears = [];
+  };
+
+  const takeBack = async (move: Move, hurried: Promise<void>) => {
+    const { entry, restores } = move;
+    // Until the undo is through, what it brings back would have to go again.
+    move.clears = restores ? [restores.id] : [];
+    await exchange(restores, [entry.id], hurried);
+  };
+
+  /** Runs a step of a move, which is in `failed` when it does not get through. */
+  const run = async (
+    move: Move,
+    step: typeof takeBack,
+    failed: Move["state"],
+  ) => {
+    try {
+      await inTurn((hurried) => step(move, hurried));
+    } catch (error) {
+      move.state = failed;
+      // Some of it may have arrived.
+      void given.refresh();
+      throw error;
+    }
+    refresh(move);
+  };
+
+  const save = (entry: Entry, told: Told) => {
+    const move: Move = {
+      ...told,
+      entry,
+      ...following(last),
+      state: "checking",
+      isKept: false,
+      isRefreshed: false,
+      isPressed: false,
+      action: createButtonAction({
+        run: async () => {
+          if (move.state === "failed") {
+            move.state = "saving";
+            move.isKept = false;
+          }
+          await run(move, put, "failed");
+          if (move.state !== "saving") return;
+          move.state = "saved";
+          if (move === last) given.saved(amount(entry));
+        },
+        undo: () => {
+          move.state = "over";
+          return run(move, takeBack, "saved");
+        },
+        canUndo: () => !move.isKept,
+        settled: () => {
+          move.state = "over";
+        },
+        gone: told.gone,
+        toast: (options) => {
+          const isOver = move.isKept && options.undo;
+          if (move === last && !isOver) given.toast(options);
+        },
+        errorMessage: (error) => given.errorMessage(error),
+        retryLabel: given.retryLabel,
+      }),
+    };
+    last = move;
+    move.action.subscribe(() => {
+      if (move === last) show();
+    });
+    move.action.press();
+  };
+
+  return {
+    save,
+    /** For the button beside the place: takes the move back, or tries it again. */
+    press() {
+      if (!last) return;
+      last.isPressed = true;
+      last.action.press();
+      // The step has only just said whether it takes the move back.
+      show();
+    },
+    /** Gives up what failed: a move, or only its undo. */
+    forget() {
+      const move = last;
+      if (!move) return;
+      const step = move.state === "failed" ? takeBack : put;
+      follow(null);
+      void inTurn((hurried) => step(move, hurried))
+        .catch(() => {})
+        .then(() => given.refresh());
+    },
+    /** Ends the undo of what is saved, and of what will be by and by. */
+    keep() {
+      for (let move = last; move; move = move.before) {
+        move.isKept = true;
+        if (move.state === "saved") move.action.leave();
+      }
+    },
+    /** Resolves once everything sent so far is answered. */
+    answered: () => turn,
+    /** Sends what waits at once: the browser's page goes away. */
+    hurry: hurry.give,
+    /** The page was left: a message takes over from the button. */
+    leave: () => last?.action.leave(),
+    /** The book is no longer being read, so there is nothing left to undo. */
+    drop: () => follow(null),
+    view: () => view,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    update(next: Partial<Given<State>>) {
+      given = { ...given, ...next };
+    },
+  };
+}

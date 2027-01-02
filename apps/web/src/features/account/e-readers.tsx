@@ -4,7 +4,7 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -19,6 +19,7 @@ import { useErrorMessage } from "../../lib/use-error-message";
 import { Address } from "./address";
 import { KoreaderSetup, koreaderSetupId } from "./koreader-setup";
 import { NewSecret } from "./new-secret";
+import { RevokeButton } from "./revoke-button";
 import { Section } from "./section";
 
 const helpUrl =
@@ -45,6 +46,7 @@ export function EReaders() {
   const setup = useRef<HTMLDivElement>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   const [created, setCreated] = useState<{
+    id: string;
     name: string;
     secret: string;
   } | null>(null);
@@ -60,19 +62,17 @@ export function EReaders() {
     mutationFn: (name: string) =>
       unwrap(api.account["app-passwords"].$post({ json: { name } })),
     onSuccess: (result) => {
-      setCreated({ name: result.appPassword.name, secret: result.secret });
+      const { id, name } = result.appPassword;
+      setCreated({ id, name, secret: result.secret });
       queryClient.invalidateQueries({ queryKey: queryKeys.appPasswords });
     },
   });
 
-  const revoke = useMutation({
-    mutationFn: (id: string) =>
-      unwrap(api.account["app-passwords"][":id"].$delete({ param: { id } })),
-    onSuccess: () => {
-      toast({ message: t("appPasswordRevoked") });
-      queryClient.invalidateQueries({ queryKey: queryKeys.appPasswords });
-    },
-  });
+  const onRevoked = (id: string) => {
+    setCreated((shown) => (shown?.id === id ? null : shown));
+    toast({ message: t("appPasswordRevoked") });
+    queryClient.invalidateQueries({ queryKey: queryKeys.appPasswords });
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -155,10 +155,6 @@ export function EReaders() {
             </NewSecret>
           )}
 
-          <FormError>
-            {revoke.error ? errorMessage(revoke.error) : undefined}
-          </FormError>
-
           {items.length === 0 ? (
             <p className="text-ink-muted text-sm">{t("appPasswordEmpty")}</p>
           ) : (
@@ -194,15 +190,17 @@ export function EReaders() {
                       </p>
                     )}
                   </div>
-                  <Button
-                    variant="secondary"
-                    pending={revoke.isPending && revoke.variables === item.id}
-                    blocked={revoke.isPending}
-                    onClick={() => revoke.mutate(item.id)}
-                  >
-                    <Trash2 aria-hidden size={14} />
-                    {t("appPasswordRevoke")}
-                  </Button>
+                  <RevokeButton
+                    name={item.name}
+                    revoke={() =>
+                      unwrap(
+                        api.account["app-passwords"][":id"].$delete({
+                          param: { id: item.id },
+                        }),
+                      )
+                    }
+                    onRevoked={() => onRevoked(item.id)}
+                  />
                 </li>
               ))}
             </ul>

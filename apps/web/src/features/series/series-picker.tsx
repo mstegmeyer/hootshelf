@@ -1,11 +1,10 @@
 import { fold } from "@hootshelf/core";
-import { useQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../components/ui/field";
 import { cn } from "../../lib/cn";
-import { type SeriesChoice, seriesQuery } from "./queries";
+import { type SeriesChoice, useSeries } from "./queries";
 
 /** A series found by a lookup that the library does not have yet. */
 export type SeriesSuggestion = { name: string; position: number | null };
@@ -29,7 +28,7 @@ export function SeriesField({
   onPositionChange: (position: number | null) => void;
 }) {
   const { t } = useTranslation("series");
-  const { data: allSeries = [] } = useQuery(seriesQuery);
+  const allSeries = useSeries();
   const inputId = useId();
   const listboxId = useId();
 

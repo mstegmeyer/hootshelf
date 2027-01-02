@@ -16,9 +16,8 @@ export default {
     "Solo está en la base de datos de Hootshelf: junto al audio, otro archivo ya tiene el nombre que necesita, o no se puede escribir en la carpeta.",
   download: "Descargar (VTT)",
   remove: "Quitar",
-  removeTitle: "¿Quitar la transcripción?",
-  removeText:
-    "Ya nadie podrá buscar una frase en este audiolibro ni seguir el texto. El audiolibro se conserva.",
+  removed: "Transcripción quitada",
+  transcriptOf: "Transcripción de “{{title}}”",
   chosen: "¿Es correcto?",
   wholeBook: "Audiolibro completo",
   lines_one: "{{formatted}} línea",

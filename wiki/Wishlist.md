@@ -27,7 +27,8 @@ link can make a book available again. You are told that books can be taken, but
 never which ones: Hootshelf leaves it out for you, also when you open your own
 link signed in. Opened signed out, the link shows you what anybody sees.
 
-"Make a new link" ends the old one, and "Switch off link" ends sharing. Taken
+"Make a new link" ends the old one, and "Switch off link" ends sharing. The web
+app offers "Undo" for ten seconds, and the link works until they are over. Taken
 books stay taken.
 
 The link works only where your server can be reached. For people outside your

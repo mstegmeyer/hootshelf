@@ -30,14 +30,14 @@ const setup = (options: Partial<ActionOptions<string>> = {}) => {
     gone: "Dune is back",
     toast: (options: ToastOptions) => void toasts.push(options),
     errorMessage: (error: Error) => `Refused: ${error.message}`,
-    undoLabel: "Undo",
     retryLabel: "Try again",
     ...options,
   };
   const action = createButtonAction<string>(given);
   const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
   const clickToast = async () => {
-    toasts.at(-1)?.actions?.[0]?.onClick();
+    const { undo, actions } = toasts.at(-1) ?? {};
+    (undo ?? actions?.[0])?.onClick();
     await pass(0);
   };
   return { action, given, toasts, reported, pass, clickToast };
@@ -51,16 +51,33 @@ describe("when the button is gone", () => {
     await pass(0);
     action.leave();
     expect(toasts).toMatchObject([
-      { message: "Dune is back", duration: 6000, actions: [{ label: "Undo" }] },
+      { message: "Dune is back", undo: { ms: 6000 } },
     ]);
     await clickToast();
     expect(toasts[1]).toMatchObject({
       message: "Refused: lent",
+      tone: "error",
       actions: [{ label: "Try again" }],
     });
     await clickToast();
     expect(undo).toHaveBeenCalledTimes(2);
     expect(toasts).toHaveLength(2);
+  });
+
+  it("does not offer to try again what was refused for good", async () => {
+    const { action, toasts, pass, clickToast } = setup({
+      undo: () => Promise.reject(new Error("gone")),
+      isFinal: ({ message }) => message === "gone",
+    });
+    action.press();
+    await pass(0);
+    action.leave();
+    await clickToast();
+    expect(toasts[1]).toMatchObject({
+      message: "Refused: gone",
+      tone: "error",
+    });
+    expect(toasts[1]?.actions).toBeUndefined();
   });
 
   it("tells a failure, also when nothing else is said", async () => {
@@ -72,7 +89,7 @@ describe("when the button is gone", () => {
     action.press();
     action.leave();
     await pass(0);
-    expect(toasts).toEqual([{ message: "Refused: offline" }]);
+    expect(toasts).toEqual([{ message: "Refused: offline", tone: "error" }]);
   });
 });
 

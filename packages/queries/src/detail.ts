@@ -133,7 +133,7 @@ export function getBook(
     genre: row.genre,
     series: seriesDetail,
     isbns: identifiers.map((i) => i.isbn13),
-    ...coverUrls(b.id, b.coverPath),
+    ...coverUrls(b.id, b.coverPath, b.coverTone),
     // Books saved by older versions can hold a catalogue twice.
     sources: [...new Set(b.sources)],
     createdAt: b.createdAt,

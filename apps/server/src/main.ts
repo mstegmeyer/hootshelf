@@ -7,6 +7,7 @@ import { systemClock } from "./clock.ts";
 import { demoRequested, loadConfig, loadPaths, version } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
 import { startBackups } from "./features/backup/service.ts";
+import { fillCoverTonesOnce } from "./features/books/covers.ts";
 import { stopEpubWorkIn } from "./features/books/epub-files.ts";
 import { estimateMissingPageCountsOnce } from "./features/books/page-count.ts";
 import { addDemoCovers } from "./features/demo/covers.ts";
@@ -49,6 +50,10 @@ if (config.demo) {
 // Books whose EPUB arrived before page counts were estimated.
 void estimateMissingPageCountsOnce(db, paths).catch((error) =>
   console.warn(`Page counts not estimated: ${error}`),
+);
+// Covers stored before their tones were kept.
+void fillCoverTonesOnce(db, paths).catch((error) =>
+  console.warn(`Cover tones not filled: ${error}`),
 );
 // Bookmarks and highlights from before pages were counted by the text.
 void recountMarks(db, paths).catch((error) =>

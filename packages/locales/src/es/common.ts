@@ -44,6 +44,7 @@ export default {
     required: "Obligatorio",
   },
   action: {
+    saved: "Guardado",
     undo: "Deshacer",
     undone: "Deshecho",
     about: "{{word}}: {{about}}",
@@ -74,6 +75,7 @@ export default {
   errors: {
     generic: "Algo salió mal. Inténtalo de nuevo.",
     network: "No se puede conectar con el servidor.",
+    notDeleted: "{{name}}: no se pudo eliminar. {{reason}}",
     dayInFuture: "La fecha no puede ser futura.",
     retry: "Reintentar",
     pageTitle: "Algo salió mal",

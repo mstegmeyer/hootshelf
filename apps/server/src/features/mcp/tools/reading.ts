@@ -96,7 +96,6 @@ export const listReading = defineTool({
   },
 });
 
-type Entry = Current["entries"][number];
 type Totals = { pageCount: number | null; duration: number | null };
 
 async function totalsOf(api: Api, bookId: string): Promise<Totals> {
@@ -111,20 +110,18 @@ type Loss = {
   rating?: number;
   note?: string;
   finishedOn?: string;
-  gaveUpOn?: string;
   /** What is reached in the entries that go with the finish day. */
   finalEntries?: string[];
 };
 
 function nameLoss(
-  { rating, note, finishedOn, gaveUpOn, finalEntries }: Loss,
+  { rating, note, finishedOn, finalEntries }: Loss,
   noteName: string,
 ) {
   const named = [
     rating !== undefined && `your rating (${rating})`,
     note !== undefined && noteName,
     finishedOn !== undefined && `the finish day (${finishedOn})`,
-    gaveUpOn !== undefined && `the day it was given up (${gaveUpOn})`,
     finalEntries !== undefined &&
       `the ${finalEntries.length > 1 ? "entries" : "entry"} at the end of the book (${finalEntries.join(", ")})`,
   ].filter((part) => part !== false);
@@ -132,7 +129,7 @@ function nameLoss(
   return named.length ? `${named.join(", ")} and ${last}` : last;
 }
 
-/** Whether there is something to ask about; a day given up alone is not. */
+/** Whether there is something to ask about. */
 const needsSay = ({ rating, note, finishedOn }: Loss) =>
   rating !== undefined || note !== undefined || finishedOn !== undefined;
 
@@ -175,14 +172,15 @@ function lossOfStatus(
   };
   if (current.status === "read") {
     if (undoFinish) {
-      return { ...reviewOf(current), finishedOn, finalEntries: finalEntries() };
+      return {
+        // Going on reading keeps it for when the book is finished.
+        ...(status === "want" && reviewOf(current)),
+        finishedOn,
+        finalEntries: finalEntries(),
+      };
     }
     // The API refuses to abandon a finished book, so nothing is at stake.
     if (status === "abandoned") return {};
-  }
-  // Wanting it starts a new read-through and the abandoned one keeps its review.
-  if (current.status === "abandoned" && !undoFinish && status === "reading") {
-    return { ...reviewOf(current), gaveUpOn: finishedOn };
   }
   const newDay =
     current.status === "read" && status === "read" && day !== finishedOn;
@@ -229,7 +227,7 @@ export const setReadingStatus = defineTool({
         .boolean()
         .default(false)
         .describe(
-          "Only with want or reading: take back that the book was marked read, with its finish day, rating and note",
+          "Only with want or reading: take back that the book was marked read, with its finish day. With want the rating and note go too; with reading they are kept, out of sight, until the book is read",
         ),
       confirmLoss: z
         .boolean()
@@ -291,11 +289,10 @@ export const setReadingStatus = defineTool({
       );
     }
 
+    // With the review kept from before a finish was undone, which shows only now.
+    const marked = state.current;
     if (rating !== undefined || note !== undefined) {
-      const seen = state.current && {
-        id: state.current.id,
-        status: state.current.status,
-      };
+      const seen = marked && { id: marked.id, status: marked.status };
       const before = loss.finishedOn
         ? ` (the finish day was ${loss.finishedOn} before)`
         : "";
@@ -315,8 +312,16 @@ export const setReadingStatus = defineTool({
       notes.push("A new read-through began; the earlier one stays.");
     }
     if (needsSay(loss)) notes.push(removed(loss));
-    if (rating !== undefined && current?.rating && rating !== current.rating) {
-      notes.push(`The rating was ${current.rating} before.`);
+    if (
+      loss.note === undefined &&
+      note !== undefined &&
+      marked?.note &&
+      note.trim() !== marked.note
+    ) {
+      notes.push(removed({ note: marked.note }));
+    }
+    if (rating !== undefined && marked?.rating && rating !== marked.rating) {
+      notes.push(`The rating was ${marked.rating} before.`);
     }
     const endedOn = current?.endedOn;
     if (current?.status === "abandoned" && endedOn) {
@@ -325,8 +330,7 @@ export const setReadingStatus = defineTool({
           `It was already abandoned on ${endedOn}; that day is unchanged.`,
         );
       }
-      const named = needsSay(loss) && loss.gaveUpOn !== undefined;
-      if ((status === "reading" || status === "read") && !named) {
+      if (status === "reading" || status === "read") {
         notes.push(`It was given up on ${endedOn} before.`);
       }
     }
@@ -351,17 +355,8 @@ const sameEntry = (a: NewEntry, b: NewEntry) =>
     ? a.time === b.time
     : clock(a.time) === clock(b.time));
 
-/**
- * Whether `entry` may replace the latest one: throws where it may not, and
- * answers the question to put first when that would lose something.
- */
-function checkCorrection(
-  current: Current,
-  latest: Entry,
-  entry: NewEntry,
-  totals: Totals,
-  confirmed: boolean,
-) {
+/** Throws where `entry` may not replace the latest one. */
+function checkCorrection(current: Current, entry: NewEntry, totals: Totals) {
   const finishedBook = current.status === "read";
   // A time is given in whole seconds, the length has more.
   const atEnd =
@@ -384,22 +379,12 @@ function checkCorrection(
       `Nothing was changed: the entry of ${later.date} (${reachedBy(later)}) would still come after this one. The person can correct older entries in the app`,
     );
   }
-  // Deleting the entry that finishing added reopens the book.
-  const review = reviewOf(current);
-  if (
-    finishedBook &&
-    !confirmed &&
-    needsSay(review) &&
-    isFinalEntry(latest, current, totals)
-  ) {
-    return asksToLose({ ...review, finishedOn: current.endedOn ?? undefined });
-  }
 }
 
 export const logProgress = defineTool({
   name: "log_progress",
   description:
-    "Records how far the person is in a book they are reading; set_reading_status with reading comes first for one they are not reading yet. A book already marked as read takes no new entry, unless they are reading it again. The last page marks the book as read; the end of an audiobook does not, so use set_reading_status with read for that. With correct: true the entry replaces their latest one, for a page or time logged wrongly. The latest is the entry with the last day and, on that day, the one furthest into the book, not the one logged last; older entries are corrected in the app. When the answer is done: false, repeat with confirmLoss: true only if the person agrees to the loss it names.",
+    "Records how far the person is in a book they are reading; set_reading_status with reading comes first for one they are not reading yet. A book already marked as read takes no new entry, unless they are reading it again. The last page marks the book as read; the end of an audiobook does not, so use set_reading_status with read for that. With correct: true the entry replaces their latest one, for a page or time logged wrongly. The latest is the entry with the last day and, on that day, the one furthest into the book, not the one logged last; older entries are corrected in the app.",
   input: z
     .strictObject({
       bookId,
@@ -434,10 +419,6 @@ export const logProgress = defineTool({
         .describe(
           "Replace the latest entry of the current read-through (the last day, and on it the one furthest into the book) with this one. It does not change the finish day of a finished book; set_reading_status does",
         ),
-      confirmLoss: z
-        .boolean()
-        .default(false)
-        .describe("The person agrees to the loss an earlier answer named"),
     })
     .refine((i) => (i.page === undefined) !== (i.time === undefined), {
       message: "Give either page or time",
@@ -494,16 +475,7 @@ export const logProgress = defineTool({
     const totals = skip ? stored : withCount;
     // There is one whenever there is an entry to correct.
     const replaced = correct && current && latest ? { current, latest } : null;
-    if (replaced) {
-      const question = checkCorrection(
-        replaced.current,
-        replaced.latest,
-        entry,
-        totals,
-        input.confirmLoss,
-      );
-      if (question) return question;
-    }
+    if (replaced) checkCorrection(replaced.current, entry, totals);
 
     // Deleting the entry that says the same, or that counts as the one that
     // finished the book, would undo what is being logged.
@@ -566,10 +538,6 @@ export const logProgress = defineTool({
       notes.push(
         `The book is being read again, no longer finished on ${endedOn}.`,
       );
-      const review = reviewOf(replaced.current);
-      if (needsSay(review)) {
-        notes.push(removed({ ...review, finishedOn: endedOn ?? undefined }));
-      }
     }
     if (current?.status !== "read" && finished(state)) {
       notes.push(

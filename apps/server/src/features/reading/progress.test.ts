@@ -240,6 +240,11 @@ describe("deleting progress", () => {
       rating: null,
       page: 120,
     });
+    await progress(book, "2026-11-04", 600);
+    expect((await state(book)).current).toMatchObject({
+      status: "read",
+      rating: 4,
+    });
   });
 
   it("keeps the status when an entry other than the final one goes", async () => {

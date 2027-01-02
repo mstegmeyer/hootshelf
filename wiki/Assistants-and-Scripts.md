@@ -12,9 +12,9 @@ own can do the same. Both sign in with an API key and act as you.
    and choose **Create**.
 3. Copy the key. It is shown only once.
 
-**Revoke** a key to end its access. A key keeps working after you change your
-password or an admin resets it, unless **Also revoke app passwords and API
-keys** is turned on there (see
+**Revoke** a key to end its access at once, which cannot be undone. A key keeps
+working after you change your password or an admin resets it, unless **Also
+revoke app passwords and API keys** is turned on there (see
 [Household members](Household-Members.md#changing-your-password)). Admins do not
 see your keys, so revoke a key you no longer use or that others may have seen.
 
@@ -76,8 +76,10 @@ settings or the links to shared wishlists.
 It comes back to you with a question when Hootshelf already has the book or a
 copy like it, when nobody is known by the name you gave, when several copies or
 loans could be meant, when no open loan of the book fits what you said, when a
-new cover would replace one, and when a change would remove a rating or a note. Correcting a last page logged by
-mistake takes the finishing back, and the assistant tells you so.
+new cover would replace one, and when a change would remove a rating, a note or the day
+you finished. Correcting a last page logged by mistake takes the finishing back,
+and the assistant tells you so; your rating and note show again once you finish
+the book.
 
 With a **Read only** key it changes nothing: it can look things up and save
 files to your computer.
@@ -111,7 +113,7 @@ use the web app there.
 
 Check what an assistant did, and correct it in the web app:
 
-- **A book added by mistake:** on its page, **Remove from library…**. For a
+- **A book added by mistake:** on its page, **Remove from library**. For a
   borrowed book, use **Delete loan** on the Loans page instead, and for one that
   is only on your reading list, **Clear status** (below). If it was also added as
   being read, **Clear status** too.
@@ -134,14 +136,14 @@ Check what an assistant did, and correct it in the web app:
   its loan; add it again with **Add a borrowed book**.
 - **A person added by mistake:** delete them under **People** on the Loans page,
   once no loan names them.
-- **Progress:** **Update progress** on the book's page lists what was logged,
-  and you can remove an entry there. On a book marked as read, take that back
-  first (next point).
+- **Progress:** **Update progress** on the book's page, in the web app the pencil
+  above the bar, lists what was logged, and you can remove an entry there. On a
+  book marked as read, take that back first (next point).
 - **A book marked as read:** **Not finished yet** in the "…" menu of the
   **Reading** card. Change a rating or note under
   **Rating, note, format and dates**.
-- **Another wrong status:** **Clear status** in the same menu. Where more than
-  the status would go, it lists that first.
+- **Another wrong status:** **Clear status** in the same menu. For ten seconds,
+  **Undo** in the card brings it back with everything that belongs to it.
 
 ## What the assistant's company sees
 

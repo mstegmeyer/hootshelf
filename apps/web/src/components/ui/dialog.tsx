@@ -1,11 +1,35 @@
 import { X } from "lucide-react";
 import { Dialog as Primitive } from "radix-ui";
-import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useContext,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
+import { pressedControl, pressedPoint } from "../../lib/pressed";
 import { Button } from "./button";
+import { leaves } from "./leaves";
 
-export const Dialog = Primitive.Root;
+const OpenContext = createContext(false);
+
+export function Dialog({
+  open,
+  ...props
+}: ComponentProps<typeof Primitive.Root> & { open: boolean }) {
+  return (
+    <OpenContext value={open}>
+      <Primitive.Root open={open} {...props} />
+    </OpenContext>
+  );
+}
+
 export const DialogTrigger = Primitive.Trigger;
 export const DialogClose = Primitive.Close;
 
@@ -15,7 +39,7 @@ const layouts = {
   center: "",
   /** At phone width, a sheet at the bottom of the screen. */
   sheet:
-    "max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:max-h-[calc(100dvh-max(48px,env(safe-area-inset-top)+16px))] max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-b-none max-md:px-5 max-md:pb-[max(32px,env(safe-area-inset-bottom))]",
+    "max-md:animate-sheet-in max-md:data-leaving:animate-sheet-out max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:max-h-[calc(100dvh-max(48px,env(safe-area-inset-top)+16px))] max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-b-none max-md:px-5 max-md:pb-[max(32px,env(safe-area-inset-bottom))]",
   /**
    * At phone width, the whole screen. The status bar's strip is a border: it
    * lies outside the scrolling area, so nothing scrolls underneath.
@@ -23,6 +47,28 @@ const layouts = {
   screen:
     "max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-surface max-sm:border-t-[length:env(safe-area-inset-top)] max-sm:px-4 max-sm:pb-[max(24px,env(safe-area-inset-bottom))]",
 };
+
+/**
+ * Lets a window grow from what was pressed, and go back there. The point is
+ * counted from the middle of the window, which is the middle of the screen: it
+ * stays the same when the window's height changes.
+ */
+function growFromPressed(window: HTMLElement | null) {
+  const from = pressedPoint();
+  if (window && from) {
+    window.style.transformOrigin = `calc(50% + ${from.x - innerWidth / 2}px) calc(50% + ${from.y - innerHeight / 2}px)`;
+  }
+  return leaves(window);
+}
+
+/** Not a menu's row that has gone, nor a button of a window that is leaving. */
+const canTakeFocus = (
+  element: Element | null | undefined,
+): element is HTMLElement =>
+  element instanceof HTMLElement &&
+  element !== document.body &&
+  element.isConnected &&
+  !element.closest("[inert]");
 
 export function DialogContent({
   title,
@@ -73,18 +119,33 @@ export function DialogContent({
   const keep = useRef<HTMLButtonElement>(null);
   const discardText = useId();
   const discarding = useRef(false);
-  const opener = useRef<Element | null>(null);
+  const opener = useRef<{ focused: Element | null; pressed: Element | null }>({
+    focused: null,
+    pressed: null,
+  });
+  // Always the same, else `leaves` would run at every render.
+  const attach = useCallback((window: HTMLElement | null) => {
+    opener.current = { focused: null, pressed: pressedControl() };
+    return growFromPressed(window);
+  }, []);
   const [confirming, setConfirming] = useState(false);
+  const isOpen = useContext(OpenContext);
   const discard = () => {
     discarding.current = true;
     setConfirming(false);
     closeButton.current?.click();
     discarding.current = false;
   };
+  // Radix would draw it once more before it goes, with what is emptied by then.
+  if (!isOpen) return null;
   return (
     <Primitive.Portal>
-      <Primitive.Overlay className="fixed inset-0 z-50 bg-scrim/40" />
+      <Primitive.Overlay
+        ref={leaves}
+        className="fixed inset-0 z-50 animate-scrim-in bg-scrim/40 data-leaving:animate-scrim-out"
+      />
       <Primitive.Content
+        ref={attach}
         aria-describedby={describedBy}
         onEscapeKeyDown={(event) => {
           const target = event.target;
@@ -125,38 +186,29 @@ export function DialogContent({
         onFocusOutside={(event) => {
           if (dirty) event.preventDefault();
         }}
+        // Not called when a field with `autoFocus` has the focus already.
         onOpenAutoFocus={(event) => {
-          opener.current = document.activeElement;
+          const focused = document.activeElement;
+          const { pressed } = opener.current;
+          // Safari focuses not the button that is clicked, but the page around it.
+          const isAround = pressed && focused?.contains(pressed);
+          opener.current.focused = isAround ? pressed : focused;
           if (!initialFocus?.current) return;
           event.preventDefault();
           initialFocus.current.focus();
         }}
         onCloseAutoFocus={(event) => {
-          const made = closeFocus?.();
-          if (made) {
-            opener.current = null;
-            event.preventDefault();
-            made.focus();
-            return;
-          }
-          // Radix gives focus back to whatever had it before the dialog
-          // opened, which is the body when nothing did.
-          const from = opener.current;
-          opener.current = null;
-          if (
-            from instanceof HTMLElement &&
-            from !== document.body &&
-            from.isConnected
-          ) {
-            return;
-          }
-          const target = returnFocus?.();
+          // Radix gives the focus back only to a `DialogTrigger`.
+          const { focused, pressed } = opener.current;
+          const target =
+            closeFocus?.() ??
+            [focused, returnFocus?.(), pressed].find(canTakeFocus);
           if (!target) return;
           event.preventDefault();
           target.focus();
         }}
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2*max(16px,env(safe-area-inset-top),env(safe-area-inset-bottom)))] w-[calc(100vw-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-2xl bg-surface px-6 py-6 sm:px-8 sm:py-7",
+          "fixed top-1/2 left-1/2 z-50 flex animate-window-in data-leaving:animate-window-out max-h-[calc(100dvh-2*max(16px,env(safe-area-inset-top),env(safe-area-inset-bottom)))] w-[calc(100vw-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-2xl bg-surface px-6 py-6 sm:px-8 sm:py-7",
           layouts[layout],
           className,
         )}

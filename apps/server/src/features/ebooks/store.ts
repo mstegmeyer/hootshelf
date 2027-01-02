@@ -20,6 +20,7 @@ import { getFilePatterns } from "../file-patterns/service.ts";
 import {
   assertFormatFree,
   assertNotInLibrary,
+  type Expected,
   type FileFormat,
   findFile,
   hashFile,
@@ -552,20 +553,21 @@ export function writeIntoEpub(
 
 /**
  * Deletes the e-book file from disk, unless the file there is another book's
- * by now, then its row. With `createdAt`, a file that was replaced since then,
- * even while this waited its turn, stays. Whether it was deleted.
+ * by now, then its row. A file that is not as expected, even if it changed
+ * while this waited its turn, stays. Whether it was deleted.
  */
 export function removeEbook(
   db: Db,
   ebookDir: string,
   bookId: string,
   fileId: string,
-  createdAt?: number,
+  { createdAt, missing }: Expected = {},
 ) {
   return inTurn(bookId, async () => {
     const file = findFile(db, bookId, fileId);
     if (createdAt !== undefined && file.createdAt !== createdAt) return false;
     await undoLeftOver(db, ebookDir, file.id);
+    if (missing && existsSync(join(ebookDir, file.path))) return false;
     if (!isOfAnother(db, ebookDir, file)) {
       await rm(join(ebookDir, file.path), { force: true });
     }

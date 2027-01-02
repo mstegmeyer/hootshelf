@@ -7,7 +7,7 @@ import { Button } from "../../components/ui/button";
 import type { LibraryFilters } from "../library/search";
 import { LineHits } from "./line-hits";
 import { LineSearchDialog } from "./line-search-dialog";
-import { linesQuery } from "./queries";
+import { linesQuery, useKeptHits } from "./queries";
 
 const shown = 3;
 
@@ -27,7 +27,9 @@ function Lines({ q, filters }: { q: string; filters: LibraryFilters }) {
   const headingId = useId();
   const [all, setAll] = useState(false);
   const { data, error, refetch } = useQuery(linesQuery(q, shown, { filters }));
-  if (data ? data.items.length === 0 : !error) return null;
+  const keptHits = useKeptHits();
+  const hits = keptHits(data?.items ?? []);
+  if (data ? hits.length === 0 : !error) return null;
   return (
     <section
       aria-labelledby={headingId}
@@ -37,7 +39,7 @@ function Lines({ q, filters }: { q: string; filters: LibraryFilters }) {
         {t("inAudiobooks")}
       </h2>
       {data ? (
-        <LineHits hits={data.items} />
+        <LineHits hits={hits} />
       ) : (
         error && <QueryError error={error} onRetry={() => void refetch()} />
       )}

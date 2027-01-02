@@ -1,8 +1,8 @@
 // The Library and Book screens' answers from the local copy, equal to what
-// GET /books, /books/facets, /books/suggestions, /books/summary and
-// /books/{id} answer for the same data. The queries are the server's own,
-// from packages/queries; the parity tests in library.test.ts compare the
-// answers.
+// GET /books, /books/facets, /books/shelves, /books/suggestions,
+// /books/summary and /books/{id} answer for the same data. The queries are the
+// server's own, from packages/queries; the parity tests in library.test.ts
+// compare the answers.
 
 import * as queries from "@hootshelf/queries";
 import { eq } from "drizzle-orm";
@@ -32,6 +32,10 @@ type LibraryPage = InferResponseType<Api["books"]["$get"], 200>;
 export type LibraryItem = LibraryPage["items"][number];
 export type LibraryFacets = InferResponseType<
   Api["books"]["facets"]["$get"],
+  200
+>;
+export type LibraryShelves = InferResponseType<
+  Api["books"]["shelves"]["$get"],
   200
 >;
 export type BookSuggestions = InferResponseType<
@@ -71,6 +75,13 @@ export const libraryFacets = (
   userId: string,
   query: LibraryQuery = {},
 ): LibraryFacets => queries.libraryFacets(db, source, userId, query);
+
+/** As `GET /books/shelves`: where every copy of the matching books stands. */
+export const libraryShelves = (
+  db: LocalDb,
+  userId: string,
+  query: LibraryQuery = {},
+): LibraryShelves => queries.libraryShelves(db, source, userId, query);
 
 /** As `GET /books/languages`: the books' languages. */
 export const listLanguages = (db: LocalDb) => queries.listLanguages(db, source);

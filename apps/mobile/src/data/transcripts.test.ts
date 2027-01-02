@@ -59,7 +59,7 @@ async function setup() {
         transcript.lines.$post({ param, json: { createdAt, from, to, lines } }),
       );
     },
-    removeTranscript: () => transcript.$delete({ param }),
+    removeTranscript: () => transcript.$delete({ param, query: {} }),
   };
 }
 

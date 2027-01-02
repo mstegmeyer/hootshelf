@@ -391,6 +391,18 @@ describe("the books behind the other bars", () => {
         }
       }
     }
+    expect(
+      finishedIn(db, { year: 2026 })?.items.map(({ user, rating }) => [
+        user.id,
+        rating,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        [admin.id, 5],
+        [admin.id, null],
+        [member.id, 2],
+      ]),
+    );
     expect(finishedUndated(db, "unknown")).toBeNull();
     expect(
       readInMonth(db, {
@@ -488,6 +500,19 @@ describe("statistics parity with listening time", () => {
       36_000_000, 10_800_000, 3_400_000, 18_000_000,
     ]);
     expect(mine?.timeListened).toBe(68_200_000);
+    expect(
+      mine?.listened.map(({ book, status, startedOn, endedOn, time }) => [
+        book.title,
+        status,
+        startedOn,
+        endedOn,
+        time,
+      ]),
+    ).toEqual([
+      ["Audio Only", "read", "2026-02-01", "2026-02-10", 36_000_000],
+      ["Late Audio", "read", null, "2026-05-10", 18_000_000],
+      ["Both Totals", "reading", "2026-03-01", null, 14_200_000],
+    ]);
   });
 });
 
@@ -518,6 +543,12 @@ describe("statistics at the size of a real household", () => {
       (db: LocalDb) => readInMonth(db, { year: 2026, month: 6, unit: "pages" }),
       (db: LocalDb) => listMembers(db),
     ];
+    let listened = 0;
+    large((db) => {
+      listened =
+        statistics(db, undefined, 2026, "2026-11-23")?.listened.length ?? 0;
+    });
+    expect(listened).toBe(400);
     for (const query of queries) {
       const many = large(query);
       expect(many.statements).toBe(small(query).statements);

@@ -1,6 +1,12 @@
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import type {
+  Query,
+  QueryClient,
+  QueryFilters,
+  QueryKey,
+} from "@tanstack/react-query";
 import type { LibraryFilters } from "../features/library/search";
 import type { LoanList } from "../features/loans/queries";
+import { isNotFoundError } from "./query-client";
 
 /**
  * Every TanStack Query key in the web app. Each feature owns a root key
@@ -220,10 +226,12 @@ export const invalidations = {
     queryKeys.library.all,
     queryKeys.books.all,
   ],
-  /** A contact was added or renamed. */
+  /** A contact was added, renamed or deleted. */
   contacts: [queryKeys.contacts.all, queryKeys.loans.all],
   /** A transcript was uploaded or removed. */
   transcripts: [queryKeys.files.all, queryKeys.library.all],
+  /** One's own link to the wishlist was switched off. */
+  wishlistLink: [queryKeys.reading.wishlistLink()],
   /** A yearly reading goal was set, changed or removed. */
   statistics: [queryKeys.statistics.all],
 } as const satisfies Record<string, readonly QueryKey[]>;
@@ -240,3 +248,64 @@ export const invalidate = (
       queryClient.invalidateQueries({ queryKey }),
     ),
   );
+
+/**
+ * Whether old data waits for an answer. After a 404 there is nothing to wait
+ * for, and what is switched off does not ask.
+ */
+const isOutOfDate = (query: Query) =>
+  query.state.data !== undefined &&
+  query.state.isInvalidated &&
+  !isNotFoundError(query.state.error) &&
+  !query.isDisabled();
+
+/**
+ * Resolves once nothing of `filters` is out of date, and at the latest with
+ * the next answer: what fails for good must not hold up the rest for ever.
+ */
+const upToDate = (queryClient: QueryClient, filters: QueryFilters) =>
+  new Promise<void>((resolve) => {
+    const cache = queryClient.getQueryCache();
+    const cached = () => cache.findAll(filters);
+    if (!cached().some(isOutOfDate)) {
+      resolve();
+      return;
+    }
+    const unsubscribe = cache.subscribe((event) => {
+      const isAnswer =
+        event.type === "updated" &&
+        event.action.type === "success" &&
+        cached().includes(event.query);
+      if (!isAnswer && cached().some(isOutOfDate)) return;
+      unsubscribe();
+      resolve();
+    });
+  });
+
+/**
+ * `invalidate` after a held deletion, which may be sent when the thing's own
+ * `list` is no longer on the screen. Fetches that list too, or it would show
+ * the thing for a moment on the way back, and is not over before it is there:
+ * without a connection that can take a while, and the thing stays away.
+ *
+ * A page that goes with the thing has to be left in `send`: its own list
+ * answers 404 then, which ends the wait, and the page would show the thing or
+ * an error for a moment.
+ *
+ * Every cached list under the key is fetched, so pass a narrow one: all of
+ * `queryKeys.library.all` would be each filter and suggestion used so far. The
+ * library without filters is such a key as well, unless it is `exact`.
+ */
+export async function invalidateHeld(
+  queryClient: QueryClient,
+  group: InvalidationGroup,
+  list: QueryKey,
+  { exact = false } = {},
+) {
+  const filters = { queryKey: list, exact };
+  await Promise.all([
+    invalidate(queryClient, group),
+    queryClient.refetchQueries({ ...filters, type: "inactive" }),
+  ]);
+  await upToDate(queryClient, filters);
+}

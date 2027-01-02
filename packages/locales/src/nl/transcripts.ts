@@ -16,9 +16,8 @@ export default {
     "Het staat alleen in de database van Hootshelf: naast de audio heeft een ander bestand al de naam die het nodig heeft, of er kan niet in de map worden geschreven.",
   download: "Downloaden (VTT)",
   remove: "Verwijderen",
-  removeTitle: "Het transcript verwijderen?",
-  removeText:
-    "Niemand kan dan nog een zin in dit luisterboek zoeken of meelezen. Het luisterboek blijft.",
+  removed: "Transcript verwijderd",
+  transcriptOf: "Transcript van “{{title}}”",
   chosen: "Klopt dit?",
   wholeBook: "Hele luisterboek",
   lines_one: "{{formatted}} regel",

@@ -31,7 +31,7 @@ import { FormatIcon } from "../books/format-icon";
 import { useSortedGenres } from "../genres/queries";
 import { PlaceList } from "../locations/place-list";
 import { type LocationNode, locationsQuery } from "../locations/queries";
-import { seriesQuery } from "../series/queries";
+import { useSeries } from "../series/queries";
 import { facetsQuery } from "./queries";
 import {
   formats,
@@ -80,7 +80,7 @@ function useFilters(filters: LibraryFilters): Filter[] {
     placeholderData: keepPreviousData,
   });
   const { data: locations = [] } = useQuery(locationsQuery);
-  const { data: allSeries = [] } = useQuery(seriesQuery);
+  const allSeries = useSeries();
   const genres = useSortedGenres();
   const { i18n } = useTranslation();
 

@@ -1,10 +1,11 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Outlet,
   useMatch,
   useNavigate,
   useSearch,
 } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
@@ -15,6 +16,7 @@ import { useStartOffer } from "../../features/reading/start-bar";
 import { TranscriberLine } from "../../features/transcripts/transcriber-line";
 import { TranscriberProvider } from "../../features/transcripts/transcriber-provider";
 import { cn } from "../../lib/cn";
+import { createHeldDeletions, HeldContext } from "../../lib/held";
 import { ToastProvider, ToastViewport } from "../ui/toast";
 import { keyPressOf, searchFieldId, shortcutFor } from "./shortcuts";
 import { Sidebar } from "./sidebar";
@@ -24,15 +26,53 @@ export function AppShell() {
   return (
     <PlayerProvider>
       <ToastProvider>
-        <TranscriberProvider>
-          <ReviewProvider>
-            <FormatQuestionProvider>
-              <Shell />
-            </FormatQuestionProvider>
-          </ReviewProvider>
-        </TranscriberProvider>
+        <HeldProvider>
+          <TranscriberProvider>
+            <ReviewProvider>
+              <FormatQuestionProvider>
+                <Shell />
+              </FormatQuestionProvider>
+            </ReviewProvider>
+          </TranscriberProvider>
+        </HeldProvider>
       </ToastProvider>
     </PlayerProvider>
+  );
+}
+
+/** Keeps the deletions that wait while the pages inside change. */
+function HeldProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const [announced, setAnnounced] = useState<{ id: number; text: string }>();
+  const [deletions] = useState(() => ({
+    ...createHeldDeletions(queryClient),
+    announce: (text: string) =>
+      setAnnounced((last) => ({ id: (last?.id ?? 0) + 1, text })),
+  }));
+  useEffect(() => {
+    const leave = () => void deletions.flush({ leaving: true });
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      // Not later, when somebody else may have signed in.
+      leave();
+    };
+  }, [deletions]);
+  useEffect(() => {
+    if (!announced) return;
+    // Read by then, and not to be found at the end of the page later.
+    const timer = setTimeout(setAnnounced, 1000, undefined);
+    return () => clearTimeout(timer);
+  }, [announced]);
+  return (
+    <HeldContext value={deletions}>
+      {children}
+      {/* Always there: one that comes together with its text is often not read. */}
+      <p aria-live="polite" className="sr-only">
+        {/* A new element each time, or the same text again would be silent. */}
+        <span key={announced?.id}>{announced?.text}</span>
+      </p>
+    </HeldContext>
   );
 }
 
@@ -148,7 +188,9 @@ function Shell() {
               ? "bottom-[calc(223px+max(env(safe-area-inset-bottom),8px))] md:bottom-[182px]"
               : "bottom-[calc(113px+max(env(safe-area-inset-bottom),8px))] md:bottom-[72px]",
           "md:in-[body:has([data-read-along])]:mb-read-along",
-          "max-md:in-[body:has([role=dialog])]:top-[env(safe-area-inset-top)] max-md:in-[body:has([role=dialog])]:bottom-auto",
+          // Above it in the longest language, or "Undo" would cover "Remove".
+          "in-[body:has([data-selection-bar])]:mb-36",
+          "max-md:in-[body:has([role=dialog])]:top-[env(safe-area-inset-top)] max-md:in-[body:has([role=dialog])]:bottom-auto max-md:in-[body:has([role=dialog])]:items-start",
         )}
       />
       <AddBookDialog

@@ -1,5 +1,4 @@
-import type { Dirent } from "node:fs";
-import { lstat, readdir, readFile, rm, rmdir, stat } from "node:fs/promises";
+import { lstat, readFile, rm, rmdir, stat } from "node:fs/promises";
 import { extname, join, posix } from "node:path";
 import { isCertainMatch, sharesMainTitle } from "@hootshelf/core";
 import { ApiError, type ErrorCode, fsErrorCode } from "../../api/errors.ts";
@@ -29,6 +28,7 @@ import {
   assertNotInLibrary,
   bookWithFile,
 } from "../files/common.ts";
+import { type ListFolder, listFolder } from "../files/listing.ts";
 import { isSameFolder } from "../files/names.ts";
 import type { WantedDetails } from "../metadata/find.ts";
 import { genreIdOf } from "../metadata/guesses.ts";
@@ -87,10 +87,12 @@ const pathIn = (folder: string, name: string) =>
  * in it. Hidden entries are left out; null for a folder that holds audio
  * files, which is an audiobook's, with everything below it.
  */
-async function readFolder(importDir: string, folder: string) {
-  const entries = await readdir(join(importDir, folder), {
-    withFileTypes: true,
-  }).catch(() => [] as Dirent[]);
+async function readFolder(
+  importDir: string,
+  folder: string,
+  list = listFolder,
+) {
+  const entries = await list(join(importDir, folder));
   const visible = entries.filter((entry) => !isHidden(entry.name));
   const files = visible
     .filter((entry) => entry.isFile())
@@ -141,9 +143,10 @@ async function readFolder(importDir: string, folder: string) {
 async function* groupsAfter(
   importDir: string,
   after: string,
+  list: ListFolder,
   folder = "",
 ): AsyncGenerator<BatchGroup> {
-  const held = await readFolder(importDir, folder);
+  const held = await readFolder(importDir, folder, list);
   if (!held) return;
   // The keys below a subfolder start with its path and a slash, which gives
   // them their place among the folder's own.
@@ -155,23 +158,25 @@ async function* groupsAfter(
     if (entry.group) {
       if (entry.start > after) yield entry.group;
     } else if (entry.start > after || after.startsWith(entry.start)) {
-      yield* groupsAfter(importDir, after, entry.path);
+      yield* groupsAfter(importDir, after, list, entry.path);
     }
   }
 }
 
 /** The groups of both import folders, or of the one that they are. */
-async function* allGroupsAfter(
+export async function* allGroupsAfter(
   paths: ImportDirs,
   after: string,
+  list = listFolder,
 ): AsyncGenerator<BatchGroup> {
   if (!isInAudiobookFolder(after)) {
-    yield* groupsAfter(paths.ebookImportDir, after);
+    yield* groupsAfter(paths.ebookImportDir, after, list);
   }
   if (isSameFolder(paths.ebookImportDir, paths.importDir)) return;
   const inAudiobookFolder = groupsAfter(
     paths.importDir,
     isInAudiobookFolder(after) ? withoutPrefix(after) : "",
+    list,
   );
   for await (const group of inAudiobookFolder) {
     yield { ...group, key: audiobookPrefix + group.key };

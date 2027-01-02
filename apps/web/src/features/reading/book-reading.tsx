@@ -1,4 +1,5 @@
 import {
+  actionTimes,
   audiobookOnly,
   firstLine,
   fromIsoDate,
@@ -7,7 +8,6 @@ import {
   undoFinish,
 } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import {
   Bookmark,
@@ -16,16 +16,16 @@ import {
   CircleStop,
   MoreHorizontal,
 } from "lucide-react";
-import { type ReactNode, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-} from "../../components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,20 +33,32 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { FormError } from "../../components/ui/field";
+import { HeldRow } from "../../components/ui/held-row";
 import { Segmented } from "../../components/ui/segmented";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
+import { useHeld } from "../../lib/held";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { coverColor } from "../books/book-cover";
 import type { BookDetail } from "../books/queries";
 import { StatusLine } from "../books/status-line";
 import { BuyLink } from "./buy-link";
+import {
+  clearingKey,
+  type Seen,
+  statusKey,
+  useClearStatus,
+  useDropClearing,
+  useHoldClearing,
+  useIsCleared,
+} from "./clear-status";
+import { CurrentPlace } from "./current-place";
 import { DateDialog } from "./date-dialog";
 import { EditButton } from "./edit-button";
+import { keepMoves } from "./open-moves";
 import { ProgressBar } from "./progress-bar";
-import { ProgressDialog } from "./progress-dialog";
 import {
   type CurrentReading,
   householdQuery,
@@ -57,6 +69,7 @@ import {
 import { type ReachedTranslate, reachedText } from "./reached-text";
 import { Stars, YourReview } from "./review";
 import { useFinish } from "./use-finish";
+import { useLogged } from "./use-logged";
 
 const statuses = ["want", "reading", "read", "abandoned"] as const;
 type Status = (typeof statuses)[number];
@@ -72,84 +85,125 @@ const cardTitle =
   "font-semibold text-ink-muted text-xs uppercase leading-[18px] tracking-[0.06em] md:leading-4";
 
 /** The "Reading" card of the book page. */
-export function YourReading({
-  book,
-  canOpen,
-}: {
-  book: BookDetail;
-  /** The header has a Read or Listen button, which stays the only filled one. */
-  canOpen: boolean;
-}) {
+export function YourReading({ book }: { book: BookDetail }) {
   const { t } = useTranslation(["reading", "reader"]);
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const toast = useToast();
   const { data, error, refetch } = useQuery(myReadingQuery(book.id));
   const current = data?.current ?? null;
   const param = { bookId: book.id };
 
-  const clearStatus = async () => {
-    const { bookKept } = await unwrap(
-      api.reading.books[":bookId"].$delete({ param }),
-    );
-    if (!bookKept) await navigate({ to: "/reading", replace: true });
-  };
-  const putStatus = (status: Exclude<Status, "read">) =>
+  const clearStatus = useClearStatus();
+  const holdClearing = useHoldClearing(book);
+  const dropClearing = useDropClearing();
+  const isCleared = useIsCleared()(current);
+  // The one that was cleared is another one by now, or was set again.
+  const isOutdated =
+    useHeld().has(clearingKey(book.id)) && current !== null && !isCleared;
+  useEffect(() => {
+    if (isOutdated) dropClearing(book.id);
+  }, [isOutdated, dropClearing, book.id]);
+  const menu = useRef<HTMLButtonElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+
+  const putStatus = (status: Exclude<Status, "read">, ifCurrent?: Seen) =>
     unwrap(
       api.reading.books[":bookId"].$put({
         param,
-        json: { status, date: todayIso() },
+        json: { status, date: todayIso(), ifCurrent },
       }),
     );
+
+  const putStartDate = (date: string | null) =>
+    unwrap(
+      api.reading.books[":bookId"]["start-date"].$put({
+        param,
+        json: { date },
+      }),
+    );
+
+  /**
+   * Turns the read-through that was seen into `status`, as if it had never
+   * been the other one: `putStatus` alone could start a new one beside it.
+   * For whoever clears a status and then picks another, and for an undo.
+   */
+  const correctStatus = async (
+    { id, status: seen, startedOn }: Seen & Pick<CurrentReading, "startedOn">,
+    status: Exclude<Status, "read">,
+  ) => {
+    const isBeingRead: Seen = { id, status: "reading" };
+    if (seen === "read") {
+      const reopened = await unwrap(
+        api.reading.books[":bookId"].reopen.$post({
+          param,
+          json: {
+            status: status === "want" ? "want" : "reading",
+            ifCurrent: { id, status: seen },
+          },
+        }),
+      );
+      if (status === "abandoned") return putStatus(status, isBeingRead);
+      return status === "reading" && startedOn === null
+        ? putStartDate(todayIso())
+        : reopened;
+    }
+    if (seen === "abandoned" && status === "want") {
+      await putStatus("reading", { id, status: seen });
+      const wanted = await putStatus(status, isBeingRead);
+      // Being read in between gave it today's.
+      return startedOn === null ? putStartDate(null) : wanted;
+    }
+    return putStatus(status, { id, status: seen });
+  };
 
   /** Offers to take back giving up the book, as finishing one does. */
   const offerUndoAbandon = (
     before: Pick<CurrentReading, "status"> | null,
-    abandonedId: string | undefined,
+    abandoned: CurrentReading | null,
   ) => {
     const plan = undoFinish(before);
-    if (!plan || !abandonedId) return;
+    if (!plan || !abandoned) return;
     toast({
       message: t("abandonedToast.marked", { title: book.title }),
-      actions: [
-        {
-          label: t("finishedToast.undo"),
-          onClick: () =>
-            void (async () => {
-              try {
-                if (plan.kind === "reopen") {
-                  await unwrap(
-                    api.reading.books[":bookId"].$put({
-                      param,
-                      json: {
-                        status: plan.status,
-                        date: todayIso(),
-                        ifCurrent: { id: abandonedId, status: "abandoned" },
-                      },
-                    }),
-                  );
-                } else {
-                  await clearStatus();
-                }
-              } catch (error) {
-                toast({ message: errorMessage(error as Error) });
+      undo: {
+        ms: actionTimes.undo,
+        onClick: () =>
+          void (async () => {
+            dropClearing(book.id);
+            try {
+              if (plan.kind === "reopen") {
+                await correctStatus(abandoned, plan.status);
+              } else {
+                await clearStatus(book.id, abandoned);
               }
-              await refreshReading(queryClient);
-            })(),
-        },
-      ],
+            } catch (error) {
+              toast({ message: errorMessage(error as Error), tone: "error" });
+            }
+            await refreshReading(queryClient);
+          })(),
+      },
     });
   };
 
   const change = useMutation({
-    mutationFn: async (status: Exclude<Status, "read"> | null) => {
-      if (status === null) return void (await clearStatus());
+    mutationFn: async ({
+      status,
+      cleared,
+    }: {
+      status: Exclude<Status, "read">;
+      cleared: CurrentReading | null;
+    }) => {
       const before = current;
-      const state = await putStatus(status);
-      if (status === "abandoned") offerUndoAbandon(before, state.current?.id);
+      await keepMoves(book.id);
+      const state = await (cleared
+        ? correctStatus(cleared, status)
+        : putStatus(status));
+      if (status === "abandoned") offerUndoAbandon(before, state.current);
     },
     onSuccess: () => refreshReading(queryClient),
+    // Half of a correction may have been saved.
+    onError: () => void refreshReading(queryClient),
   });
   const finish = useFinish();
   const [isFinishedPressed, setIsFinishedPressed] = useState(false);
@@ -161,32 +215,42 @@ export function YourReading({
   // A second change waits for nothing to be saving; the controls stay enabled
   // so that the keyboard focus stays on them.
   const choose = (status: Status, byFinished = false) => {
-    if (pending || status === current?.status) return;
+    if (pending) return;
+    // The clearing goes, unless it is being sent, which is waited for as well.
+    if (isCleared && !dropClearing(book.id)) return;
+    if (status === current?.status) return;
     setIsFinishedPressed(byFinished);
     if (status === "read") {
       change.reset();
       finish.mutate({ book, before: current });
     } else {
       finish.reset();
-      change.mutate(status);
+      change.mutate({ status, cleared: isCleared ? current : null });
     }
   };
 
+  const shown = isCleared ? null : current;
   return (
     <section
       aria-labelledby="your-reading-title"
       className="flex flex-col gap-2 md:gap-4 md:rounded-xl md:border md:border-border md:bg-surface md:p-5"
     >
       <div className="flex min-h-11 items-center justify-between gap-3 md:min-h-7">
-        <h2 id="your-reading-title" className={cardTitle}>
+        <h2
+          ref={title}
+          id="your-reading-title"
+          tabIndex={-1}
+          className={cardTitle}
+        >
           {t("book.title")}
         </h2>
-        {current && (
+        {shown && (
           <StatusMenu
-            current={current}
+            trigger={menu}
+            current={shown}
             book={book}
             onClear={() => {
-              if (!pending) change.mutate(null);
+              if (!pending) holdClearing(shown);
             }}
           />
         )}
@@ -204,16 +268,16 @@ export function YourReading({
               <>
                 <Icon aria-hidden className="size-[18px] shrink-0" />
                 <span className="min-w-0">
-                  {status === "reading" && current?.status === "read"
+                  {status === "reading" && shown?.status === "read"
                     ? t("reader:readAgain")
                     : t(`statuses.${status}`)}
                 </span>
               </>
             ),
-            disabled: status === "abandoned" && current?.status === "read",
+            disabled: status === "abandoned" && shown?.status === "read",
           };
         })}
-        value={current?.status}
+        value={shown?.status}
         onChange={choose}
       />
       <FormError>
@@ -224,11 +288,17 @@ export function YourReading({
             : undefined}
       </FormError>
       {current && (
-        <div className="mt-1 flex flex-col gap-2 rounded-xl border border-border bg-surface px-3.5 py-3 md:mt-0 md:gap-4 md:border-0 md:bg-transparent md:p-0">
+        <HeldRow
+          as="div"
+          held={statusKey(current)}
+          label={t("book.cleared")}
+          // Not one of the statuses, which the next Enter would set.
+          focusAfter={() => menu.current ?? title.current}
+          className="mt-1 flex flex-col gap-2 rounded-xl border border-border bg-surface px-3.5 py-3 md:mt-0 md:gap-4 md:border-0 md:bg-transparent md:p-0"
+        >
           <StatusBody
             book={book}
             current={current}
-            canOpen={canOpen}
             finish={
               <Button
                 variant="secondary"
@@ -236,7 +306,7 @@ export function YourReading({
                 pending={finish.isPending && isFinishedPressed}
                 blocked={pending}
                 onClick={() => choose("read", true)}
-                className="h-[38px] flex-[1_1_100px]"
+                className="h-[38px]"
               >
                 {t("book.finished")}
               </Button>
@@ -244,171 +314,56 @@ export function YourReading({
           />
           {data.onWishlist && <BuyLink book={book} />}
           <History earlier={data.earlier} />
-        </div>
+        </HeldRow>
       )}
     </section>
   );
 }
 
-/**
- * The rarely needed changes to the status. Each asks first when it would lose
- * more than a plain status.
- */
+/** The rarely needed changes to the status, all of which can be undone. */
 function StatusMenu({
+  trigger,
   current,
   book,
   onClear,
 }: {
+  trigger: RefObject<HTMLButtonElement | null>;
   current: CurrentReading;
   book: BookDetail;
   onClear: () => void;
 }) {
   const { t } = useTranslation("reading");
-  const format = useFormat();
   const reopen = useReopen(book, current);
-  const [asking, setAsking] = useState<"reopen" | "clear">();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const date = (value: string) => format.date(fromIsoDate(value));
-  const place = reachedText(
-    { ...current, pageCount: book.pageCount, duration: book.duration },
-    placeTranslate(t),
-  );
-  const clearLoses =
-    place !== null ||
-    current.startedOn !== null ||
-    current.status === "read" ||
-    current.status === "abandoned";
-  const removed = [
-    t("book.clearStatus", { status: t(`statuses.${current.status}`) }),
-    current.startedOn && t("book.started", { date: date(current.startedOn) }),
-    place !== null && t("book.clearReached", { place }),
-    current.status === "read" &&
-      (current.endedOn
-        ? t("book.finishedOn", { date: date(current.endedOn) })
-        : t("book.finishedUndated")),
-    current.status === "abandoned" &&
-      current.endedOn &&
-      t("book.stoppedOn", { date: date(current.endedOn) }),
-  ].filter((item) => typeof item === "string");
-
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          ref={trigger}
-          aria-label={t("book.more")}
-          className="-mr-2 flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-9"
-        >
-          <MoreHorizontal aria-hidden size={18} />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {current.status === "read" && (
-            <DropdownMenuItem
-              onSelect={() =>
-                losesReview(current) ? setAsking("reopen") : reopen()
-              }
-            >
-              {t("book.notFinished")}
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem
-            onSelect={() => (clearLoses ? setAsking("clear") : onClear())}
-          >
-            {t("book.clear")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {asking === "reopen" && (
-        <ConfirmDialog
-          title={t("book.notFinishedTitle")}
-          confirm={t("book.notFinished")}
-          onConfirm={reopen}
-          onClose={() => setAsking(undefined)}
-          closeFocus={() => trigger.current}
-        >
-          <p>{t("book.notFinishedText")}</p>
-        </ConfirmDialog>
-      )}
-      {asking === "clear" && (
-        <ConfirmDialog
-          title={t("book.clearTitle")}
-          confirm={t("book.clear")}
-          onConfirm={onClear}
-          onClose={() => setAsking(undefined)}
-          closeFocus={() => trigger.current}
-        >
-          <p>{t("book.clearText")}</p>
-          <ul className="list-disc pl-5">
-            {removed.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </ConfirmDialog>
-      )}
-    </>
-  );
-}
-
-function ConfirmDialog({
-  title,
-  confirm,
-  onConfirm,
-  onClose,
-  closeFocus,
-  children,
-}: {
-  title: string;
-  confirm: string;
-  onConfirm: () => void;
-  onClose: () => void;
-  /** The menu item that opened the dialog is gone when it closes. */
-  closeFocus: () => HTMLElement | null;
-  children: ReactNode;
-}) {
-  const { t } = useTranslation("common");
-  const cancel = useRef<HTMLButtonElement>(null);
-  const textId = useId();
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        title={title}
-        describedBy={textId}
-        initialFocus={cancel}
-        closeFocus={closeFocus}
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        ref={trigger}
+        aria-label={t("book.more")}
+        className="-mr-2 flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-9"
       >
-        <div id={textId} className="flex flex-col gap-2 text-sm">
-          {children}
-        </div>
-        <DialogFooter>
-          <Button
-            variant="dangerSolid"
-            onClick={() => {
-              onClose();
-              onConfirm();
-            }}
-          >
-            {confirm}
-          </Button>
-          <DialogClose asChild>
-            <Button ref={cancel} variant="secondary">
-              {t("form.cancel")}
-            </Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <MoreHorizontal aria-hidden size={18} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {current.status === "read" && (
+          <DropdownMenuItem onSelect={reopen}>
+            {t("book.notFinished")}
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={onClear}>
+          {t("book.clear")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
 function StatusBody({
   book,
   current,
-  canOpen,
   finish,
 }: {
   book: BookDetail;
   current: CurrentReading;
-  canOpen: boolean;
   /** The "Finished" button. */
   finish: ReactNode;
 }) {
@@ -427,30 +382,13 @@ function StatusBody({
     case "reading":
       return (
         <>
-          <Reached
+          <CurrentPlace
+            book={{ ...book, audiobookOnly: audiobookOnly(book) }}
             page={current.page}
             time={current.time}
-            pageCount={book.pageCount}
-            duration={book.duration}
           />
           <StartDate bookId={book.id} startedOn={current.startedOn} />
-          <div className="flex flex-wrap gap-2">
-            <ProgressDialog
-              book={book}
-              page={current.page}
-              time={current.time}
-              timeOnly={audiobookOnly(book)}
-              trigger={
-                <Button
-                  variant={canOpen ? "secondary" : "primary"}
-                  className="h-[38px] flex-[1_1_140px]"
-                >
-                  {t("book.updateProgress")}
-                </Button>
-              }
-            />
-            {finish}
-          </div>
+          {finish}
         </>
       );
     case "read":
@@ -459,6 +397,7 @@ function StatusBody({
       return (
         <>
           <Reached
+            bookId={book.id}
             page={current.page}
             time={current.time}
             pageCount={book.pageCount}
@@ -474,17 +413,15 @@ function StatusBody({
   }
 }
 
-const losesReview = (current: CurrentReading) =>
-  current.rating !== null || current.note !== null;
-
-/** Puts a finished book back to Reading, with Undo unless a review went. */
+/** Puts a finished book back to Reading, with Undo. */
 function useReopen(book: BookDetail, current: CurrentReading) {
   const { t } = useTranslation("reading");
   const queryClient = useQueryClient();
   const toast = useToast();
   const errorMessage = useErrorMessage();
   const param = { bookId: book.id };
-  const failed = (error: Error) => toast({ message: errorMessage(error) });
+  const failed = (error: Error) =>
+    toast({ message: errorMessage(error), tone: "error" });
 
   const finishAgain = async () => {
     try {
@@ -514,18 +451,10 @@ function useReopen(book: BookDetail, current: CurrentReading) {
         }),
       ),
     onSuccess: () => {
-      // Undo could not bring back a rating or a note.
-      if (!losesReview(current)) {
-        toast({
-          message: t("book.notFinishedDone"),
-          actions: [
-            {
-              label: t("finishedToast.undo"),
-              onClick: () => void finishAgain(),
-            },
-          ],
-        });
-      }
+      toast({
+        message: t("book.notFinishedDone"),
+        undo: { ms: actionTimes.undo, onClick: () => void finishAgain() },
+      });
       return refreshReading(queryClient);
     },
     onError: failed,
@@ -566,18 +495,20 @@ export function placeTranslate(t: TFunction<"reading">): ReachedTranslate {
   return (key, values) => t(key, values);
 }
 
-export function Reached({
-  page,
-  time,
+function Reached({
+  bookId,
   pageCount,
   duration,
+  ...listed
 }: {
+  bookId: string;
   page: number | null;
   time: number | null;
   pageCount: number | null;
   duration: number | null;
 }) {
   const { t } = useTranslation("reading");
+  const { page, time } = useLogged(bookId, listed);
   const reached = { page, time, pageCount, duration };
   const place = reachedText(reached, placeTranslate(t));
   if (place === null) {

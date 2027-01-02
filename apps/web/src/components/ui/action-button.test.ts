@@ -7,7 +7,12 @@ import { I18nextProvider, initReactI18next } from "react-i18next";
 import { describe, expect, it } from "vitest";
 import { ActionButton, ActionReason } from "./action-button";
 
-const render = (phase: ActionPhase, about?: string, lng = "en") => {
+const render = (
+  phase: ActionPhase,
+  about?: string,
+  lng = "en",
+  errorMessage?: (error: Error) => string,
+) => {
   const i18n = createInstance();
   i18n.use(initReactI18next).init({
     resources,
@@ -19,7 +24,9 @@ const render = (phase: ActionPhase, about?: string, lng = "en") => {
     phase,
     error: phase === "failed" ? new Error("offline") : null,
     press: () => {},
+    leave: () => {},
     undoMs: 6000,
+    errorMessage,
   };
   const words = { idle: "Mark returned", done: "Returned" };
   const markup = renderToStaticMarkup(
@@ -72,5 +79,12 @@ describe("an ActionButton", () => {
       status: "",
       alert: "The server cannot be reached.",
     });
+  });
+
+  it("gives the reason in the action's own words", () => {
+    const own = ({ message }: Error) => `Own words for ${message}`;
+    expect(render("failed", "Der Schwarm", "en", own).alert).toBe(
+      "Own words for offline",
+    );
   });
 });

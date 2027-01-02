@@ -48,8 +48,7 @@ export default {
   noLocation: "Sin ubicación",
   loadMore: "Cargar más",
   markReturned: "Marcar como devuelto",
-  returnedFor: "Marcar {{title}} como devuelto",
-  returnedShort: "Devuelto",
+  returned: "Devuelto",
   markReturnedShort: "Devuelto",
   return: {
     title: "Marcar como devuelto",
@@ -90,6 +89,7 @@ export default {
   },
   menu: {
     label: "Opciones de {{title}}",
+    returnedOn: "Devuelto otro día…",
     edit: "Editar préstamo",
     copyReminder: "Copiar recordatorio",
     shareReminder: "Compartir recordatorio",
@@ -116,6 +116,10 @@ export default {
     text: "El préstamo desaparece también del historial. Úsalo si lo registraste por error.",
     submit: "Eliminar préstamo",
   },
+  deleted: "Préstamo de “{{title}}” eliminado",
+  loanOf: "Préstamo de “{{title}}”",
+  loanGone: "Este préstamo ya no existe.",
+  copyGone: "Este ejemplar ya no está en la biblioteca.",
   endBeforeStart: "Un préstamo no puede terminar antes de empezar.",
   dueBeforeStart: "Un préstamo no puede vencer antes de empezar.",
   dueReminders: {

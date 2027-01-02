@@ -48,8 +48,7 @@ export default {
   noLocation: "Nessun luogo",
   loadMore: "Carica altri",
   markReturned: "Segna come restituito",
-  returnedFor: "Segna {{title}} come restituito",
-  returnedShort: "Restituito",
+  returned: "Restituito",
   markReturnedShort: "Restituito",
   return: {
     title: "Segna come restituito",
@@ -90,6 +89,7 @@ export default {
   },
   menu: {
     label: "Altre azioni per {{title}}",
+    returnedOn: "Restituito un altro giorno…",
     edit: "Modifica prestito",
     copyReminder: "Copia promemoria",
     shareReminder: "Condividi promemoria",
@@ -116,6 +116,10 @@ export default {
     text: "Il prestito scomparirà anche dalla cronologia. Usa questa opzione per un prestito inserito per errore.",
     submit: "Elimina prestito",
   },
+  deleted: "Prestito di “{{title}}” eliminato",
+  loanOf: "Prestito di “{{title}}”",
+  loanGone: "Questo prestito non esiste più.",
+  copyGone: "Questa copia non è più nella biblioteca.",
   endBeforeStart: "Un prestito non può finire prima di iniziare.",
   dueBeforeStart: "Un prestito non può scadere prima di iniziare.",
   dueReminders: {

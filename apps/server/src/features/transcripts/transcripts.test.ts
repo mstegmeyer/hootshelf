@@ -277,6 +277,23 @@ describe("transcripts", () => {
     expect(again.status).toBe(204);
   });
 
+  it("leaves a transcript that took the place of the one to remove", async () => {
+    const { request, token, url, state, put } = await setup();
+    await put(perTrack);
+    const createdAt = (await state()).transcript?.createdAt ?? 0;
+    const remove = (seen: number) =>
+      request(`${url()}?createdAt=${seen}`, { method: "DELETE", token });
+
+    expect((await remove(createdAt - 1)).status).toBe(204);
+    expect((await state()).transcript).toMatchObject({
+      createdAt,
+      hasCopies: true,
+    });
+    expect((await remove(createdAt)).status).toBe(204);
+    expect((await state()).transcript).toBeNull();
+    expect((await remove(createdAt)).status).toBe(204);
+  });
+
   it("takes 3 MB and refuses 11 MB", async () => {
     const { put } = await setup();
     const ofSize = (megabytes: number) => {

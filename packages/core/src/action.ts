@@ -20,6 +20,13 @@ export type ActionView = { phase: ActionPhase; error: Error | null };
 type ActionOptions<T> = {
   run(): Promise<T>;
   undo?(result: T): Promise<unknown>;
+  /** Whether this result can be taken back; if not, only "done" shows. */
+  canUndo?(result: T): boolean;
+  /**
+   * Whether trying again cannot help. The button does not offer it then but
+   * starts over after a moment, and `failedAway` has to tell why.
+   */
+  isFinal?(error: Error): boolean;
   /** The data is final: the offer to undo is over or was used, or there is none. */
   settled?(result: T): void;
   /**
@@ -28,7 +35,7 @@ type ActionOptions<T> = {
    * then be called again.
    */
   left?(undo: () => Promise<void>): void;
-  /** Something failed after the button was gone, which could not show it. */
+  /** Something failed that the button cannot show, being gone or starting over. */
   failedAway?(error: Error): void;
   clock: Clock;
   undoMs?: number;
@@ -48,6 +55,8 @@ const takesPress = (phase: ActionPhase) =>
 export function createAction<T>({
   run,
   undo,
+  canUndo = () => true,
+  isFinal = () => false,
   settled,
   left,
   failedAway,
@@ -58,7 +67,9 @@ export function createAction<T>({
   let view: ActionView = { phase: "idle", error: null };
   let timer: unknown;
   let hasLeft = false;
-  let offer: { result: T; undo(): Promise<unknown> } | null = null;
+  let isResting = false;
+  type Offer = { result: T; isOpen: boolean; undo(): Promise<unknown> };
+  let offer: Offer | null = null;
 
   const isUnderWay = () => view.phase === "pressed" || view.phase === "working";
 
@@ -86,7 +97,7 @@ export function createAction<T>({
     hasLeft = true;
     if (isUnderWay() || view.phase === "idle") return;
     const ended = finish();
-    if (!ended) return;
+    if (!ended?.isOpen) return;
     const takeBack = async () => {
       await ended.undo();
       settled?.(ended.result);
@@ -104,8 +115,9 @@ export function createAction<T>({
   const offerUndo = () => show("undo", { run: finish, after: undoMs });
 
   const succeed = (result: T) => {
-    if (undo) offer = { result, undo: () => undo(result) };
-    show("done", { run: undo ? offerUndo : finish, after: actionTimes.done });
+    const isOpen = !!undo && canUndo(result);
+    if (undo) offer = { result, isOpen, undo: () => undo(result) };
+    show("done", { run: isOpen ? offerUndo : finish, after: actionTimes.done });
     if (!undo) settled?.(result);
     if (hasLeft) leave();
   };
@@ -117,9 +129,18 @@ export function createAction<T>({
     if (hasLeft) leave();
   };
 
+  /** A second click on what has just ended must not start it over. */
+  const rest = () => {
+    isResting = true;
+    clock.set(() => {
+      isResting = false;
+    }, actionTimes.done);
+  };
+
   const fail = (error: Error) => {
-    if (hasLeft) {
+    if (hasLeft || isFinal(error)) {
       finish();
+      if (isFinal(error)) rest();
       failedAway?.(error);
     } else {
       show("failed", undefined, error);
@@ -148,7 +169,7 @@ export function createAction<T>({
 
   return {
     press() {
-      if (!takesPress(view.phase)) return;
+      if (isResting || !takesPress(view.phase)) return;
       const taken = offer;
       if (taken) attempt(taken.undo, () => succeedUndo(taken.result));
       else attempt(run, succeed);

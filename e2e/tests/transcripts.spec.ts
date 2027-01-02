@@ -9,13 +9,11 @@ import {
   setupAdmin,
   test,
 } from "../fixtures.ts";
+import { toasts } from "../toast.ts";
 
 const title = "Long Road";
 
-const vtt = (name: string) => ({
-  name,
-  mimeType: "text/vtt",
-  buffer: Buffer.from(`WEBVTT
+const text = `WEBVTT
 
 00:00:01.000 --> 00:00:02.000
 Er ging hinaus.
@@ -25,8 +23,59 @@ Und dann lag über den Wäldern tiefer
 
 00:00:15.000 --> 00:00:18.000
 Schnee, so weit man sah.
-`),
+`;
+
+const oneLine = "WEBVTT\n\n00:00:00.500 --> 00:00:01.000\nNeu.\n";
+
+const vtt = (name: string, content = text) => ({
+  name,
+  mimeType: "text/vtt",
+  buffer: Buffer.from(content),
 });
+
+const transcriptUrl = (fileId: string) => `/api/v1/files/${fileId}/transcript`;
+
+/** The number of lines the server has, null without a transcript. */
+async function storedLines(page: Page, fileId: string): Promise<number | null> {
+  const res = await page.request.get(transcriptUrl(fileId));
+  expect(res.status()).toBe(200);
+  return (await res.json()).transcript?.lines ?? null;
+}
+
+async function storeTranscript(page: Page, fileId: string, content: string) {
+  const url = transcriptUrl(fileId);
+  const { createdAt } = await (await page.request.get(url)).json();
+  const res = await page.request.put(url, {
+    data: { createdAt, files: [{ name: "long.vtt", text: content }] },
+  });
+  expect(res.ok()).toBe(true);
+}
+
+/** An audiobook that has a transcript already. */
+async function seedTranscript(page: Page, audiobookDir: string) {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, title, ["long.mp3"]);
+  const fileId = book.files[0]?.id ?? "";
+  await storeTranscript(page, fileId, text);
+  return { bookId: book.id, fileId };
+}
+
+const undoRemoval = (page: Page) =>
+  page
+    .getByRole("dialog", { name: "Transcript" })
+    .getByRole("button", { name: "Undo: Transcript removed" });
+
+/** Notes what the page changes about the audiobook's transcript, in order. */
+function noteChanges(page: Page, path: RegExp) {
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() !== "GET" && path.test(pathname)) {
+      sent.push(request.method());
+    }
+  });
+  return sent;
+}
 
 const bar = (page: Page) =>
   page.getByRole("region", { name: "Audiobook player" });
@@ -112,14 +161,179 @@ test("finding a line in an audiobook and playing from it", async ({
 
   const stored = await openTranscript(page, book.id, "Manage transcript");
   await stored.getByRole("button", { name: "Remove", exact: true }).click();
-  await page
-    .getByRole("dialog", { name: "Remove the transcript?" })
-    .getByRole("button", { name: "Remove", exact: true })
-    .click();
-  await expect(stored.getByText(/^With a transcript/)).toBeVisible();
+  await expect(undoRemoval(page)).toBeFocused();
+  // Leaving the page sends the removal.
+  await page.goto("about:blank");
+  await expect
+    .poll(() => storedLines(page, book.files[0]?.id ?? ""))
+    .toBeNull();
 
   expect(await searchLibrary(page, "waldern tiefer schnee")).toEqual([]);
   await expect(libraryLines(page)).toHaveCount(0);
+});
+
+test("a removed transcript is nowhere to be read, and Undo brings it back", async ({
+  page,
+  audiobookDir,
+}) => {
+  await page.clock.install();
+  const { bookId, fileId } = await seedTranscript(page, audiobookDir);
+  const dialog = await openTranscript(page, bookId, "Manage transcript");
+  const remove = dialog.getByRole("button", { name: "Remove", exact: true });
+  await remove.click();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(undoRemoval(page)).toBeFocused();
+  await expect(dialog.getByRole("link", { name: /Download/ })).toHaveCount(0);
+  await expect(dialog.getByText(/^With a transcript/)).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await contentsRow(page, "Audiobook")
+    .getByRole("button", { name: /^More/ })
+    .click();
+  await expect(
+    page.getByRole("menuitem", { name: "Add a transcript" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Search in audiobook" }),
+  ).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Add a transcript" }).click();
+
+  await undoRemoval(page).click();
+  await expect(remove).toBeVisible();
+  expect(await storedLines(page, fileId)).toBe(3);
+
+  await remove.click();
+  await page.clock.fastForward(9_000);
+  expect(await storedLines(page, fileId)).toBe(3);
+  await page.clock.fastForward(1_000);
+  await expect.poll(() => storedLines(page, fileId)).toBeNull();
+  await expect(undoRemoval(page)).toHaveCount(0);
+  await expect(dialog.getByText(/^With a transcript/)).toBeVisible();
+  // The focus is still in the window.
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+});
+
+test("the lines of a removed transcript leave the Library's search at once", async ({
+  page,
+  audiobookDir,
+  isMobile,
+}) => {
+  const { bookId, fileId } = await seedTranscript(page, audiobookDir);
+  const dialog = await openTranscript(page, bookId, "Manage transcript");
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  // Without loading the page, which would send the removal.
+  await page
+    .getByRole("link", { name: isMobile ? "Library" : /^Library/ })
+    .first()
+    .click();
+  const answer = page.waitForResponse((response) =>
+    response.url().includes("/transcripts/search"),
+  );
+  await page
+    .getByRole("searchbox", { name: "Search the library" })
+    .fill("waldern tiefer schnee");
+  expect((await (await answer).json()).items).toHaveLength(1);
+  await expect(page.getByText("No books match")).toBeVisible();
+  await expect(libraryLines(page)).toHaveCount(0);
+  expect(await storedLines(page, fileId)).toBe(3);
+});
+
+test("a removal that is refused brings the transcript back and says why", async ({
+  page,
+  audiobookDir,
+}) => {
+  await page.clock.install();
+  const { bookId } = await seedTranscript(page, audiobookDir);
+  await page.route("**/transcript?*", (route) =>
+    route.request().method() === "DELETE"
+      ? route.fulfill({
+          status: 500,
+          json: { error: { code: "internal", message: "broken" } },
+        })
+      : route.continue(),
+  );
+  const dialog = await openTranscript(page, bookId, "Manage transcript");
+  const remove = dialog.getByRole("button", { name: "Remove", exact: true });
+  await remove.click();
+  await expect(undoRemoval(page)).toBeVisible();
+  await page.clock.fastForward(10_000);
+  await expect(toasts(page)).toContainText(
+    "The transcript of “Long Road” could not be deleted. Something went wrong.",
+  );
+  await expect(remove).toBeVisible();
+});
+
+test("a transcript uploaded after a removal is not removed with the old one", async ({
+  page,
+  audiobookDir,
+}) => {
+  await page.clock.install();
+  const { bookId, fileId } = await seedTranscript(page, audiobookDir);
+  const changes = noteChanges(page, /\/transcript$/);
+  const dialog = await openTranscript(page, bookId, "Manage transcript");
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(undoRemoval(page)).toBeVisible();
+
+  await dialog
+    .locator("input[type=file]")
+    .setInputFiles(vtt("new.vtt", oneLine));
+  await dialog.getByRole("button", { name: "Save transcript" }).click();
+  await expect(dialog.getByText(/^Added on .* 1 line$/)).toBeVisible();
+  expect(changes).toEqual(["DELETE", "PUT"]);
+  await page.clock.fastForward(20_000);
+  await expect(dialog.getByText(/^Added on .* 1 line$/)).toBeVisible();
+  expect(changes).toEqual(["DELETE", "PUT"]);
+  expect(await storedLines(page, fileId)).toBe(1);
+});
+
+test("a transcript that somebody else stores meanwhile stays", async ({
+  page,
+  audiobookDir,
+}) => {
+  await page.clock.install();
+  const { bookId, fileId } = await seedTranscript(page, audiobookDir);
+  const dialog = await openTranscript(page, bookId, "Manage transcript");
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(undoRemoval(page)).toBeVisible();
+  await storeTranscript(page, fileId, oneLine);
+
+  const answer = page.waitForResponse(
+    (response) => response.request().method() === "DELETE",
+  );
+  await page.clock.fastForward(10_000);
+  expect((await answer).status()).toBe(204);
+  expect(await storedLines(page, fileId)).toBe(1);
+  await expect(dialog.getByText(/^Added on .* 1 line$/)).toBeVisible();
+});
+
+test("a new version of an audiobook keeps the transcript it brings", async ({
+  page,
+  audiobookDir,
+}) => {
+  await page.clock.install();
+  const { bookId, fileId } = await seedTranscript(page, audiobookDir);
+  const changes = noteChanges(page, /\/transcript$|\/books\/[^/]+\/files$/);
+  const dialog = await openTranscript(page, bookId, "Manage transcript");
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  await rowAction(page, contentsRow(page, "Audiobook"), "Upload a new version");
+  const replace = page.getByRole("dialog", { name: "Add an audiobook" });
+  await replace.getByLabel("Choose files").setInputFiles([
+    {
+      name: "chaptered.mp3",
+      mimeType: "audio/mpeg",
+      buffer: await readFile(join(audiobookFixtures, "chaptered.mp3")),
+    },
+    vtt("chaptered.vtt", oneLine),
+  ]);
+  await replace.getByRole("button", { name: /^Replace/ }).click();
+  await expect(replace).toBeHidden();
+  expect(changes).toEqual(["DELETE", "POST"]);
+  await page.clock.fastForward(20_000);
+  expect(await storedLines(page, fileId)).toBe(1);
 });
 
 test("adding an audiobook with its transcript", async ({ page }) => {

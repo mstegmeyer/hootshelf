@@ -48,8 +48,7 @@ export default {
   noLocation: "Geen locatie",
   loadMore: "Meer laden",
   markReturned: "Markeren als teruggebracht",
-  returnedFor: "{{title}} markeren als teruggebracht",
-  returnedShort: "Teruggebracht",
+  returned: "Teruggebracht",
   markReturnedShort: "Is terug",
   return: {
     title: "Markeren als teruggebracht",
@@ -90,6 +89,7 @@ export default {
   },
   menu: {
     label: "Meer voor {{title}}",
+    returnedOn: "Op een andere dag teruggebracht…",
     edit: "Uitlening bewerken",
     copyReminder: "Herinnering kopiëren",
     shareReminder: "Herinnering delen",
@@ -116,6 +116,10 @@ export default {
     text: "De uitlening verdwijnt ook uit de geschiedenis. Doe dit alleen als je de uitlening per ongeluk hebt ingevoerd.",
     submit: "Uitlening verwijderen",
   },
+  deleted: "Uitlening van “{{title}}” verwijderd",
+  loanOf: "Uitlening van “{{title}}”",
+  loanGone: "Deze uitlening bestaat niet meer.",
+  copyGone: "Dit exemplaar staat niet meer in de bibliotheek.",
   endBeforeStart: "Een uitlening kan niet voor de begindatum eindigen.",
   dueBeforeStart:
     "De uiterste datum kan niet voor het begin van de uitlening liggen.",

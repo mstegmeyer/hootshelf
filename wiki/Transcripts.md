@@ -63,7 +63,8 @@ On the book's page in the web app, open the audiobook's "…" menu and choose
   [made yourself](#making-a-transcript-yourself).
 
 Once there is one, the menu has **Manage transcript** instead, where you can
-download, replace or remove it.
+download, replace or remove it. "Undo" brings a removed one back for ten
+seconds.
 
 Everyone in the household can add and remove transcripts, and one is there for
 all. The phone apps use them, but cannot add or remove any.

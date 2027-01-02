@@ -56,6 +56,7 @@ export type LibrarySource = LocationSource & {
       publishedYear: number | null;
       language: string | null;
       coverPath: string | null;
+      coverTone: string | null;
       sources: string[];
       genreId: string | null;
       seriesId: string | null;
@@ -110,6 +111,7 @@ export type LibrarySource = LocationSource & {
       contactId: string;
       startedOn: string;
       endedOn: string | null;
+      dueOn: string | null;
     }
   >;
   reading: TableWith<
@@ -487,6 +489,7 @@ export const libraryColumns = (source: LibrarySource) => {
     pageCount: book.pageCount,
     duration: book.duration,
     coverPath: book.coverPath,
+    coverTone: book.coverTone,
     ebook: ebook.mapWith(Boolean),
     audiobook: audiobook.mapWith(Boolean),
     genre: { id: genre.id, key: genre.key, name: genre.name },
@@ -504,6 +507,7 @@ type LibraryRow = {
   pageCount: number | null;
   duration: number | null;
   coverPath: string | null;
+  coverTone: string | null;
   ebook: boolean;
   audiobook: boolean;
   genre: { id: string; key: string | null; name: string | null } | null;
@@ -609,7 +613,7 @@ export function libraryItems(
       isbns: (identifiers.get(row.id) ?? []).map(({ isbn13 }) => isbn13),
       pageCount: row.pageCount,
       duration: row.duration,
-      ...coverUrls(row.id, row.coverPath),
+      ...coverUrls(row.id, row.coverPath, row.coverTone),
       copyCount: own.length,
       copyIds: own.map((c) => c.id),
       files: (files.get(row.id) ?? []).map(({ id, createdAt }) => ({
@@ -683,20 +687,32 @@ export function suggestBooks(
   return { items: libraryItems(db, source, userId, ranked) };
 }
 
-/** Where the API serves a book's cover, relative to the server. */
-export const coverUrls = (bookId: string, coverPath: string | null) =>
-  coverPath
-    ? {
-        coverUrl: `/api/v1/books/${bookId}/cover?v=${coverPath}`,
-        thumbnailUrl: `/api/v1/books/${bookId}/cover?size=thumb&v=${coverPath}`,
-      }
-    : { coverUrl: null, thumbnailUrl: null };
+/**
+ * Where the API serves a book's cover, relative to the server. The address ends
+ * with the cover's tone, so that an app can show it before the picture is there.
+ */
+export function coverUrls(
+  bookId: string,
+  coverPath: string | null,
+  coverTone: string | null,
+) {
+  if (!coverPath) return { coverUrl: null, thumbnailUrl: null };
+  const cover = `/api/v1/books/${bookId}/cover`;
+  const version = `v=${coverPath}${coverTone ? `&c=${coverTone.slice(1)}` : ""}`;
+  return {
+    coverUrl: `${cover}?${version}`,
+    thumbnailUrl: `${cover}?size=thumb&${version}`,
+  };
+}
 
-/** Copies (of these books, or all) with the person each is lent to now. */
+/**
+ * Copies (of these books, given by their ids or a select of them, or all) with
+ * the person each is lent to now.
+ */
 export function copiesWithLoans(
   db: Database,
   source: LibrarySource,
-  bookIds?: string[],
+  bookIds?: string[] | SQLWrapper,
 ) {
   const { contact, copy, loan } = source;
   return db
@@ -706,8 +722,10 @@ export function copiesWithLoans(
       locationId: copy.locationId,
       format: copy.format,
       note: copy.note,
+      loanId: loan.id,
       contactName: contact.name,
       lentSince: loan.startedOn,
+      dueOn: loan.dueOn,
     })
     .from(copy)
     .leftJoin(loan, and(eq(loan.copyId, copy.id), isActiveLend(source)))

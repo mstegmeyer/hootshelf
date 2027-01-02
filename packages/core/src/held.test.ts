@@ -65,6 +65,32 @@ describe("holding", () => {
     expect(store.keys().size).toBe(0);
   });
 
+  it("tells what is being sent, which no undo brings back", async () => {
+    const sent = Promise.withResolvers<void>();
+    store.hold({ keys: ["loan:1"], send: () => sent.promise, failed });
+    store.hold({ keys: ["loan:2"], send, failed });
+    store.undo("loan:2");
+    await clock.advance(9_999);
+    const listener = vi.fn();
+    store.subscribe(listener);
+    const held = store.keys();
+    const none = store.sending();
+    expect(none.size).toBe(0);
+    await clock.advance(1);
+    expect([...store.sending()]).toEqual(["loan:1"]);
+    expect(store.keys()).toBe(held);
+    expect(store.sending()).not.toBe(none);
+    expect(listener).toHaveBeenCalledOnce();
+    sent.resolve();
+    await clock.advance(0);
+    expect(store.sending().size).toBe(0);
+  });
+
+  it("says whether it holds something new", () => {
+    expect(store.hold({ keys: ["loan:1"], send, failed })).toBe(true);
+    expect(store.hold({ keys: ["loan:1"], send, failed })).toBe(false);
+  });
+
   it("holds things that are only partly held already", async () => {
     store.hold({ keys: ["book:1"], send, failed });
     store.hold({ keys: ["book:1", "book:2"], send, failed });
@@ -132,6 +158,31 @@ describe("undo", () => {
     expect(store.keys().size).toBe(0);
   });
 
+  it("takes back every deletion the thing is in, so that all of it is back", async () => {
+    store.hold({ keys: ["book:1", "book:2"], send, failed });
+    store.hold({ keys: ["book:2", "book:3"], send, failed });
+    const listener = vi.fn();
+    store.subscribe(listener);
+    expect(store.undo("book:2")).toBe(true);
+    expect(listener).toHaveBeenCalledOnce();
+    expect(store.keys().size).toBe(0);
+    await clock.advance(10_000);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("does not call a thing back that another deletion still takes away", async () => {
+    const sent = Promise.withResolvers<void>();
+    store.hold({ keys: ["book:1"], send: () => sent.promise, failed });
+    await clock.advance(5_000);
+    store.hold({ keys: ["book:1", "book:2"], send, failed });
+    await clock.advance(5_000);
+    expect(store.undo("book:1")).toBe(false);
+    expect([...store.keys()]).toEqual(["book:1"]);
+    sent.resolve();
+    await clock.advance(10_000);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("leaves other things held", async () => {
     store.hold({ keys: ["book:1"], send, failed });
     store.hold({ keys: ["book:2"], send, failed });
@@ -154,6 +205,17 @@ describe("flush", () => {
     await clock.advance(10_000);
     expect(send).toHaveBeenCalledTimes(2);
     expect(send).toHaveBeenCalledWith({ leaving: true });
+  });
+
+  it("sends only the deletions that a thing is in", async () => {
+    store.hold({ keys: ["entry:1", "entry:book"], send, failed });
+    store.hold({ keys: ["entry:2", "entry:book"], send, failed });
+    store.hold({ keys: ["loan:1"], send, failed });
+    await store.send("entry:book");
+    expect(send).toHaveBeenCalledTimes(2);
+    expect([...store.keys()]).toEqual(["loan:1"]);
+    await store.send("entry:book");
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
   it("sends before it returns, because a page that is left does not wait", () => {
@@ -225,8 +287,9 @@ it("tells its listeners when the held things change and keeps the set in between
   expect(listener).toHaveBeenCalledOnce();
   await clock.advance(1);
   expect(store.keys()).not.toBe(held);
-  expect(listener).toHaveBeenCalledTimes(2);
+  // Once when it is sent, once when it is answered.
+  expect(listener).toHaveBeenCalledTimes(3);
   unsubscribe();
   store.hold({ keys: ["loan:3"], send, failed });
-  expect(listener).toHaveBeenCalledTimes(2);
+  expect(listener).toHaveBeenCalledTimes(3);
 });

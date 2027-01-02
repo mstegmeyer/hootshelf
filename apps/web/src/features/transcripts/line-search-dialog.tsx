@@ -7,7 +7,7 @@ import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { LineHits } from "./line-hits";
-import { type LineScope, linesQuery } from "./queries";
+import { type LineScope, linesQuery, useKeptHits } from "./queries";
 
 const limit = 100;
 
@@ -81,8 +81,10 @@ function Results({
   const { data, error, isPlaceholderData, refetch } = useQuery(
     linesQuery(q, limit, scope),
   );
+  const keptHits = useKeptHits();
+  const hits = keptHits(data?.items ?? []);
   const answer = data && {
-    count: data.items.length,
+    count: hits.length,
     stale: isPlaceholderData,
   };
   const status = error ? null : searchStatus(q, answer, limit);
@@ -111,7 +113,7 @@ function Results({
       {/* While the words are too short, the answer is still an earlier one. */}
       {status !== "typeMore" && !error && answer && answer.count > 0 && (
         <LineHits
-          hits={data.items}
+          hits={hits}
           inOneBook={scope.fileId !== undefined}
           onChosen={onChosen}
         />

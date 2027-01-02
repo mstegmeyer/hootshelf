@@ -62,6 +62,6 @@ export const syncRoutes = router.openapi(
   }),
   (c) => {
     const { format, have } = c.req.valid("json");
-    return c.json(pull(c.var.db, format, have), 200);
+    return c.json(pull(c.var.db, c.var.user.id, format, have), 200);
   },
 );

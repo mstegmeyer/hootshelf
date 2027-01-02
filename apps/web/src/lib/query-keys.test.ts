@@ -1,8 +1,14 @@
-import { QueryClient, type QueryKey } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import {
+  QueryClient,
+  type QueryKey,
+  QueryObserver,
+} from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "./api";
 import {
   type InvalidationGroup,
   invalidate,
+  invalidateHeld,
   invalidations,
   queryKeys,
 } from "./query-keys";
@@ -227,5 +233,121 @@ describe("invalidations", () => {
       expect(client.getQueryState(key)?.isInvalidated).toBe(true);
     }
     expect(client.getQueryState(kept)?.isInvalidated).toBe(false);
+  });
+
+  describe("after a held deletion", () => {
+    const list = queryKeys.genres.all;
+
+    it("fetches the thing's list again when no page shows it", async () => {
+      const client = new QueryClient();
+      const genres = vi.fn(async () => ["crime"]);
+      const report = vi.fn(async () => "report");
+      const statistics = queryKeys.statistics.members();
+      await client.prefetchQuery({ queryKey: list, queryFn: genres });
+      await client.prefetchQuery({ queryKey: statistics, queryFn: report });
+
+      await invalidateHeld(client, "genres", list);
+
+      expect(genres).toHaveBeenCalledTimes(2);
+      expect(client.getQueryState(list)?.isInvalidated).toBe(false);
+      expect(report).toHaveBeenCalledOnce();
+      expect(client.getQueryState(statistics)?.isInvalidated).toBe(true);
+    });
+
+    const isOver = (refreshed: Promise<void>) =>
+      Promise.race([
+        refreshed.then(() => true),
+        new Promise((resolve) => setTimeout(resolve, 20, false)),
+      ]);
+    const createClient = () =>
+      new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    it("is not over while the list still has the thing in it", async () => {
+      const client = createClient();
+      const genres = vi.fn(async () => ["crime"]);
+      await client.prefetchQuery({ queryKey: list, queryFn: genres });
+      genres.mockRejectedValueOnce(new Error("offline"));
+      const refreshed = invalidateHeld(client, "genres", list);
+      expect(await isOver(refreshed)).toBe(false);
+      expect(client.getQueryState(list)?.status).toBe("error");
+
+      await client.refetchQueries({ queryKey: list });
+      expect(await isOver(refreshed)).toBe(true);
+    });
+
+    it("does not wait for what is gone together with the thing", async () => {
+      const client = createClient();
+      const transcript = queryKeys.files.transcript("f1");
+      const lines = vi.fn(async () => ["Call me Ishmael."]);
+      await client.prefetchQuery({
+        queryKey: queryKeys.files.transcriptLines("f1", 1),
+        queryFn: lines,
+      });
+      lines.mockRejectedValue(new ApiError(404, "not_found", "Not found"));
+      const refreshed = invalidateHeld(client, "transcripts", transcript);
+      expect(await isOver(refreshed)).toBe(true);
+      expect(lines).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not wait for a list that is switched off", async () => {
+      const client = createClient();
+      client.setQueryData(list, ["crime"]);
+      const off = new QueryObserver(client, {
+        queryKey: list,
+        queryFn: async () => [],
+        enabled: false,
+      });
+      off.subscribe(() => {});
+      const refreshed = invalidateHeld(client, "genres", list);
+      expect(await isOver(refreshed)).toBe(true);
+    });
+
+    it("is over at the next answer, whatever stays out of date", async () => {
+      const client = createClient();
+      const search = queryKeys.library.books({ q: "dune" });
+      const all = queryKeys.library.books({});
+      const books = vi.fn(async () => ["Dune"]);
+      const failing = vi.fn(async () => ["Dune"]);
+      await client.prefetchQuery({ queryKey: all, queryFn: books });
+      await client.prefetchQuery({ queryKey: search, queryFn: failing });
+      books.mockRejectedValueOnce(new Error("offline"));
+      failing.mockRejectedValue(new Error("broken"));
+      const refreshed = invalidateHeld(client, "booksRemoved", [
+        "library",
+        "books",
+      ]);
+      expect(await isOver(refreshed)).toBe(false);
+      await client.refetchQueries({ queryKey: search });
+      expect(await isOver(refreshed)).toBe(false);
+      await client.refetchQueries({ queryKey: all });
+      expect(await isOver(refreshed)).toBe(true);
+      expect(client.getQueryState(search)?.isInvalidated).toBe(true);
+    });
+
+    it("leaves out the lists with more filters than an exact one", async () => {
+      const client = createClient();
+      const all = queryKeys.library.books({});
+      const books = vi.fn(async () => ["Dune"]);
+      const found = vi.fn(async () => ["Dune"]);
+      await client.prefetchQuery({ queryKey: all, queryFn: books });
+      await client.prefetchQuery({
+        queryKey: queryKeys.library.books({ q: "dune" }),
+        queryFn: found,
+      });
+      await invalidateHeld(client, "booksRemoved", all, { exact: true });
+      expect(books).toHaveBeenCalledTimes(2);
+      expect(found).toHaveBeenCalledOnce();
+    });
+
+    it("is over when the list is not kept any more", async () => {
+      const client = new QueryClient();
+      await invalidateHeld(client, "genres", list);
+      const genres = vi.fn(async () => ["crime"]);
+      await client.prefetchQuery({ queryKey: list, queryFn: genres });
+      genres.mockReturnValue(new Promise(() => {}));
+      const refreshed = invalidateHeld(client, "genres", list);
+      client.clear();
+      await refreshed;
+    });
   });
 });

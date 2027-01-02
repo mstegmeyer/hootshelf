@@ -1,6 +1,8 @@
+import { toneOf } from "@hootshelf/core";
 import { createTestApp } from "@hootshelf/server/test";
 import { expect, test } from "vitest";
 import { checkServer, signIn } from "../features/connect/server.ts";
+import { getBook } from "./library.ts";
 import {
   positionToOpen,
   savePosition,
@@ -8,10 +10,14 @@ import {
   unsentPositionCount,
 } from "./positions.ts";
 import { listRefused, waitingCount } from "./queue-list.ts";
+import { listWanted } from "./reading.ts";
+import { reading } from "./schema.ts";
 import { sync } from "./sync.ts";
 import {
+  addCover,
   addPdf,
   localCopy,
+  ok,
   pullInto,
   type TestServer,
   tablesOf,
@@ -62,6 +68,7 @@ test("the app connects, sends every kind of change and gets the library back", a
   ).toMatchObject({ found: true });
 
   const h = await sampleHousehold(server);
+  await addCover(h.admin.api, h.books.dune, "green");
   for (const queue of Object.values(samples)) await queue(h);
   expect(waitingCount(h.db)).toBeGreaterThan(0);
 
@@ -69,6 +76,38 @@ test("the app connects, sends every kind of change and gets the library back", a
   expect(listRefused(h.db)).toEqual([]);
   expect(waitingCount(h.db)).toBe(0);
   expect(tablesOf(h.db)).toEqual(await h.serverTables());
+
+  const param = { id: h.books.dune };
+  const { coverUrl } = await ok(h.admin.api.books[":id"].$get({ param }));
+  expect(coverUrl).toContain("/cover?v=");
+  expect(getBook(h.db, h.books.dune)?.coverUrl).toBe(coverUrl);
+  if (olderServer) expect(toneOf(coverUrl)).toBeNull();
+  else expect(toneOf(coverUrl)).not.toBeNull();
+
+  const wish = async (title: string) => {
+    const json = { title, authors: [], wantToRead: true };
+    return (await ok(h.admin.api.books.$post({ json }))).id;
+  };
+  const first = await wish("Wished first");
+  const second = await wish("Wished second");
+  if (!olderServer) {
+    await ok(
+      h.admin.api.reading.books[":bookId"]["want-place"].$put({
+        param: { bookId: first },
+        json: { before: second },
+      }),
+    );
+  }
+  await pullInto(h.db, h.admin.api);
+  expect(
+    listWanted(h.db, h.admin.id, "wishlist").items.map((i) => i.book.id),
+  ).toEqual(olderServer ? [second, first] : [first, second]);
+  const placed = h.db
+    .select({ wantOrder: reading.wantOrder })
+    .from(reading)
+    .all()
+    .filter(({ wantOrder }) => wantOrder !== null);
+  expect(placed).toHaveLength(olderServer ? 0 : 1);
 
   const file = await addPdf(h.admin.api, h.books.dune);
   await pullInto(h.db, h.admin.api);

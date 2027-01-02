@@ -1614,6 +1614,7 @@
                   "reading_changed",
                   "already_taken",
                   "wishlist_links_off",
+                  "not_wanted",
                   "not_reading",
                   "already_finished",
                   "not_finished",
@@ -1842,8 +1843,17 @@
                 },
                 "type": "array"
               },
+              "duration": {
+                "description": "Milliseconds; null when not known",
+                "nullable": true,
+                "type": "integer"
+              },
               "id": {
                 "type": "string"
+              },
+              "pageCount": {
+                "nullable": true,
+                "type": "integer"
               },
               "thumbnailUrl": {
                 "nullable": true,
@@ -1853,7 +1863,14 @@
                 "type": "string"
               }
             },
-            "required": ["id", "title", "authors", "thumbnailUrl"],
+            "required": [
+              "id",
+              "title",
+              "authors",
+              "thumbnailUrl",
+              "pageCount",
+              "duration"
+            ],
             "type": "object"
           },
           "endedOn": {
@@ -1865,6 +1882,13 @@
             "enum": ["print", "ebook", "audiobook", null],
             "nullable": true,
             "type": "string"
+          },
+          "rating": {
+            "description": "Stars, 1 to 5; null when not rated",
+            "maximum": 5,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
           },
           "readingId": {
             "type": "string"
@@ -1882,7 +1906,14 @@
             "type": "object"
           }
         },
-        "required": ["readingId", "user", "book", "endedOn", "format"],
+        "required": [
+          "readingId",
+          "user",
+          "book",
+          "endedOn",
+          "format",
+          "rating"
+        ],
         "type": "object"
       },
       "Genre": {
@@ -2627,6 +2658,203 @@
           "locationPath",
           "lentTo",
           "reading"
+        ],
+        "type": "object"
+      },
+      "LibraryShelves": {
+        "properties": {
+          "books": {
+            "description": "Each matching book once, sorted",
+            "items": {
+              "properties": {
+                "authors": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "duration": {
+                  "description": "Length of the audiobook in milliseconds",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "pageCount": {
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "thumbnailUrl": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "authors",
+                "pageCount",
+                "duration",
+                "thumbnailUrl"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "copies": {
+            "description": "Every copy of the books, the oldest first",
+            "items": {
+              "properties": {
+                "bookId": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "lent": {
+                  "nullable": true,
+                  "properties": {
+                    "dueOn": {
+                      "description": "The day the copy should be back by",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "loanId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "Who has the copy",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["loanId", "name", "dueOn"],
+                  "type": "object"
+                },
+                "locationId": {
+                  "description": "Where the copy stands, or comes back to while it is lent out; null if not placed",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": ["id", "bookId", "locationId", "lent"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "files": {
+            "description": "Every e-book and audiobook of the books",
+            "items": {
+              "properties": {
+                "bookId": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "integer"
+                },
+                "format": {
+                  "enum": ["epub", "pdf", "audio"],
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "createdAt", "bookId", "format"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["books", "copies", "files"],
+        "type": "object"
+      },
+      "ListenedRead": {
+        "properties": {
+          "book": {
+            "properties": {
+              "authors": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "duration": {
+                "description": "Milliseconds; null when not known",
+                "nullable": true,
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "narrators": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "thumbnailUrl": {
+                "nullable": true,
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "authors",
+              "thumbnailUrl",
+              "narrators",
+              "duration"
+            ],
+            "type": "object"
+          },
+          "endedOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "readingId": {
+            "type": "string"
+          },
+          "startedOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "enum": ["want", "reading", "read", "abandoned"],
+            "type": "string"
+          },
+          "time": {
+            "description": "Milliseconds listened in the year",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "user": {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"],
+            "type": "object"
+          }
+        },
+        "required": [
+          "readingId",
+          "user",
+          "book",
+          "status",
+          "startedOn",
+          "endedOn",
+          "time"
         ],
         "type": "object"
       },
@@ -3908,6 +4136,13 @@
           "goal": {
             "$ref": "#/components/schemas/GoalProgress"
           },
+          "listened": {
+            "description": "The read-throughs that `timeListened` adds up, finished or not, each with its part of it, most first",
+            "items": {
+              "$ref": "#/components/schemas/ListenedRead"
+            },
+            "type": "array"
+          },
           "memberGoals": {
             "description": "In the household view, each member who has set a goal for the year, sorted by name; empty when `userId` is given",
             "items": {
@@ -3970,6 +4205,7 @@
           "pagesPerDay",
           "timeListened",
           "timePerDay",
+          "listened",
           "notInLibrary",
           "averageRating",
           "booksPerMonth",
@@ -4211,8 +4447,17 @@
                 },
                 "type": "array"
               },
+              "duration": {
+                "description": "Milliseconds; null when not known",
+                "nullable": true,
+                "type": "integer"
+              },
               "id": {
                 "type": "string"
+              },
+              "pageCount": {
+                "nullable": true,
+                "type": "integer"
               },
               "thumbnailUrl": {
                 "nullable": true,
@@ -4222,7 +4467,14 @@
                 "type": "string"
               }
             },
-            "required": ["id", "title", "authors", "thumbnailUrl"],
+            "required": [
+              "id",
+              "title",
+              "authors",
+              "thumbnailUrl",
+              "pageCount",
+              "duration"
+            ],
             "type": "object"
           },
           "format": {
@@ -4230,6 +4482,13 @@
             "enum": ["print", "ebook", "audiobook", null],
             "nullable": true,
             "type": "string"
+          },
+          "rating": {
+            "description": "Stars, 1 to 5; null when not rated",
+            "maximum": 5,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
           },
           "readingId": {
             "type": "string"
@@ -4247,7 +4506,7 @@
             "type": "object"
           }
         },
-        "required": ["readingId", "user", "book", "format"],
+        "required": ["readingId", "user", "book", "format", "rating"],
         "type": "object"
       },
       "Upload": {
@@ -6570,6 +6829,178 @@
           }
         },
         "summary": "Remove several books from the library",
+        "tags": ["Books"]
+      }
+    },
+    "/api/v1/books/shelves": {
+      "get": {
+        "description": "Takes the search, filters and sort of `GET /books` and answers all matching books at once, about 1.5 MB for 3000 books before compression. A matching book comes with every copy and file it has, also those outside the location or format asked for.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only books with a copy here or in a location inside, or `none` for books with a copy in no location",
+            "in": "query",
+            "name": "locationId",
+            "required": false,
+            "schema": {
+              "description": "Only books with a copy here or in a location inside, or `none` for books with a copy in no location",
+              "type": "string"
+            }
+          },
+          {
+            "description": "As the items' `availability`: `lent` when the book has copies and every one is lent out, `shelf` otherwise, also for a book owned only as a file",
+            "in": "query",
+            "name": "availability",
+            "required": false,
+            "schema": {
+              "description": "As the items' `availability`: `lent` when the book has copies and every one is lent out, `shelf` otherwise, also for a book owned only as a file",
+              "enum": ["shelf", "lent"],
+              "type": "string"
+            }
+          },
+          {
+            "description": "`print`: with a copy; `ebook`: with an EPUB or PDF; `audiobook`: with an audiobook",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "description": "`print`: with a copy; `ebook`: with an EPUB or PDF; `audiobook`: with an audiobook",
+              "enum": ["print", "ebook", "audiobook"],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The signed-in user's current reading status",
+            "in": "query",
+            "name": "reading",
+            "required": false,
+            "schema": {
+              "description": "The signed-in user's current reading status",
+              "enum": ["want", "reading", "read", "abandoned", "none"],
+              "type": "string"
+            }
+          },
+          {
+            "description": "A genre's id, or `none` for books without a genre",
+            "in": "query",
+            "name": "genre",
+            "required": false,
+            "schema": {
+              "description": "A genre's id, or `none` for books without a genre",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A narrator's name: only books that list it, as written",
+            "in": "query",
+            "name": "narrator",
+            "required": false,
+            "schema": {
+              "description": "A narrator's name: only books that list it, as written",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A series's id; books sort by their position in the series unless `sort` is given",
+            "in": "query",
+            "name": "series",
+            "required": false,
+            "schema": {
+              "description": "A series's id; books sort by their position in the series unless `sort` is given",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`cover`: without a cover; `isbn`: without an ISBN",
+            "in": "query",
+            "name": "missing",
+            "required": false,
+            "schema": {
+              "description": "`cover`: without a cover; `isbn`: without an ISBN",
+              "enum": ["cover", "isbn"],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": ["added", "title", "author"],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryShelves"
+                }
+              }
+            },
+            "description": "The books, their copies and their files"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Tell where every copy stands",
         "tags": ["Books"]
       }
     },
@@ -9098,7 +9529,7 @@
     },
     "/api/v1/files/{fileId}": {
       "delete": {
-        "description": "Deletes an e-book file, or an audiobook's files with everything else in its folder, from disk (if they are still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and `removed` is false.",
+        "description": "Deletes an e-book file, or an audiobook's files with everything else in its folder, from disk (if they are still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and with `missing`, one that is on the disk; `removed` is then false.",
         "parameters": [
           {
             "in": "path",
@@ -9117,6 +9548,17 @@
               "description": "The `createdAt` of the file the person saw, since one stored in its place keeps the id",
               "nullable": true,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Only remove an entry of which nothing is on the disk any more, as it can come back after the person saw it `missing`; of an audiobook, not even one track",
+            "in": "query",
+            "name": "missing",
+            "required": false,
+            "schema": {
+              "description": "Only remove an entry of which nothing is on the disk any more, as it can come back after the person saw it `missing`; of an audiobook, not even one track",
+              "enum": ["true", "false"],
+              "type": "string"
             }
           }
         ],
@@ -9141,7 +9583,7 @@
                 }
               }
             },
-            "description": "The file is gone, or was replaced and stays"
+            "description": "The file is gone, or is not the expected one and stays"
           },
           "400": {
             "content": {
@@ -9583,7 +10025,7 @@
     },
     "/api/v1/files/{fileId}/transcript": {
       "delete": {
-        "description": "Also succeeds when there is none. An e-book gives 400 `not_audiobook`.",
+        "description": "Also succeeds when there is none. With `createdAt`, a transcript that was stored since then stays. An e-book gives 400 `not_audiobook`.",
         "parameters": [
           {
             "in": "path",
@@ -9592,11 +10034,22 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The `createdAt` of the transcript the person saw",
+            "in": "query",
+            "name": "createdAt",
+            "required": false,
+            "schema": {
+              "description": "The `createdAt` of the transcript the person saw",
+              "nullable": true,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
           "204": {
-            "description": "The audiobook has no transcript"
+            "description": "The transcript is gone, or another one is there and stays"
           },
           "400": {
             "content": {
@@ -11052,12 +11505,20 @@
                           "description": "Whether a read has a format (`print`, `ebook`, `audiobook`) that `/reading/books/{bookId}/review` takes; absent on older servers",
                           "type": "boolean"
                         },
+                        "reopenKeepsReview": {
+                          "description": "Whether `/reading/books/{bookId}/reopen` with `reading` keeps the rating and the note; absent on older servers, which forget them",
+                          "type": "boolean"
+                        },
                         "revokeKeys": {
                           "description": "Whether setting a password takes `revokeKeys`; absent on older servers",
                           "type": "boolean"
                         },
                         "transcripts": {
                           "description": "Whether the server keeps transcripts of audiobooks (`/files/{fileId}/transcript`); absent on older servers",
+                          "type": "boolean"
+                        },
+                        "wantOrder": {
+                          "description": "Whether a wanted book can be given a place (`/reading/books/{bookId}/want-place`); absent on older servers",
                           "type": "boolean"
                         },
                         "wishlistLinks": {
@@ -11079,7 +11540,9 @@
                         "transcripts",
                         "readFormat",
                         "revokeKeys",
-                        "coversByTitle"
+                        "coversByTitle",
+                        "reopenKeepsReview",
+                        "wantOrder"
                       ],
                       "type": "object"
                     },
@@ -11195,6 +11658,16 @@
             "required": false,
             "schema": {
               "description": "Only loans of this book",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only loans to or from this person",
+            "in": "query",
+            "name": "contactId",
+            "required": false,
+            "schema": {
+              "description": "Only loans to or from this person",
               "type": "string"
             }
           },
@@ -11445,6 +11918,16 @@
             }
           },
           {
+            "description": "Only loans to or from this person",
+            "in": "query",
+            "name": "contactId",
+            "required": false,
+            "schema": {
+              "description": "Only loans to or from this person",
+              "type": "string"
+            }
+          },
+          {
             "description": "The client's today, `YYYY-MM-DD`; overdue loans then come first",
             "in": "query",
             "name": "today",
@@ -11687,6 +12170,16 @@
             "required": false,
             "schema": {
               "description": "Only loans of this book",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only loans to or from this person",
+            "in": "query",
+            "name": "contactId",
+            "required": false,
+            "schema": {
+              "description": "Only loans to or from this person",
               "type": "string"
             }
           }
@@ -13538,13 +14031,30 @@
     },
     "/api/v1/reading/books/{bookId}": {
       "delete": {
-        "description": "Removes the current read-through with its progress; an earlier one becomes current again. Deletes the book when nothing else refers to it; `bookKept` tells which happened.",
+        "description": "Removes the current read-through with its progress; an earlier one becomes current again. Deletes the book when nothing else refers to it; `bookKept` tells which happened. `readingId` and `status` name the current read-through the client saw, and another one, or another status of it, gives 409 `reading_changed`.",
         "parameters": [
           {
             "in": "path",
             "name": "bookId",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "readingId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": ["want", "reading", "read", "abandoned"],
               "type": "string"
             }
           }
@@ -13697,7 +14207,7 @@
         "tags": ["Reading"]
       },
       "put": {
-        "description": "Starting to read sets the start date to `date` if it is empty; abandoning records `date`. On a finished book, `want` and `reading` start a new read-through and `abandoned` is refused with 409 `already_finished`. Use `finish` to mark a book as read. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and has `status`. A day later than the UTC date plus one day (what the earliest time zone has reached) is refused with 400 `day_in_future`. A `date` is not checked for `want`.",
+        "description": "Starting to read sets the start date to `date` if it is empty; abandoning records `date`. On a finished book, `want` and `reading` start a new read-through and `abandoned` is refused with 409 `already_finished`. Between `want`, `reading` and `abandoned` a read-through keeps its rating and note, which no answer shows until it is finished or abandoned; `want` on an abandoned book starts a new one. Use `finish` to mark a book as read. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and has `status`. A day later than the UTC date plus one day (what the earliest time zone has reached) is refused with 400 `day_in_future`. A `date` is not checked for `want`.",
         "parameters": [
           {
             "in": "path",
@@ -14162,7 +14672,7 @@
     },
     "/api/v1/reading/books/{bookId}/progress/{id}": {
       "delete": {
-        "description": "One of the signed-in user's entries of the book, of any read-through; correcting an entry is deleting it and recording the right one. The read-through's `page` and `time` then follow the entries left. Deleting the final entry of the current read-through while it is `read` (dated its finish date, on the last page or at the end of the audio) gives it `reading` again, without its finish date and review. An entry that is not one of the user's for this book, or that is gone, is 404 `not_found`: by the rules for sending a change again, a client that sends the deletion twice takes that as done.",
+        "description": "One of the signed-in user's entries of the book, of any read-through; correcting an entry is deleting it and recording the right one. The read-through's `page` and `time` then follow the entries left. Deleting the final entry of the current read-through while it is `read` (dated its finish date, on the last page or at the end of the audio) gives it `reading` again, without its finish date; its rating and note stay, which no answer shows until it is finished or abandoned again. An entry that is not one of the user's for this book, or that is gone, is 404 `not_found`: by the rules for sending a change again, a client that sends the deletion twice takes that as done.",
         "parameters": [
           {
             "in": "path",
@@ -14249,7 +14759,7 @@
     },
     "/api/v1/reading/books/{bookId}/reopen": {
       "post": {
-        "description": "Gives the current read-through `status` again in place of `read`, forgets its finish date and deletes the final progress entry that `finish` added (dated the finish date, on the last page or at the end of the audio); earlier entries stay. Back on `want` it forgets its `format` too. Only while the current read-through is read, otherwise 409 `not_finished`. Follows the rules for sending a change again: with `ifCurrent` the change is already applied when that read-through is current and has `status`.",
+        "description": "Gives the current read-through `status` again in place of `read`, forgets its finish date and deletes the final progress entry that `finish` added (dated the finish date, on the last page or at the end of the audio); earlier entries stay. Back on `reading` it keeps its rating and note, which no answer shows until it is finished or abandoned again; back on `want` it forgets them and its `format`. Only while the current read-through is read, otherwise 409 `not_finished`. Follows the rules for sending a change again: with `ifCurrent` the change is already applied when that read-through is current and has `status`.",
         "parameters": [
           {
             "in": "path",
@@ -14360,7 +14870,7 @@
     },
     "/api/v1/reading/books/{bookId}/review": {
       "put": {
-        "description": "Sets `rating`, `note`, `format` or several of them of the current read-through, or of `readingId`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is `read` or `abandoned` has a review, otherwise 409 `not_finished`; one that stops being finished or abandoned (reopened, started again) loses its rating and note, but keeps its `format` unless `reopen` puts it back on `want`. Without `readingId`, `ifCurrent` names the current read-through the client saw, and another one gives 409 `reading_changed`; a `readingId` that is not one of the user's for this book (any more) gives 409 `reading_changed`. Sending the same review again changes nothing.",
+        "description": "Sets `rating`, `note`, `format` or several of them of the current read-through, or of `readingId`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is `read` or `abandoned` has a review, otherwise 409 `not_finished`; one that goes back to `reading` keeps its rating, note and `format`, and no answer shows the first two until it is finished or abandoned again. One that `reopen` puts back on `want` loses all three. Without `readingId`, `ifCurrent` names the current read-through the client saw, and another one gives 409 `reading_changed`; a `readingId` that is not one of the user's for this book (any more) gives 409 `reading_changed`. Sending the same review again changes nothing.",
         "parameters": [
           {
             "in": "path",
@@ -14581,6 +15091,116 @@
           }
         },
         "summary": "Change the start date",
+        "tags": ["Reading"]
+      }
+    },
+    "/api/v1/reading/books/{bookId}/want-place": {
+      "put": {
+        "description": "Puts the book right `before` or right `after` another one the signed-in user wants to read, by that book's id. The list runs from top to bottom, `before` being above, and is one order for the books within reach and the wishlist; the household and the wishlist's link show the wishes in it. A book wanted later goes on top. 409 `not_wanted` when either book is not on the user's list (any more); nothing moves then. Sending the same request again changes nothing.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "before": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["before"],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "after": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["after"],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReading"
+                }
+              }
+            },
+            "description": "The book's reading"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Move a book on the list of books to read",
         "tags": ["Reading"]
       }
     },
@@ -15377,7 +15997,7 @@
     },
     "/api/v1/reading/want": {
       "get": {
-        "description": "`within`: the household owns a copy or a file (e-book or audiobook) or has borrowed the book. `wishlist`: everything else.",
+        "description": "`within`: the household owns a copy or a file (e-book or audiobook) or has borrowed the book. `wishlist`: everything else. Both follow one order, the one `want-place` changes.",
         "parameters": [
           {
             "description": "Opaque cursor from the previous page's `nextCursor`.",
@@ -15436,7 +16056,7 @@
                 }
               }
             },
-            "description": "Newest first"
+            "description": "In the user's order, newly wanted ones first"
           },
           "400": {
             "content": {
@@ -18789,6 +19409,84 @@
           }
         },
         "summary": "Look up an item of the import folder in the catalogues",
+        "tags": ["Uploads"]
+      }
+    },
+    "/api/v1/uploads/waiting": {
+      "get": {
+        "description": "Admins only. How many items `GET /uploads/import-batch` and `GET /uploads/import-audiobooks` have, estimated from the names of files and folders alone, so that it answers quickly. A folder with audio files directly in it counts as one audiobook together with its subfolders, unless M4Bs in there have different names: then each M4B directly in it counts as one, even when they are parts of one book, and each subfolder is looked at by itself. An import folder that is missing or cannot be read holds nothing.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "audiobooks": {
+                      "type": "integer"
+                    },
+                    "ebooks": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["ebooks", "audiobooks"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The counts"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Count the books in the import folders",
         "tags": ["Uploads"]
       }
     },

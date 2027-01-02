@@ -1,6 +1,21 @@
 /** The longest note a member may write on a finished book, in characters. */
 export const maxReviewNote = 2000;
 
+type Review = { rating: number | null; note: string | null };
+
+/**
+ * The rating and the note as anybody gets to see them. A book marked as read
+ * too early keeps them while it is being read, for when it is finished.
+ */
+export const shownReview = ({
+  status,
+  rating,
+  note,
+}: Review & { status: string }): Review =>
+  status === "read" || status === "abandoned"
+    ? { rating, note }
+    : { rating: null, note: null };
+
 /**
  * The mean of the ratings given, to one decimal; unrated reads (null) do not
  * count, and without any rating there is no average (null).

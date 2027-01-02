@@ -117,6 +117,24 @@ describe("books", () => {
     expect((await call("/books?missing=title")).status).toBe(400);
   });
 
+  it("ends a cover's address with its tone, in the list and in suggestions", async () => {
+    const { db, call, addBook } = await setup();
+    const { id } = await addBook({ title: "Dune" });
+    const thumbnails = async () => {
+      const found = [
+        await call("/books"),
+        await call("/books/suggestions?q=Dnue"),
+      ];
+      return found.map(({ body }) => body.items[0].thumbnailUrl);
+    };
+    const bare = `/api/v1/books/${id}/cover?size=thumb&v=a.jpg`;
+    db.update(book).set({ coverPath: "a.jpg" }).run();
+    expect(await thumbnails()).toEqual([bare, bare]);
+    db.update(book).set({ coverTone: "#d4321f" }).run();
+    const toned = `${bare}&c=d4321f`;
+    expect(await thumbnails()).toEqual([toned, toned]);
+  });
+
   it("filters by location including the locations inside", async () => {
     const { call, addBook, titles } = await setup();
     const home = (await call("/locations", "POST", { name: "Home" })).body;

@@ -37,6 +37,11 @@ export type Seen = { id: string; status: ReadingStatus } | null;
 /** The statuses undoing a finish gives back. */
 export type Reopened = Extract<UndoFinish, { kind: "reopen" }>["status"];
 export type ContactInput = { id: string } | { name: string };
+/** The format and the review of a read-through before a finish, if it had them. */
+export type Kept = {
+  keptFormat?: ReadFormat;
+  keptReview?: { rating: number | null; note: string | null };
+};
 
 // What each change asks of the server: the request's body, and the book or
 // loan its path names. The API makes everything a replay needs optional; the
@@ -148,7 +153,7 @@ export type Refs = {
    * `creates`: an automatic entry that did not exist before it, so that the
    * server has it only once this is sent (missing in entries queued before
    * entries could be removed). `finishes`: the entry is on the last page and
-   * marks the book as read. `keptFormat` as for `finish`.
+   * marks the book as read. `keptFormat` and `keptReview` as for `finish`.
    */
   progress: About & {
     readingId: string;
@@ -156,18 +161,16 @@ export type Refs = {
     automatic?: true;
     creates?: true;
     finishes?: true;
-    keptFormat?: ReadFormat;
-  };
+  } & Kept;
   /**
    * `progressId` names the final entry on the phone only: the server makes
-   * its own id for it. `keptFormat`: the format the read-through had before,
-   * for taking the finish back.
+   * its own id for it. `keptFormat` and `keptReview`: what the read-through
+   * had before, for taking the finish back.
    */
   finish: About & {
     readingId: string;
     progressId: string;
-    keptFormat?: ReadFormat;
-  };
+  } & Kept;
   /** `readingId`: the read-through that gets its status from before back. */
   reopen: About & { readingId: string };
   /** `readingId`: the finished or abandoned read-through that is reviewed. */

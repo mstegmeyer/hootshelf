@@ -21,13 +21,16 @@ import { UploadError } from "../uploads/upload-error";
 import { UploadProgress } from "../uploads/upload-progress";
 import { useChunkedUpload } from "../uploads/use-chunked-upload";
 import { ebookTypes } from "./add-book-upload";
+import { useHoldContents } from "./hold-removal";
 import { dangerItem, ListRow, rowDetail } from "./list-row";
 import {
   attachUpload,
   type BookDetail,
+  ebookUploadKey,
   type FileDetail,
   refreshCatalogue,
 } from "./queries";
+import { heldFile } from "./removal";
 import { RemoveFileDialog } from "./remove-file-dialog";
 
 /** The e-book files; an audiobook is the audiobook section's. */
@@ -54,6 +57,7 @@ export function useEbookUpload(book: BookDetail) {
   const [replacing, setReplacing] = useState<File>();
   const files = ebookFilesOf(book);
   const upload = useChunkedUpload({
+    mutationKey: ebookUploadKey(book.id),
     fingerprint: ({ file }: { file: File; replace: boolean }) =>
       ebookFingerprint(file),
     upload: ({ file }, options) => uploadEbook(file, options),
@@ -173,6 +177,8 @@ export function EbookRow({
   const { t } = useTranslation(["books", "reader"]);
   const format = useFormat();
   const [removing, setRemoving] = useState(false);
+  const { heldLabel, mustStay, removeMissingFile } = useHoldContents(book);
+  const held = heldFile(file.id);
   const last = book.copies.length === 0 && book.files.length === 1;
   const read = showRead && isReadableEpub(file);
   const url = file.missing ? null : file.url;
@@ -180,6 +186,7 @@ export function EbookRow({
   return (
     <>
       <ListRow
+        held={{ key: held, label: heldLabel(held, t("ebook.missingRemoved")) }}
         format="ebook"
         name={t("ebook.name", { format: file.format.toUpperCase() })}
         action={
@@ -220,8 +227,11 @@ export function EbookRow({
               {t("contents.newVersion")}
             </DropdownMenuItem>
             <DropdownMenuItem
+              disabled={mustStay(held)}
               className={dangerItem}
-              onSelect={() => setRemoving(true)}
+              onSelect={() =>
+                file.missing ? removeMissingFile(file) : setRemoving(true)
+              }
             >
               {file.missing ? t("ebook.removeMissing") : t("ebook.remove")}
             </DropdownMenuItem>
@@ -249,19 +259,9 @@ export function EbookRow({
           book={book}
           file={file}
           onClose={() => setRemoving(false)}
-          title={
-            file.missing ? t("ebook.missingTitle") : t("ebook.removeTitle")
-          }
-          text={
-            file.missing
-              ? t("ebook.missingText")
-              : last
-                ? t("ebook.removeLast")
-                : t("ebook.removeText")
-          }
-          submit={
-            file.missing ? t("ebook.removeMissing") : t("ebook.removeSubmit")
-          }
+          title={t("ebook.removeTitle")}
+          text={last ? t("ebook.removeLast") : t("ebook.removeText")}
+          submit={t("ebook.removeSubmit")}
         />
       )}
     </>

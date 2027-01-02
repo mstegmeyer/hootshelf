@@ -6,10 +6,21 @@ const setup = (
   run: () => Promise<string>,
   undo?: () => Promise<unknown>,
   undoMs?: number,
+  answers?: {
+    canUndo?(result: string): boolean;
+    isFinal?(error: Error): boolean;
+  },
 ) => {
   const clock = fakeClock();
   const calls = { settled: vi.fn(), left: vi.fn(), failedAway: vi.fn() };
-  const action = createAction({ run, undo, undoMs, ...calls, clock });
+  const action = createAction({
+    run,
+    undo,
+    undoMs,
+    ...answers,
+    ...calls,
+    clock,
+  });
   return { clock, calls, action };
 };
 
@@ -392,6 +403,90 @@ describe("leaving", () => {
       new Error("offline"),
     );
     expect(calls.left).not.toHaveBeenCalled();
+  });
+});
+
+describe("a result that cannot be taken back", () => {
+  const canUndo = (result: string) => result === "loan";
+  const undo = async () => {};
+
+  it("is only said to be done, and settled after that", async () => {
+    const run = async () => "somebody else's";
+    const { clock, calls, action } = setup(run, undo, undefined, { canUndo });
+    action.press();
+    await clock.advance(1499);
+    expect(action.view().phase).toBe("done");
+    expect(calls.settled).not.toHaveBeenCalled();
+    await clock.advance(1);
+    expect(action.view().phase).toBe("idle");
+    expect(calls.settled).toHaveBeenCalledExactlyOnceWith("somebody else's");
+  });
+
+  it("hands nothing on when the button goes away", async () => {
+    const run = async () => "somebody else's";
+    const { clock, calls, action } = setup(run, undo, undefined, { canUndo });
+    action.press();
+    await clock.advance(0);
+    action.leave();
+    expect(calls.settled).toHaveBeenCalledOnce();
+    expect(calls.left).not.toHaveBeenCalled();
+  });
+
+  it("does not keep the others from being taken back", async () => {
+    const run = async () => "loan";
+    const { clock, action } = setup(run, undo, undefined, { canUndo });
+    action.press();
+    await clock.advance(1500);
+    expect(action.view().phase).toBe("undo");
+  });
+});
+
+describe("a failure for good", () => {
+  const gone = new Error("gone");
+  const refuse = () => Promise.reject(gone);
+  const isFinal = (error: Error) => error === gone;
+
+  it("ends the offer of an undo and is told elsewhere", async () => {
+    const run = vi.fn(async () => "loan");
+    const { clock, calls, action } = setup(run, refuse, undefined, { isFinal });
+    action.press();
+    await clock.advance(1500);
+    action.press();
+    await clock.advance(0);
+    expect(action.view()).toEqual({ phase: "idle", error: null });
+    expect(calls.settled).toHaveBeenCalledExactlyOnceWith("loan");
+    expect(calls.failedAway).toHaveBeenCalledExactlyOnceWith(gone);
+    // The second click of a double click on "Undo".
+    await clock.advance(1499);
+    action.press();
+    await clock.advance(0);
+    expect(run).toHaveBeenCalledOnce();
+    await clock.advance(1);
+    action.press();
+    await clock.advance(0);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts the action over", async () => {
+    const { clock, calls, action } = setup(refuse, undefined, undefined, {
+      isFinal,
+    });
+    action.press();
+    await clock.advance(0);
+    expect(action.view()).toEqual({ phase: "idle", error: null });
+    expect(calls.settled).not.toHaveBeenCalled();
+    expect(calls.failedAway).toHaveBeenCalledExactlyOnceWith(gone);
+  });
+
+  it("is no other failure", async () => {
+    const run = () => Promise.reject(new Error("offline"));
+    const { clock, calls, action } = setup(run, undefined, undefined, {
+      isFinal,
+    });
+    action.press();
+    await clock.advance(0);
+    expect(action.view().phase).toBe("failed");
+    expect(calls.failedAway).not.toHaveBeenCalled();
   });
 });
 

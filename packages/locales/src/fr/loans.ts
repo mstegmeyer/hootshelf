@@ -44,8 +44,7 @@ export default {
   noLocation: "Sans emplacement",
   loadMore: "Charger plus",
   markReturned: "Marquer comme rendu",
-  returnedFor: "Marquer {{title}} comme rendu",
-  returnedShort: "Rendu",
+  returned: "Rendu",
   markReturnedShort: "Rendu",
   return: {
     title: "Marquer comme rendu",
@@ -86,6 +85,7 @@ export default {
   },
   menu: {
     label: "Options pour {{title}}",
+    returnedOn: "Rendu un autre jour…",
     edit: "Modifier le prêt",
     copyReminder: "Copier le rappel",
     shareReminder: "Partager le rappel",
@@ -112,6 +112,10 @@ export default {
     text: "Le prêt disparaît aussi de l’historique. À utiliser pour un prêt saisi par erreur.",
     submit: "Supprimer le prêt",
   },
+  deleted: "Prêt de « {{title}} » supprimé",
+  loanOf: "Prêt de « {{title}} »",
+  loanGone: "Ce prêt n’existe plus.",
+  copyGone: "Cet exemplaire n’est plus dans la bibliothèque.",
   endBeforeStart: "Un prêt ne peut pas se terminer avant d’avoir commencé.",
   dueBeforeStart: "Le retour ne peut pas être prévu avant le début du prêt.",
   dueReminders: {

@@ -89,6 +89,7 @@ const library = {
     move: "Move…",
     genre: "Genre…",
     remove: "Remove…",
+    removeNow: "Remove",
     selectAll: "Select all shown",
     cancel: "Cancel",
     moveTitle: "Move books",

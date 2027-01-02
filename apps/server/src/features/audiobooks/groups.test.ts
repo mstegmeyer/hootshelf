@@ -7,7 +7,12 @@ import {
   copyWithAlbum,
   copyWithToneTags,
 } from "../../test/audio.ts";
-import { audioGroupsAfter, findAudioGroup } from "./groups.ts";
+import { listFolder } from "../files/listing.ts";
+import {
+  audioGroupsAfter,
+  audioGroupsByName,
+  findAudioGroup,
+} from "./groups.ts";
 
 let importDir: string;
 beforeEach(() => {
@@ -184,6 +189,75 @@ describe("the audiobooks of the import folder", () => {
     for (const [index, [, key]] of all.entries()) {
       expect(await groups(key as string)).toEqual(all.slice(index + 1));
     }
+  });
+});
+
+describe("the audiobooks that names alone tell", () => {
+  async function groupsByName() {
+    const found = [];
+    for await (const { kind, key, files } of audioGroupsByName(
+      importDir,
+      listFolder,
+    )) {
+      found.push([kind, key, files.length]);
+    }
+    return found;
+  }
+  const titles = ["Dune", "Emma", "Ilium", "Momo", "Persuasion", "Ubik"];
+
+  it.each([
+    [
+      "books in folders of their own, discs and single files",
+      7,
+      () => {
+        put("Ann/Emma/01.mp3", "Emma");
+        put("Ann/Emma/02.mp3", "Emma");
+        put("Ann/Persuasion/Persuasion.m4b", "Persuasion");
+        put("Dune/CD 1/01.mp3", "Dune (Disc 1)");
+        put("Dune/CD 2/01.mp3", "Dune (Disc 2)");
+        put("Herbert/Dune.m4b", "Dune");
+        copyFixture("book.m4b", join(importDir, "Herbert/Messiah/Messiah.aax"));
+        put("Saga/One/01.mp3", "One");
+        put("Saga/Two/01.mp3", "Two");
+        put("Single.m4b", "Single");
+      },
+    ],
+    [
+      "several M4Bs in one folder",
+      6,
+      () => {
+        for (const title of titles) put(`Libation/${title}.m4b`, title);
+      },
+    ],
+    [
+      "an M4B beside the folders of others",
+      7,
+      () => {
+        put("Audible/Loose.m4b", "Loose");
+        for (const title of titles) {
+          put(`Audible/${title}/${title}.m4b`, title);
+        }
+      },
+    ],
+  ])("are those that tags tell for %s", async (_, count, fill) => {
+    fill();
+    expect(await groupsByName()).toEqual(await groups());
+    expect(await groups()).toHaveLength(count);
+  });
+
+  it("are too many for a book in several M4Bs, too few below a loose MP3", async () => {
+    for (const part of ["one", "two", "three"]) {
+      put(`Split/${part}.m4b`, "Emma");
+    }
+    expect(await groups()).toEqual([["folder", "Split/", 3]]);
+    expect(await groupsByName()).toHaveLength(3);
+
+    rmSync(join(importDir, "Split"), { recursive: true });
+    put("Ann/stray.mp3", "Stray");
+    put("Ann/Dune/01.mp3", "Dune");
+    put("Ann/Emma/01.mp3", "Emma");
+    expect(await groups()).toHaveLength(3);
+    expect(await groupsByName()).toEqual([["folder", "Ann/", 3]]);
   });
 });
 

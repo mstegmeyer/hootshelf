@@ -95,7 +95,7 @@ export function StartForm({
   models: readonly SpeechModel[];
   bookLanguage: string | null;
   action: string;
-  onStart: (chosen: { language: string; model: string }) => void;
+  onStart: (chosen: { language: string; model: string }) => Promise<void>;
   /** More buttons. */
   children?: ReactNode;
 }) {
@@ -107,6 +107,7 @@ export function StartForm({
     () => speechLanguage(bookLanguage, models) ?? "",
   );
   const [chosen, setChosen] = useState<string>();
+  const [isStarting, setIsStarting] = useState(false);
 
   if (bookLanguage && !speechLanguage(bookLanguage, models)) {
     return (
@@ -170,7 +171,12 @@ export function StartForm({
       <DialogFooter>
         <Button
           disabled={!language}
-          onClick={() => onStart({ language, model: model.name })}
+          pending={isStarting}
+          onClick={async () => {
+            setIsStarting(true);
+            await onStart({ language, model: model.name });
+            setIsStarting(false);
+          }}
         >
           {action}
         </Button>

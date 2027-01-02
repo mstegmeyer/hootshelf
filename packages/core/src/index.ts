@@ -231,7 +231,12 @@ export {
   endsBeforeStart,
   type ReadingDates,
 } from "./reading-dates.ts";
-export { averageRating, firstLine, maxReviewNote } from "./review.ts";
+export {
+  averageRating,
+  firstLine,
+  maxReviewNote,
+  shownReview,
+} from "./review.ts";
 export { placeAfterPause } from "./rewind.ts";
 export { safeName, unknownAuthor } from "./safe-name.ts";
 export { type SearchStatus, searchStatus } from "./search-status.ts";
@@ -299,5 +304,6 @@ export {
   writeTranscript,
 } from "./transcripts.ts";
 export { type UndoFinish, undoFinish } from "./undo-finish.ts";
+export { type Beside, placeWanted, type Wanted } from "./want-order.ts";
 export { readWebVtt, type TranscriptLine, writeWebVtt } from "./web-vtt.ts";
 export { isHomeOnlyAddress, wishlistText } from "./wishlist.ts";

@@ -15,7 +15,8 @@ import { cn } from "../../lib/cn";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { usePlayer } from "../audiobooks/player";
-import type { Removable } from "../books/removal";
+import { useHoldBooks } from "../books/hold-removal";
+import { needsQuestion, type Removable } from "../books/removal";
 import { RemoveBooksDialog } from "../books/remove-books-dialog";
 import { GenreSelect } from "../genres/genre-select";
 import { LocationSelect } from "../locations/location-select";
@@ -25,7 +26,7 @@ type Dialogs = "move" | "genre" | "remove" | null;
 
 /**
  * The bar at the bottom of the library in selection mode: the count, "Move…",
- * "Genre…", "Remove…", "Select all shown" and "Cancel". It sits above the tab bar and
+ * "Genre…", "Remove", "Select all shown" and "Cancel". It sits above the tab bar and
  * the player bar; Escape leaves selection mode as Cancel does.
  */
 export function SelectionBar({
@@ -47,6 +48,7 @@ export function SelectionBar({
 }) {
   const { t } = useTranslation("library");
   const { playing } = usePlayer();
+  const holdBooks = useHoldBooks();
   const [dialog, setDialog] = useState<Dialogs>(null);
 
   useEffect(() => {
@@ -62,9 +64,19 @@ export function SelectionBar({
   const openChange = (which: Dialogs) => (open: boolean) =>
     setDialog(open ? which : null);
 
+  const remove = () => {
+    if (needsQuestion(books)) {
+      setDialog("remove");
+      return;
+    }
+    holdBooks(books);
+    onDone();
+  };
+
   return (
     <>
       <section
+        data-selection-bar
         aria-label={t("selection.bar")}
         className={cn(
           "fixed inset-x-0 z-30 px-3 md:left-[232px] md:px-10",
@@ -97,10 +109,14 @@ export function SelectionBar({
             </Button>
             <Button
               disabled={none}
-              onClick={() => setDialog("remove")}
+              onClick={remove}
               className="disabled:opacity-50"
             >
-              {t("selection.remove")}
+              {t(
+                needsQuestion(books)
+                  ? "selection.remove"
+                  : "selection.removeNow",
+              )}
             </Button>
           </div>
           <div className="order-2 flex md:order-3">

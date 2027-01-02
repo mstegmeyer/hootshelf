@@ -80,6 +80,8 @@ export default {
   appPasswordDownloadOnly: "Alleen downloaden, niet synchroniseren",
   appPasswordUnknownBook: "{{date}}: onbekend boek verzonden",
   appPasswordRevoke: "Intrekken",
+  revokeTitle: "“{{name}}” intrekken?",
+  revokeText: "De toegang stopt meteen.",
   appPasswordRevoked: "App-wachtwoord ingetrokken",
   assistantsTitle: "Assistenten en scripts",
   assistantsIntro:

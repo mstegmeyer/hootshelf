@@ -1,26 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogFooter,
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
+import { HeldRow } from "../../components/ui/held-row";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
-import { invalidate } from "../../lib/query-keys";
+import { type HeldKey, useHeld } from "../../lib/held";
+import { invalidate, invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { useRevealPanel } from "../../lib/use-reveal-panel";
 import { genresQuery, useSortedGenres } from "./queries";
 
 type ListedGenre = ReturnType<typeof useSortedGenres>[number];
+
+const heldKey = (genre: ListedGenre): HeldKey => `genre:${genre.id}`;
 
 /** Genre changes show on books, in the Library and in the statistics. */
 function useRefresh() {
@@ -65,9 +68,12 @@ export function GenresPage() {
             className="min-w-0 flex-[999_1_320px] overflow-hidden rounded-xl border border-border bg-surface"
           >
             {genres.map((genre) => (
-              <li
+              <HeldRow
                 key={genre.id}
+                held={heldKey(genre)}
+                label={t("deleted", { name: genre.label })}
                 className="border-border border-t first:border-t-0"
+                slimClassName="pr-1 pl-4"
               >
                 <button
                   type="button"
@@ -85,7 +91,7 @@ export function GenresPage() {
                     {genre.bookCount}
                   </span>
                 </button>
-              </li>
+              </HeldRow>
             ))}
           </ul>
           <section
@@ -170,8 +176,10 @@ function GenrePanel({
   genre: ListedGenre;
   onDeleted: () => void;
 }) {
-  const { t } = useTranslation(["genres", "common"]);
+  const { t } = useTranslation("genres");
+  const queryClient = useQueryClient();
   const refresh = useRefresh();
+  const { hold } = useHeld();
   const genreErrorMessage = useGenreErrorMessage();
   const save = useMutation({
     mutationFn: (name: string) =>
@@ -180,6 +188,20 @@ function GenrePanel({
       ),
     onSuccess: refresh,
   });
+
+  const remove = () => {
+    hold({
+      keys: [heldKey(genre)],
+      name: genre.label,
+      send: (init) =>
+        unwrap(
+          api.genres[":id"].$delete({ param: { id: genre.id } }, { init }),
+        ),
+      refresh: () =>
+        invalidateHeld(queryClient, "genres", queryKeys.genres.all),
+    });
+    onDeleted();
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -218,72 +240,10 @@ function GenrePanel({
         </Button>
       </form>
       <div className="border-border border-t pt-3">
-        <DeleteGenreDialog genre={genre} onDeleted={onDeleted} />
-      </div>
-    </>
-  );
-}
-
-function DeleteGenreDialog({
-  genre,
-  onDeleted,
-}: {
-  genre: ListedGenre;
-  onDeleted: () => void;
-}) {
-  const cancel = useRef<HTMLButtonElement>(null);
-  const textId = useId();
-  const { t } = useTranslation(["genres", "common"]);
-  const [open, setOpen] = useState(false);
-  const refresh = useRefresh();
-  const errorMessage = useErrorMessage();
-  const remove = useMutation({
-    mutationFn: () =>
-      unwrap(api.genres[":id"].$delete({ param: { id: genre.id } })),
-    onSuccess: async () => {
-      setOpen(false);
-      onDeleted();
-      await refresh();
-    },
-  });
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        remove.reset();
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant="danger" className="max-md:h-11">
+        <Button variant="danger" onClick={remove} className="max-md:h-11">
           {t("delete")}
         </Button>
-      </DialogTrigger>
-      <DialogContent
-        title={t("deleteTitle", { name: genre.label })}
-        describedBy={textId}
-        initialFocus={cancel}
-      >
-        <p id={textId} className="text-sm">
-          {t("deleteText", { count: genre.bookCount })}
-        </p>
-        <FormError>{remove.error && errorMessage(remove.error)}</FormError>
-        <DialogFooter>
-          <Button
-            variant="dangerSolid"
-            pending={remove.isPending}
-            onClick={() => remove.mutate()}
-          >
-            {t("deleteSubmit")}
-          </Button>
-          <DialogClose asChild>
-            <Button ref={cancel} variant="secondary">
-              {t("common:form.cancel")}
-            </Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </>
   );
 }

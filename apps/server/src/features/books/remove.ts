@@ -79,7 +79,9 @@ export async function removeBooks(
   for (const id of ids) {
     for (const file of files.filter((f) => f.bookId === id)) {
       try {
-        await removeFile(db, paths, file.bookId, file.id, listed.get(file.id));
+        await removeFile(db, paths, file.bookId, file.id, {
+          createdAt: listed.get(file.id),
+        });
       } catch (error) {
         failures.push(error);
       }

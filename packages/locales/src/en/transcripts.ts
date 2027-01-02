@@ -14,9 +14,8 @@ const transcripts = {
     "It is only in Hootshelf's database: another file has the name it needs beside the audio, or the folder cannot be written to.",
   download: "Download (VTT)",
   remove: "Remove",
-  removeTitle: "Remove the transcript?",
-  removeText:
-    "Nobody can search this audiobook for a line or read along any more. The audiobook stays.",
+  removed: "Transcript removed",
+  transcriptOf: "The transcript of “{{title}}”",
   chosen: "Is this right?",
   wholeBook: "Whole audiobook",
   lines_one: "{{formatted}} line",

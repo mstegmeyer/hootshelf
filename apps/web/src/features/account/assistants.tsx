@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -11,6 +10,7 @@ import { queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { Address } from "./address";
 import { NewSecret } from "./new-secret";
+import { RevokeButton } from "./revoke-button";
 import { Section } from "./section";
 
 const helpUrl =
@@ -49,15 +49,11 @@ export function Assistants() {
     },
   });
 
-  const revoke = useMutation({
-    mutationFn: (id: string) =>
-      unwrap(api.account["api-keys"][":id"].$delete({ param: { id } })),
-    onSuccess: (_, id) => {
-      setCreated((shown) => (shown?.id === id ? null : shown));
-      toast({ message: t("apiKeyRevoked") });
-      queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys });
-    },
-  });
+  const onRevoked = (id: string) => {
+    setCreated((shown) => (shown?.id === id ? null : shown));
+    toast({ message: t("apiKeyRevoked") });
+    queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys });
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -148,10 +144,6 @@ export function Assistants() {
             />
           )}
 
-          <FormError>
-            {revoke.error ? errorMessage(revoke.error) : undefined}
-          </FormError>
-
           {data && items.length === 0 && (
             <p className="text-ink-muted text-sm">{t("apiKeyEmpty")}</p>
           )}
@@ -178,15 +170,17 @@ export function Assistants() {
                         : t("appPasswordNeverUsed")}
                     </p>
                   </div>
-                  <Button
-                    variant="secondary"
-                    pending={revoke.isPending && revoke.variables === item.id}
-                    blocked={revoke.isPending}
-                    onClick={() => revoke.mutate(item.id)}
-                  >
-                    <Trash2 aria-hidden size={14} />
-                    {t("appPasswordRevoke")}
-                  </Button>
+                  <RevokeButton
+                    name={item.name}
+                    revoke={() =>
+                      unwrap(
+                        api.account["api-keys"][":id"].$delete({
+                          param: { id: item.id },
+                        }),
+                      )
+                    }
+                    onRevoked={() => onRevoked(item.id)}
+                  />
                 </li>
               ))}
             </ul>

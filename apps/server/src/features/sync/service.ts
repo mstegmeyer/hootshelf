@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { asc, getTableColumns } from "drizzle-orm";
+import { asc, getTableColumns, ne } from "drizzle-orm";
 import type { AnySQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
@@ -36,6 +36,8 @@ import {
   wishlistLink,
   wishMark,
 } from "../../db/schema.ts";
+import type { Tx } from "../reading/status.ts";
+import { listWishes } from "../wishlist/wishes.ts";
 
 type SyncValue = string | number | boolean | null | string[];
 
@@ -50,15 +52,28 @@ const exported = <T extends Source>(source: T, columns: ColumnName<T>[]) => {
   return { source, columns: columns as string[], selection };
 };
 
+type Row = Record<string, unknown>;
+
+type Exported = ReturnType<typeof exported> & {
+  /** The rows as one person may see them; without it everybody gets the same. */
+  seenBy?: (tx: Tx, userId: string, rows: Row[]) => Row[];
+};
+
 /**
  * What phones get, by format. Phones that have not updated keep asking for an
  * older format, so each one is a projection chosen column by column, never
  * the tables as they happen to be.
  */
-type Projection = Record<string, ReturnType<typeof exported>>;
+type Projection = Record<string, Exported>;
+
+/** The table as an older format has it, with the `added` columns at the end. */
+const extended = <T extends Source>(
+  older: { source: T; columns: string[] },
+  added: ColumnName<T>[],
+) => exported(older.source, [...(older.columns as ColumnName<T>[]), ...added]);
 
 /** The 1.0 compatibility line; later formats start from it. */
-const format3: Projection = {
+const format3 = {
   member: exported(user, ["id", "name"]),
   genre: exported(genre, ["id", "key", "name"]),
   book: exported(book, [
@@ -151,7 +166,7 @@ const format3: Projection = {
   ]),
 };
 
-const format4: Projection = {
+const format4 = {
   ...format3,
   reading: exported(reading, [
     "id",
@@ -166,7 +181,7 @@ const format4: Projection = {
   ]),
 };
 
-const format5: Projection = {
+const format5 = {
   ...format4,
   series: exported(series, ["id", "name", "foldedName", "createdAt"]),
   book: exported(book, [
@@ -193,7 +208,7 @@ const format5: Projection = {
   ]),
 };
 
-const format6: Projection = {
+const format6 = {
   ...format5,
   readingGoal: exported(readingGoal, [
     "id",
@@ -204,7 +219,7 @@ const format6: Projection = {
   ]),
 };
 
-const format7: Projection = {
+const format7 = {
   ...format6,
   loan: exported(loan, [
     "id",
@@ -219,7 +234,7 @@ const format7: Projection = {
   ]),
 };
 
-const format9: Projection = {
+const format9 = {
   ...format7,
   book: exported(book, [
     "id",
@@ -246,7 +261,7 @@ const format9: Projection = {
   ]),
 };
 
-const format10: Projection = {
+const format10 = {
   ...format9,
   reading: exported(reading, [
     "id",
@@ -270,6 +285,38 @@ const format10: Projection = {
   ]),
 };
 
+/**
+ * Where someone moved the books they want to read is private to them. The
+ * others get only what the household's wishlists show: how the wishes follow
+ * each other, as plain numbers, the first wish having the highest. Someone who
+ * moved none of them needs no numbers, since `createdAt` orders them.
+ */
+const ownWantOrder: Exported["seenBy"] = (tx, userId, rows) => {
+  const wishes = listWishes(tx, ne(reading.userId, userId));
+  const moved = new Set(
+    wishes.flatMap((wish) => (wish.wantOrder === null ? [] : wish.userId)),
+  );
+  const orders = new Map(
+    wishes
+      .filter((wish) => moved.has(wish.userId))
+      .map((wish, i, { length }) => [wish.id, length - i]),
+  );
+  return rows.map((row) =>
+    row.userId === userId
+      ? row
+      : { ...row, wantOrder: orders.get(row.id as string) ?? null },
+  );
+};
+
+const format11 = {
+  ...format10,
+  book: extended(format10.book, ["coverTone"]),
+  reading: {
+    ...extended(format10.reading, ["wantOrder"]),
+    seenBy: ownWantOrder,
+  },
+};
+
 export const formats: Record<number, Projection> = {
   3: format3,
   // Adds the reading's rating and note.
@@ -289,6 +336,8 @@ export const formats: Record<number, Projection> = {
   9: format9,
   // Adds how a book was read and which progress entries the app logged.
   10: format10,
+  // Adds the cover's tone and the order of the books someone wants to read.
+  11: format11,
 };
 
 const hidden = <T extends SQLiteTable>(
@@ -360,7 +409,10 @@ type PulledTable = {
   rows?: SyncValue[][];
 };
 
-/** A format's hash of every table, as the database stood at `revision`. */
+/**
+ * A format's hash of every table, as the database stood at `revision`; one for
+ * each person who asked for a table that not everybody sees alike.
+ */
 type CachedHashes = {
   revision: string;
   hashes: Record<string, string>;
@@ -388,11 +440,13 @@ function dbRevision(db: Db): string {
 }
 
 /**
- * Every table of the format with the hash of its content, and the columns and
- * rows of those whose hash differs from the one in `have`.
+ * Every table of the format, as `userId` may see it, with the hash of its
+ * content, and the columns and rows of those whose hash differs from the one
+ * in `have`.
  */
 export function pull(
   db: Db,
+  userId: string,
   format: number,
   have: Record<string, string> = {},
 ) {
@@ -407,43 +461,48 @@ export function pull(
   const byFormat = hashCache.get(db) ?? new Map<number, CachedHashes>();
   hashCache.set(db, byFormat);
   const cached = byFormat.get(format);
-  if (
-    cached?.revision === dbRevision(db) &&
-    Object.entries(cached.hashes).every(([name, hash]) => have[name] === hash)
-  ) {
-    return {
-      format,
-      tables: Object.fromEntries(
-        Object.entries(cached.hashes).map(
-          ([name, hash]): [string, PulledTable] => [name, { hash }],
-        ),
-      ),
-    };
+  const keyOf = (name: string) =>
+    tables[name]?.seenBy ? `${name}:${userId}` : name;
+  if (cached?.revision === dbRevision(db)) {
+    const unchanged = Object.keys(tables).flatMap(
+      (name): [string, PulledTable][] => {
+        const hash = cached.hashes[keyOf(name)];
+        return hash !== undefined && have[name] === hash
+          ? [[name, { hash }]]
+          : [];
+      },
+    );
+    if (unchanged.length === Object.keys(tables).length) {
+      return { format, tables: Object.fromEntries(unchanged) };
+    }
   }
   // One read transaction, so all tables show the same moment and a loan never
   // arrives without its book.
   return db.transaction((tx) => {
     const revision = dbRevision(db);
     const known = cached?.revision === revision ? cached.hashes : {};
-    const hashes: Record<string, string> = {};
+    const hashes = { ...known };
     const pulled = Object.entries(tables).map(
-      ([name, { source, columns, selection }]): [string, PulledTable] => {
-        const knownHash = known[name];
+      ([name, { source, columns, selection, seenBy }]): [
+        string,
+        PulledTable,
+      ] => {
+        const knownHash = known[keyOf(name)];
         if (knownHash !== undefined && have[name] === knownHash) {
-          hashes[name] = knownHash;
           return [name, { hash: knownHash }];
         }
-        const records = tx
+        const all = tx
           .select(selection)
           .from(source)
           .orderBy(asc(source.id))
           .all();
+        const records = seenBy ? seenBy(tx, userId, all) : all;
         const rows = records.map((record) =>
           columns.map((column) => record[column] as SyncValue),
         );
         // While the database is unchanged, so is the table: its known hash holds.
         const hash = knownHash ?? hashOf(columns, rows);
-        hashes[name] = hash;
+        hashes[keyOf(name)] = hash;
         return [name, have[name] === hash ? { hash } : { hash, columns, rows }];
       },
     );

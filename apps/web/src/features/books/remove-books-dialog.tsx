@@ -10,13 +10,12 @@ import {
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
-import { ApiError, api, unwrap } from "../../lib/api";
+import { api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
-import { useErrorMessage } from "../../lib/use-error-message";
 import { usePlayer } from "../audiobooks/player";
+import { useRemovalTexts } from "./hold-removal";
 import {
-  lentTitle,
   type Removable,
   removalOf,
   removalOutcome,
@@ -26,6 +25,7 @@ import {
 /**
  * Asks before removing one or several books from the library with all their
  * copies and files, then removes them in one request and says so in a toast.
+ * Without files, `useHoldBooks` removes them instead, and nothing is asked.
  */
 export function RemoveBooksDialog({
   open,
@@ -43,7 +43,7 @@ export function RemoveBooksDialog({
   const cancel = useRef<HTMLButtonElement>(null);
   const textId = useId();
   const format = useFormat();
-  const errorMessage = useErrorMessage();
+  const texts = useRemovalTexts();
   const queryClient = useQueryClient();
   const toast = useToast();
   const player = usePlayer();
@@ -60,13 +60,10 @@ export function RemoveBooksDialog({
       await onRemoved();
       onOpenChange(false);
       const { removed, staying } = removalOutcome(books, answer);
-      const message = [];
-      if (removed > 0) message.push(t("remove.done", { count: removed }));
-      if (staying.length === 1) {
-        message.push(t("remove.stays", { title: staying[0] }));
-      } else if (staying.length > 1) {
-        message.push(t("remove.staysMany", { count: staying.length }));
-      }
+      const message = [
+        removed > 0 && t("remove.done", { count: removed }),
+        texts.staying(staying),
+      ].filter(Boolean);
       toast({ message: message.join(" ") });
       await invalidate(queryClient, "booksRemoved");
     },
@@ -78,12 +75,6 @@ export function RemoveBooksDialog({
     removal.audiobooks > 0 &&
       t("remove.audiobooks", { count: removal.audiobooks }),
   ].filter((part): part is string => Boolean(part));
-
-  const error = remove.error;
-  const lent =
-    error instanceof ApiError && error.code === "copy_lent"
-      ? lentTitle(books, error.details.bookId)
-      : undefined;
 
   return (
     <Dialog
@@ -107,12 +98,7 @@ export function RemoveBooksDialog({
           <p className="text-ink-muted">{t("remove.history")}</p>
         </div>
         <FormError>
-          {error &&
-            (error instanceof ApiError && error.code === "copy_lent"
-              ? lent
-                ? t("remove.lent", { title: lent })
-                : t("remove.lentUnknown")
-              : errorMessage(error))}
+          {remove.error ? texts.refused(remove.error, books) : undefined}
         </FormError>
         <DialogFooter>
           <Button

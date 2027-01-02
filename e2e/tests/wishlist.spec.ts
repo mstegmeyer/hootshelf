@@ -6,7 +6,7 @@ import {
   setupAdmin,
   test,
 } from "../fixtures.ts";
-import { dismissToast, toasts } from "../toast.ts";
+import { toasts } from "../toast.ts";
 
 async function wishFor(page: Page, title: string, isbns: string[] = []) {
   const res = await page.request.post("/api/v1/books", {
@@ -34,20 +34,12 @@ const linksSwitch = (page: Page) =>
     name: "Let people without an account open wishlists",
   });
 
-const switchOffDialog = (page: Page) =>
-  page.getByRole("dialog", { name: "Switch off wishlist links?" });
-
-const confirmSwitchOff = (page: Page) =>
-  switchOffDialog(page).getByRole("button", { name: "Switch off" });
-
 /** Turns wishlist links on or off in the settings, without loading the page. */
 async function turnLinks(page: Page, on: boolean) {
   await openSettings(page, "Users");
   await expect(linksSwitch(page)).toBeChecked({ checked: !on });
   const saved = page.waitForResponse("**/wishlist-link/setting");
   await linksSwitch(page).click();
-  // Only switching off asks first.
-  if (!on) await confirmSwitchOff(page).click();
   expect((await saved).status()).toBe(204);
   await expect(linksSwitch(page)).toBeChecked({ checked: on });
 }
@@ -124,15 +116,20 @@ test("a shared book is taken for everybody but its wisher", async ({
 
   await other.reload();
   await expect(book(other, "Emma").getByText("Taken")).toBeVisible();
-  await other
-    .getByRole("button", { name: "Make available again: Emma" })
-    .click();
+  const free = other.getByRole("button", {
+    name: "Make available again: Emma",
+  });
+  await free.click();
   const question = other.getByRole("dialog", {
     name: "Make this book available again?",
   });
-  await expect(
-    question.getByRole("button", { name: "Keep as taken" }),
-  ).toBeFocused();
+  const keep = question.getByRole("button", { name: "Keep as taken" });
+  await expect(keep).toBeFocused();
+  // It knows here too which button was pressed.
+  await expect(question).toHaveAttribute("style", /transform-origin/);
+  await keep.click();
+  await expect(free).toBeFocused();
+  await free.click();
   await question.getByRole("button", { name: "Make available again" }).click();
   await expect(
     other.getByRole("button", { name: "I’ll get this one: Emma" }),
@@ -274,7 +271,7 @@ test("an admin turns links off and on again in the settings", async ({
   await bens.close();
 });
 
-test("the switch for links goes back when it cannot be saved", async ({
+test("the switch for links acts at once, and goes back when it is refused", async ({
   page,
 }) => {
   await setupAdmin(page);
@@ -288,53 +285,134 @@ test("the switch for links goes back when it cannot be saved", async ({
     await route.abort();
   });
 
-  // Nothing changes until the confirmation is answered with yes.
-  await linksSwitch(page).click();
-  await expect(switchOffDialog(page)).toContainText(
-    "Links already sent stop working",
-  );
-  await switchOffDialog(page).getByRole("button", { name: "Cancel" }).click();
-  await expect(switchOffDialog(page)).toHaveCount(0);
-  await expect(linksSwitch(page)).toBeChecked();
-
+  await expect(
+    page.getByText("Links already sent work only while this is on."),
+  ).toBeVisible();
   await linksSwitch(page).focus();
   await page.keyboard.press("Space");
-  await confirmSwitchOff(page).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(linksSwitch(page)).not.toBeChecked();
+  await expect(linksSwitch(page)).toHaveAttribute("aria-busy", "true");
+  await expect(linksSwitch(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(linksSwitch(page)).toBeFocused();
+  // Another press changes nothing while the first is being saved.
+  await page.keyboard.press("Space");
   await expect(linksSwitch(page)).not.toBeChecked();
   fail();
   await expect(page.getByRole("alert")).toHaveText(
     "The server cannot be reached.",
   );
   await expect(linksSwitch(page)).toBeChecked();
+  await expect(linksSwitch(page)).not.toHaveAttribute("aria-busy");
+  await expect(linksSwitch(page)).toBeFocused();
 
   await page.unroute("**/wishlist-link/setting");
-  await expect(linksSwitch(page)).toBeFocused();
   await page.keyboard.press("Space");
-  await confirmSwitchOff(page).click();
   await expect(linksSwitch(page)).not.toBeChecked();
   await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(linksSwitch(page)).not.toHaveAttribute("aria-busy");
   await page.reload();
   await expect(linksSwitch(page)).not.toBeChecked();
 });
 
-test("a link that is switched off shows nothing", async ({ page }) => {
+const linkField = (page: Page) => page.getByLabel("Link to your wishlist");
+const undoSwitchOff = (page: Page) =>
+  page.getByRole("button", { name: "Undo: Your link will be switched off" });
+
+/** The Reading page's dialog with a link, and whether that link still works. */
+async function shareLink(page: Page) {
   await setupAdmin(page);
   await wishFor(page, "Momo");
   const dialog = await openShareDialog(page);
   await dialog.getByRole("button", { name: "Create link" }).click();
-  const url = await dialog.getByLabel("Link to your wishlist").inputValue();
+  const url = await linkField(page).inputValue();
+  const token = url.split("/").at(-1);
+  const status = async () =>
+    (await page.request.get(`/api/v1/wishlist/${token}`)).status();
+  expect(await status()).toBe(200);
+  return { dialog, url, status };
+}
 
-  await dialog.getByRole("button", { name: "Switch off link" }).click();
-  const question = page.getByRole("dialog", { name: "Switch off the link?" });
-  await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
-  await question.getByRole("button", { name: "Switch off link" }).click();
+test("switching off the link can be undone, and until then it works", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { dialog, url, status } = await shareLink(page);
+  const switchOff = dialog.getByRole("button", { name: "Switch off link" });
+  await switchOff.click();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(undoSwitchOff(page)).toBeFocused();
+  // No way to copy it or to make another one.
+  await expect(linkField(page)).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: /^(Copy|Create|Make).* link/ }),
+  ).toHaveCount(0);
+  await expect(switchOff).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Copy as text" }),
+  ).toBeVisible();
+
+  // Also in a dialog that is opened again.
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Share wishlist" }).click();
+  await expect(linkField(page)).toHaveCount(0);
+  await undoSwitchOff(page).click();
+  await expect(linkField(page)).toHaveValue(url);
+  await expect(linkField(page)).toBeFocused();
+
+  await switchOff.click();
+  await page.clock.fastForward(9_000);
+  expect(await status()).toBe(200);
+  await page.clock.fastForward(1_000);
+  await expect.poll(status).toBe(404);
   await expect(
     dialog.getByRole("button", { name: "Create link" }),
   ).toBeVisible();
-  await dismissToast(page);
+  // Where the focus went when "Undo" was gone.
+  await expect(
+    dialog.getByRole("button", { name: "Copy as text" }),
+  ).toBeFocused();
 
   await page.goto(url);
   await expect(
     page.getByRole("heading", { name: "This link no longer works" }),
   ).toBeVisible();
+});
+
+test("the focus stays in the window when the list is empty too", async ({
+  page,
+  baseURL,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const made = await page.request.post("/api/v1/reading/wishlist-link", {
+    headers: { origin: new URL(baseURL ?? "").origin },
+  });
+  expect(made.ok()).toBe(true);
+  const dialog = await openShareDialog(page);
+  await dialog.getByRole("button", { name: "Switch off link" }).click();
+  await expect(undoSwitchOff(page)).toBeFocused();
+  await page.clock.fastForward(10_000);
+  await expect(
+    dialog.getByRole("button", { name: "Create link" }),
+  ).toBeVisible();
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+});
+
+test("a link that cannot be switched off comes back and says why", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { dialog, url, status } = await shareLink(page);
+  await page.route("**/reading/wishlist-link", (route) =>
+    route.request().method() === "DELETE" ? route.abort() : route.continue(),
+  );
+  await dialog.getByRole("button", { name: "Switch off link" }).click();
+  await expect(undoSwitchOff(page)).toBeVisible();
+  await page.clock.fastForward(10_000);
+  await expect(toasts(page)).toContainText(
+    "The link to your wishlist could not be switched off. The server cannot be reached.",
+  );
+  await expect(linkField(page)).toHaveValue(url);
+  expect(await status()).toBe(200);
 });

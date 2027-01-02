@@ -25,6 +25,11 @@ const reading = {
   abandonedToast: {
     marked: "Gave up “{{title}}”",
   },
+  notSavedToast: {
+    message:
+      "Not saved for “{{title}}”: {{place}}. An entry from today is further on.",
+    openBook: "Open book",
+  },
   format: {
     question: "How did you read it?",
     skip: "Skip",
@@ -46,12 +51,13 @@ const reading = {
     notSet: "Not set",
     status: "Reading status",
     clear: "Clear status",
+    cleared: "Status cleared",
+    statusOf: "Your status for “{{title}}”",
     more: "More about your reading status",
     clearTitle: "Clear your reading status?",
     clearText: "This removes:",
     clearStatus: "Your status “{{status}}”",
     clearProgress: "Your progress, up to page {{page}}",
-    clearReached: "Your progress: {{place}}",
     wantSince: "On your list since {{date}}",
     updateProgress: "Update progress",
     finished: "Finished",
@@ -133,6 +139,7 @@ const reading = {
     entryCount_one: "{{count}} entry",
     entryCount_other: "{{count}} entries",
     removeEntry: "Remove {{place}} on {{date}}",
+    entryRemoved: "{{place}} removed",
   },
   startDate: {
     title: "When did you start?",

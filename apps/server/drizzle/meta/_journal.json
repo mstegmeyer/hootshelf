@@ -225,6 +225,20 @@
       "when": 1798550906668,
       "tag": "0031_read_format",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1798749086993,
+      "tag": "0032_cover_tone",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1798755576979,
+      "tag": "0033_want_order",
+      "breakpoints": true
     }
   ]
 }

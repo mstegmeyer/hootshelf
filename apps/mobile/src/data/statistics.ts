@@ -42,8 +42,8 @@ const source: queries.StatisticsSource = {
   owned,
   audiobookOnly,
   latestEntry: { ...latestEntry, automatic: latestIsAutomatic },
-  thumbnailUrl: (bookId, coverPath) =>
-    coverUrls(bookId, coverPath).thumbnailUrl,
+  thumbnailUrl: (bookId, coverPath, coverTone) =>
+    coverUrls(bookId, coverPath, coverTone).thumbnailUrl,
 };
 
 /** Everyone in the household, for choosing whose statistics to show. */

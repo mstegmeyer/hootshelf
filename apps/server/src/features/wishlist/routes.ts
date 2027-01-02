@@ -172,8 +172,11 @@ export const wishlistRoutes = createRouter()
                 id: wish.bookId,
                 title: wish.title,
                 authors: wish.authors,
-                thumbnailUrl: coverUrls(wish.bookId, wish.coverPath)
-                  .thumbnailUrl,
+                thumbnailUrl: coverUrls(
+                  wish.bookId,
+                  wish.coverPath,
+                  wish.coverTone,
+                ).thumbnailUrl,
               },
               isbn: buyLink ? wish.isbn : null,
               mark: stateOf(wish.id),

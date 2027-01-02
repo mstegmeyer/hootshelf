@@ -83,6 +83,9 @@ const LoansQuery = PaginationQuery.extend({
   bookId: z.string().optional().openapi({
     description: "Only loans of this book",
   }),
+  contactId: z.string().optional().openapi({
+    description: "Only loans to or from this person",
+  }),
 });
 
 const ActiveLoansQuery = LoansQuery.extend({

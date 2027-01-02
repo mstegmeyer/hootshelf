@@ -308,12 +308,10 @@ test("removing another book leaves the player alone", async ({
   await listen(page);
 
   await page.goto(`/books/${other.id}`);
-  await page.getByRole("button", { name: "Remove from library…" }).click();
   await page
-    .getByRole("dialog", { name: "Remove this book from the library?" })
-    .getByRole("button", { name: "Remove", exact: true })
+    .getByRole("button", { name: "Remove from library", exact: true })
     .click();
-  await expect(toasts(page)).toContainText("Removed 1 book from the library.");
+  await expect(toasts(page)).toContainText("Removed “Emma” from the library");
   // A reload restores the bar only if the player was not closed.
   await page.reload();
   await expect(bar(page)).toContainText(title);
@@ -431,7 +429,10 @@ const seekSlider = (player: Locator) =>
 const timeShown = async (player: Locator) =>
   Number(await seekSlider(player).getAttribute("aria-valuenow"));
 
-/** Opens a book of one long chapter and pauses at once; the place is saved. */
+/**
+ * Opens a book of one long chapter and pauses at once. The place is saved, and
+ * the page knows it: until then it sends the place once more when it is left.
+ */
 async function pauseLongBook(page: Page, audiobookDir: string) {
   await setupAdmin(page);
   const book = await importAudiobook(page, audiobookDir, title, ["long.mp3"]);
@@ -439,7 +440,13 @@ async function pauseLongBook(page: Page, audiobookDir: string) {
   await listen(page);
   const player = await controls(page);
   await expect.poll(() => timeShown(player)).toBeGreaterThan(0);
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PUT" &&
+      response.url().includes("/reading/positions/"),
+  );
   await player.getByRole("button", { name: "Pause" }).click();
+  await (await saved).finished();
   await placeSavedAt(page, await timeShown(player));
   return { book, player };
 }

@@ -14,7 +14,7 @@ import {
 import { deleteCoverFiles } from "../books/covers.ts";
 import { deleteUnreferencedBook } from "../books/service.ts";
 import { removeEbook, syncEbooks } from "../ebooks/store.ts";
-import { type FileFormat, findFile } from "./common.ts";
+import { type Expected, type FileFormat, findFile } from "./common.ts";
 
 export const mediaTypes: Record<FileFormat, string> = {
   epub: "application/epub+zip",
@@ -126,22 +126,22 @@ export async function syncFiles(db: Db, paths: Paths, bookId: string) {
 
 /**
  * Deletes the file from disk (if it is still there) and from the catalogue.
- * The book goes too when nothing else refers to it. With `createdAt`, a file
- * that was replaced since then stays.
+ * The book goes too when nothing else refers to it. A file that is not as
+ * `expected` stays.
  */
 export async function removeFile(
   db: Db,
   paths: Paths,
   bookId: string,
   fileId: string,
-  createdAt?: number,
+  expected?: Expected,
 ) {
   const { ebookDir, audiobookDir } = paths;
   const file = findFile(db, bookId, fileId);
   const removed =
     file.format === "audio"
-      ? await removeAudiobook(db, audiobookDir, bookId, fileId, createdAt)
-      : await removeEbook(db, ebookDir, bookId, fileId, createdAt);
+      ? await removeAudiobook(db, audiobookDir, bookId, fileId, expected)
+      : await removeEbook(db, ebookDir, bookId, fileId, expected);
   const { kept, inLibrary, coverPath } = deleteUnreferencedBook(db, bookId);
   if (coverPath) await deleteCoverFiles(paths, coverPath);
   return { removed, bookKept: kept, bookInLibrary: inLibrary };

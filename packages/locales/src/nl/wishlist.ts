@@ -27,6 +27,9 @@ export default {
     offline:
       "Je bent offline. Maak verbinding met de server om de link te bekijken of te wijzigen.",
     switchedOff: "Link uitgeschakeld",
+    goingOff: "Je link wordt zo uitgeschakeld",
+    notSwitchedOff:
+      "De link naar je verlanglijst kon niet worden uitgeschakeld. {{reason}}",
     linksOff:
       "Links naar verlanglijsten staan hier uit. Je kunt je lijst nog steeds als tekst versturen, en je huishouden ziet hem op de pagina “Huishouden”.",
   },

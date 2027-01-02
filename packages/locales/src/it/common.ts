@@ -44,6 +44,7 @@ export default {
     required: "Obbligatorio",
   },
   action: {
+    saved: "Salvato",
     undo: "Annulla",
     undone: "Annullato",
     about: "{{word}}: {{about}}",
@@ -74,6 +75,7 @@ export default {
   errors: {
     generic: "Qualcosa è andato storto. Riprova.",
     network: "Il server non è raggiungibile.",
+    notDeleted: "{{name}}: eliminazione non riuscita. {{reason}}",
     dayInFuture: "La data non può essere nel futuro.",
     retry: "Riprova",
     pageTitle: "Qualcosa è andato storto",

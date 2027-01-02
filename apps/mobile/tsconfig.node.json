@@ -11,6 +11,8 @@
     "modules/home-widget/plugin.ts",
     "modules/home-widget/plugin.test.ts",
     "plugins",
+    "src/features/books/cover-place.ts",
+    "src/features/books/cover-place.test.ts",
     "src/features/connect/server.ts",
     "src/features/connect/server.test.ts",
     "src/features/demo/demo.ts",

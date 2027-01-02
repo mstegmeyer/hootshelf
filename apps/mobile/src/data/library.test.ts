@@ -5,6 +5,7 @@ import {
   getBook,
   type LibraryQuery,
   libraryFacets,
+  libraryShelves,
   librarySummary,
   listLanguages,
   listLibrary,
@@ -153,6 +154,46 @@ describe("library parity", () => {
         ).toEqual(await ok(user.api.books.facets.$get({ query })));
       }
     }
+  }, 20_000);
+
+  test("the shelves equal GET /books/shelves for every filter, sort and user", async () => {
+    const library = await setup();
+    const { db, admin, member, books, locations } = library;
+    const dune = await ok(
+      admin.api.books[":id"].$get({ param: { id: books.dune } }),
+    );
+    const lent = await ok(
+      admin.api.loans.lent.$get({ query: { copyId: dune.copies[0]?.id } }),
+    );
+    const loanId = lent.items[0]?.id ?? "";
+    await ok(
+      admin.api.loans[":id"].$patch({
+        param: { id: loanId },
+        json: { dueOn: "2026-12-01" },
+      }),
+    );
+    await pullInto(db, admin.api);
+    for (const user of [admin, member]) {
+      for (const query of queries(library)) {
+        expect(
+          libraryShelves(db, user.id, query),
+          JSON.stringify(query),
+        ).toEqual(await ok(user.api.books.shelves.$get({ query })));
+      }
+    }
+
+    const shelves = libraryShelves(db, admin.id);
+    expect(shelves.books).toHaveLength(16);
+    expect(shelves.files).toHaveLength(2);
+    expect(shelves.copies.filter((c) => c.bookId === books.dune)).toMatchObject(
+      [
+        {
+          locationId: locations.topBoard,
+          lent: { loanId, name: "Lena", dueOn: "2026-12-01" },
+        },
+        { locationId: locations.study, lent: null },
+      ],
+    );
   }, 20_000);
 
   test("the languages equal GET /books/languages", async () => {
@@ -352,7 +393,9 @@ describe("library parity", () => {
         { id: books.quiz, position: null, inLibrary: true },
       ],
     });
-    expect(getBook(db, books.momo)?.coverUrl).toMatch(/cover\?v=/);
+    // With and without a tone.
+    expect(getBook(db, books.momo)?.coverUrl).toMatch(/cover\?v=.+&c=/);
+    expect(getBook(db, books.messiah)?.coverUrl).toMatch(/cover\?v=[^&]+$/);
     expect(getBook(db, books.ebook)?.files).toHaveLength(1);
 
     const res = await admin.api.books[":id"].$get({
@@ -448,6 +491,7 @@ describe("library at the size of a real household", () => {
         listLibrary(db, "user-2", { q: "story 1", sort: "author" }),
       (db: LocalDb) => listLibrary(db, "user-1", { reading: "none" }),
       (db: LocalDb) => listLibrary(db, "user-1", { series: "series-3" }),
+      (db: LocalDb) => libraryShelves(db, "user-1"),
       (db: LocalDb) => suggestBooks(db, "user-1", "stry"),
       (db: LocalDb) => librarySummary(db),
       (db: LocalDb) => getBook(db, "book-3", "user-1"),

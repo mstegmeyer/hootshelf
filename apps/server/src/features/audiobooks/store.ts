@@ -17,6 +17,7 @@ import {
   assertFormatFree,
   assertNotInLibrary,
   caseless,
+  type Expected,
   findFile,
   hashFile,
   isOnDisk,
@@ -509,21 +510,24 @@ async function movePlanned(
 
 /**
  * Deletes the audiobook's file, or its folder with everything in it, then the
- * rows; only the rows when what is there is not its own. With `createdAt`, an
- * audiobook that was replaced since then, even while this waited its turn,
- * stays. Whether it was deleted.
+ * rows; only the rows when what is there is not its own. An audiobook that is
+ * not as expected, even if it changed while this waited its turn, stays.
+ * Whether it was deleted.
  */
 export function removeAudiobook(
   db: Db,
   audiobookDir: string,
   bookId: string,
   fileId: string,
-  createdAt?: number,
+  { createdAt, missing }: Expected = {},
 ) {
   return inTurn(audiobookTurn(bookId), async () => {
     const file = findFile(db, bookId, fileId);
     if (createdAt !== undefined && file.createdAt !== createdAt) return false;
     await undoPending(db, audiobookDir, file.id);
+    const isThere = (track: { path: string }) =>
+      existsSync(join(audiobookDir, track.path));
+    if (missing && tracksOf(db, file.id).some(isThere)) return false;
     await removeCopies(db, audiobookDir, file.id);
     if (await ownsPlace(db, audiobookDir, file)) {
       await rm(join(audiobookDir, file.path), { recursive: true, force: true });

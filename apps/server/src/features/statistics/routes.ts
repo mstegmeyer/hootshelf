@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { maxGoalBooks, maxGoalPages, readFormats } from "@hootshelf/core";
 import { errors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
+import { readingStatuses } from "../../db/schema.ts";
 import { GenreRef } from "../genres/routes.ts";
 import {
   deleteGoal,
@@ -73,6 +74,35 @@ const Format = z.enum(readFormats).nullable().openapi({
   description: "How the book was read; null when not specified",
 });
 
+const Member = z.object({ id: z.string(), name: z.string() });
+
+const ListedBook = z.object({
+  id: z.string(),
+  title: z.string(),
+  authors: z.array(z.string()),
+  thumbnailUrl: z.string().nullable(),
+});
+
+const duration = z
+  .number()
+  .int()
+  .nullable()
+  .openapi({ description: "Milliseconds; null when not known" });
+
+const ListenedRead = z
+  .object({
+    readingId: z.string(),
+    user: Member,
+    book: ListedBook.extend({ narrators: z.array(z.string()), duration }),
+    status: z.enum(readingStatuses),
+    startedOn: z.string().nullable(),
+    endedOn: z.string().nullable(),
+    time: z.number().int().min(1).openapi({
+      description: "Milliseconds listened in the year",
+    }),
+  })
+  .openapi("ListenedRead");
+
 const Statistics = z
   .object({
     year: z.number().int(),
@@ -87,6 +117,10 @@ const Statistics = z
     timePerDay: z.number().int().openapi({
       description:
         "Milliseconds, over the days of the year that have passed by `today`",
+    }),
+    listened: z.array(ListenedRead).openapi({
+      description:
+        "The read-throughs that `timeListened` adds up, finished or not, each with its part of it, most first",
     }),
     notInLibrary: z.number().int().openapi({
       description:
@@ -140,22 +174,25 @@ const Statistics = z
 const FinishedRead = z
   .object({
     readingId: z.string(),
-    user: z.object({ id: z.string(), name: z.string() }),
-    book: z.object({
-      id: z.string(),
-      title: z.string(),
-      authors: z.array(z.string()),
-      thumbnailUrl: z.string().nullable(),
+    user: Member,
+    book: ListedBook.extend({
+      pageCount: z.number().int().nullable(),
+      duration,
     }),
     endedOn: z.iso.date(),
     format: Format,
+    rating: z.number().int().min(1).max(5).nullable().openapi({
+      description: "Stars, 1 to 5; null when not rated",
+    }),
   })
   .openapi("FinishedRead");
 
 const UndatedRead = FinishedRead.omit({ endedOn: true }).openapi("UndatedRead");
 
-const MonthlyRead = FinishedRead.pick({ user: true, book: true })
-  .extend({
+const MonthlyRead = z
+  .object({
+    user: Member,
+    book: ListedBook,
     format: z.enum(readFormats).nullable().openapi({
       description:
         "How the book was read: what is stored on a finished read, else what its latest progress entry shows; null when not specified or when the month's reads differ",

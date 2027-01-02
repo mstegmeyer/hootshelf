@@ -1,3 +1,4 @@
+import { shownReview } from "@hootshelf/core";
 import {
   and,
   asc,
@@ -18,6 +19,7 @@ import { book, reading } from "../../db/schema.ts";
 import { coverUrls } from "../books/covers.ts";
 import { latestEntry } from "./share.ts";
 import { audiobookOnly, borrowed, borrowedFrom, owned } from "./status.ts";
+import { wantedAt } from "./want-place.ts";
 
 /** The read book's audiobook file, if it has one (at most one per book). */
 const audiobookFileId = sql<
@@ -37,6 +39,7 @@ const listColumns = {
   rating: reading.rating,
   note: reading.note,
   createdAt: reading.createdAt,
+  wantedAt,
   ...latestEntry,
   inLibrary: owned.mapWith(Boolean),
   borrowedFrom: borrowedFrom(sql.raw('"reading"."book_id"')),
@@ -46,6 +49,7 @@ const listColumns = {
   pageCount: book.pageCount,
   duration: book.duration,
   coverPath: book.coverPath,
+  coverTone: book.coverTone,
   audiobookFileId,
   epubFileId,
   audiobookOnly: audiobookOnly(sql.raw('"reading"."book_id"')).mapWith(Boolean),
@@ -66,20 +70,23 @@ const toItem = ({
   pageCount,
   duration,
   coverPath,
+  coverTone,
   audiobookFileId,
   epubFileId,
   audiobookOnly,
-  createdAt: _,
+  createdAt: _createdAt,
+  wantedAt: _wantedAt,
   ...rest
 }: ListRow) => ({
   ...rest,
+  ...shownReview(rest),
   book: {
     id: bookId,
     title,
     authors,
     pageCount,
     duration,
-    ...coverUrls(bookId, coverPath),
+    ...coverUrls(bookId, coverPath, coverTone),
     audiobookFileId,
     epubFileId,
     audiobookOnly,
@@ -97,11 +104,11 @@ export function listCurrent(db: Db, userId: string) {
 
 export type PageQuery = { cursor?: string; limit: number };
 
-/** A page of read-throughs sorted newest first by `sortBy`, with the total. */
+/** A page of read-throughs, highest `sortBy` first, with the total. */
 function pageOf(
   db: Db,
   where: SQL | undefined,
-  sortBy: typeof reading.createdAt | typeof reading.endedOn,
+  sortBy: typeof reading.createdAt | typeof wantedAt | typeof reading.endedOn,
   { cursor, limit }: PageQuery,
   nullableSort = false,
 ) {
@@ -109,12 +116,10 @@ function pageOf(
     db.select({ n: count() }).from(reading).where(where).get()?.n ?? 0;
   let after: SQL | undefined;
   if (cursor) {
-    if (sortBy === reading.createdAt) {
+    if (sortBy === reading.createdAt || sortBy === wantedAt) {
       const [value, id] = decodeCursor(cursor, ["number", "string"]);
-      after = or(
-        lt(reading.createdAt, value),
-        and(eq(reading.createdAt, value), lt(reading.id, id)),
-      );
+      const at = sql`${sortBy}`;
+      after = or(lt(at, value), and(eq(at, value), lt(reading.id, id)));
     } else if (nullableSort) {
       const [value, id] = decodeCursor(cursor, ["string?", "string"]);
       after =
@@ -146,7 +151,9 @@ function pageOf(
       ? nullableSort
         ? row.endedOn
         : (row.endedOn ?? "")
-      : row.createdAt,
+      : sortBy === wantedAt
+        ? row.wantedAt
+        : row.createdAt,
     row.id,
   ]);
   return { items: page.items.map(toItem), nextCursor: page.nextCursor, total };
@@ -155,7 +162,7 @@ function pageOf(
 /**
  * Books the user wants to read. "Within reach" means the household owns a
  * copy or an e-book file or has borrowed the book; everything else is the
- * wishlist.
+ * wishlist. Both follow the one order the user gave their books.
  */
 export function listWanted(
   db: Db,
@@ -171,7 +178,7 @@ export function listWanted(
       eq(reading.status, "want"),
       reach === "within" ? withinReach : not(withinReach as SQL),
     ),
-    reading.createdAt,
+    wantedAt,
     query,
   );
 }

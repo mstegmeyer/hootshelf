@@ -1,7 +1,8 @@
+import { actionTimes } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, MoreHorizontal } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
@@ -97,6 +98,9 @@ export function LocationsPage() {
   );
 }
 
+/** A new place stays marked for as long as a button says "Done". */
+const addedFor = { "--added-for": `${actionTimes.done}ms` } as CSSProperties;
+
 /** A place: the row opens its books, the menu at its end edits it. */
 function TreeRow({
   node,
@@ -133,6 +137,7 @@ function TreeRow({
   );
   return (
     <li
+      style={justAdded ? addedFor : undefined}
       className={cn(
         "flex items-center border-border border-t pr-1 first:border-t-0",
         justAdded && "animate-added",

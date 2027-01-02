@@ -77,6 +77,8 @@ const account = {
   appPasswordDownloadOnly: "Downloads only, cannot sync",
   appPasswordUnknownBook: "{{date}}: sent an unknown book",
   appPasswordRevoke: "Revoke",
+  revokeTitle: "Revoke “{{name}}”?",
+  revokeText: "It stops working at once.",
   appPasswordRevoked: "App password revoked",
   assistantsTitle: "Assistants and scripts",
   assistantsIntro:

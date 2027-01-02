@@ -56,7 +56,10 @@ export function useFinish({
       // Clearing the read-through the finish made, as "Clear status" does.
       try {
         const { bookKept } = await callServer((api) =>
-          api.reading.books[":bookId"].$delete({ param: { bookId } }),
+          api.reading.books[":bookId"].$delete({
+            param: { bookId },
+            query: {},
+          }),
         );
         if (!bookKept) onLeave?.();
       } catch (error) {

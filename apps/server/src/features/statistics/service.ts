@@ -24,8 +24,8 @@ const source: queries.StatisticsSource = {
   owned,
   audiobookOnly: audiobookOnly(book.id),
   latestEntry: { ...latestEntry, automatic: latestIsAutomatic },
-  thumbnailUrl: (bookId, coverPath) =>
-    coverUrls(bookId, coverPath).thumbnailUrl,
+  thumbnailUrl: (bookId, coverPath, coverTone) =>
+    coverUrls(bookId, coverPath, coverTone).thumbnailUrl,
 };
 
 function ofKnownUser<T>(answer: T | null) {

@@ -3,8 +3,9 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Worker } from "node:worker_threads";
 import { writeWebVtt } from "@hootshelf/core";
+import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { audioChapter } from "../../db/schema.ts";
+import { audioChapter, book } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
 import { endLineSearch, findLines } from "./line-search-thread.ts";
@@ -151,6 +152,18 @@ describe("transcript search", () => {
       coverUrl: null,
       start: 1000,
     });
+  });
+
+  it("gives the cover's address as the book has it", async () => {
+    const { db, request, token, search, alpen } = await setupBoth();
+    db.update(book)
+      .set({ coverPath: "a.jpg", coverTone: "#d4321f" })
+      .where(eq(book.id, alpen.id))
+      .run();
+    const res = await request(`/api/v1/books/${alpen.id}`, { token });
+    const { coverUrl } = (await res.json()) as { coverUrl: string };
+    expect(coverUrl).toMatch(/&c=d4321f$/);
+    expect((await search({ q: "lag" }))[0]?.coverUrl).toBe(coverUrl);
   });
 
   it("puts closer hits first, whatever the title", async () => {

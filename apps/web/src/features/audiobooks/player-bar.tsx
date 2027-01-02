@@ -25,7 +25,7 @@ import { DateDialog } from "../reading/date-dialog";
 import { myReadingQuery } from "../reading/queries";
 import { StartBar } from "../reading/start-bar";
 import { LineSearchDialog } from "../transcripts/line-search-dialog";
-import { transcriptQuery } from "../transcripts/queries";
+import { useTranscript } from "../transcripts/queries";
 import { ReadAlong } from "../transcripts/read-along";
 import { ChapterList, useChapterName } from "./chapter-list";
 import { usePlayer, usePlayerSettings, usePlayerTime } from "./player";
@@ -299,13 +299,9 @@ function CloseButton({ withText = false }: { withText?: boolean }) {
   );
 }
 
-function useTranscript() {
+function usePlayingTranscript() {
   const { playing } = usePlayer();
-  const { data } = useQuery({
-    ...transcriptQuery(playing?.fileId ?? ""),
-    enabled: playing !== null,
-  });
-  return data?.transcript ?? null;
+  return useTranscript(playing?.fileId) ?? null;
 }
 
 /** Only for an audiobook with a transcript. */
@@ -313,7 +309,7 @@ function LineSearchButton({ iconOnly = false }: { iconOnly?: boolean }) {
   const { t } = useTranslation("transcripts");
   const { playing } = usePlayer();
   const [open, setOpen] = useState(false);
-  const transcript = useTranscript();
+  const transcript = usePlayingTranscript();
   if (!playing || !transcript) return null;
   return (
     <>
@@ -430,7 +426,7 @@ function DesktopBar({ marks }: { marks: PlayerMarks }) {
   const { t } = useTranslation(["audiobooks", "transcripts"]);
   const { playing } = usePlayer();
   const now = useNow();
-  const transcript = useTranscript();
+  const transcript = usePlayingTranscript();
   /** The transcript that is open, by its age: one made later does not open by itself. */
   const [openTranscript, setOpenTranscript] = useState<number | null>(null);
   const readButton = useRef<HTMLButtonElement>(null);
@@ -527,7 +523,7 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
   const { playing } = usePlayer();
   const [expanded, setExpanded] = useState(false);
   const now = useNow();
-  const transcript = useTranscript();
+  const transcript = usePlayingTranscript();
   const [openTranscript, setOpenTranscript] = useState<number | null>(null);
   if (!now || !playing) return null;
   const { book } = now;

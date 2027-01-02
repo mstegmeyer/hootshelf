@@ -13,7 +13,6 @@ import {
   completePageCount,
   formatOnFinish,
   isReplay,
-  noReview,
   owner,
   readingChanged,
   readThroughOwner,
@@ -248,7 +247,7 @@ export function deleteProgress(
       isFinalEntry(entry, current, found)
     ) {
       tx.update(reading)
-        .set({ status: "reading", endedOn: null, ...noReview })
+        .set({ status: "reading", endedOn: null })
         .where(eq(reading.id, current.id))
         .run();
     }

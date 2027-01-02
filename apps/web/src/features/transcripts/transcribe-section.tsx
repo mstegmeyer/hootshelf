@@ -192,8 +192,9 @@ export function TranscribeSection({
     }
 
     const begin =
-      (replaces?: number) => (chosen: { language: string; model: string }) => {
-        start({ fileId, title, ...chosen, replaces });
+      (replaces?: number) =>
+      async (chosen: { language: string; model: string }) => {
+        await start({ fileId, title, ...chosen, replaces });
         again?.onClose();
       };
     if (transcript && until !== undefined) {

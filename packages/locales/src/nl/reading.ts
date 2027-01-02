@@ -27,6 +27,11 @@ export default {
   abandonedToast: {
     marked: "Gestopt met “{{title}}”",
   },
+  notSavedToast: {
+    message:
+      "Niet opgeslagen voor “{{title}}”: {{place}}. Een vermelding van vandaag is verder.",
+    openBook: "Boek openen",
+  },
   format: {
     question: "Hoe heb je het gelezen?",
     skip: "Overslaan",
@@ -49,12 +54,13 @@ export default {
     notSet: "Niet ingesteld",
     status: "Leesstatus",
     clear: "Status wissen",
+    cleared: "Status gewist",
+    statusOf: "Je status van “{{title}}”",
     more: "Meer over je leesstatus",
     clearTitle: "Je leesstatus wissen?",
     clearText: "Dit wordt verwijderd:",
     clearStatus: "Je status “{{status}}”",
     clearProgress: "Je voortgang, tot pagina {{page}}",
-    clearReached: "Je voortgang: {{place}}",
     wantSince: "Op je lijst sinds {{date}}",
     updateProgress: "Bijwerken",
     finished: "Uitgelezen",
@@ -138,6 +144,7 @@ export default {
     entryCount_one: "{{count}} vermelding",
     entryCount_other: "{{count}} vermeldingen",
     removeEntry: "{{place}} op {{date}} verwijderen",
+    entryRemoved: "{{place}} verwijderd",
   },
   startDate: {
     title: "Wanneer ben je begonnen?",

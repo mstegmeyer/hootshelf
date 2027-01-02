@@ -42,8 +42,7 @@ const loans = {
   noLocation: "No location",
   loadMore: "Load more",
   markReturned: "Mark returned",
-  returnedFor: "Mark {{title}} as returned",
-  returnedShort: "Returned",
+  returned: "Returned",
   markReturnedShort: "Mark returned",
   return: {
     title: "Mark as returned",
@@ -84,6 +83,7 @@ const loans = {
   },
   menu: {
     label: "More for {{title}}",
+    returnedOn: "Returned on another day…",
     edit: "Edit loan",
     copyReminder: "Copy reminder",
     shareReminder: "Share reminder",
@@ -110,6 +110,10 @@ const loans = {
     text: "The loan disappears from the history too. Use this for a loan entered by mistake.",
     submit: "Delete loan",
   },
+  deleted: "Loan of “{{title}}” deleted",
+  loanOf: "The loan of “{{title}}”",
+  loanGone: "This loan no longer exists.",
+  copyGone: "This copy is no longer in the library.",
   endBeforeStart: "A loan cannot end before it starts.",
   dueBeforeStart: "A loan cannot be due before it starts.",
   dueReminders: {

@@ -7,6 +7,7 @@ import {
   hasLoaded,
   pullRequest,
   RefusedPull,
+  sharedFormat,
   syncFormat,
 } from "./pull.ts";
 import { type LocalDb, meta, prepareLocalDb } from "./schema.ts";
@@ -40,6 +41,15 @@ async function setup() {
 
 const changes = (db: LocalDb) =>
   db.get<{ n: number }>(sql`select total_changes() as n`).n;
+
+test("the newest format that app and server both know is taken, down to the one of 1.0.0", () => {
+  expect(sharedFormat([8, 9, 10, 11, 12])).toBe(11);
+  expect(sharedFormat([8, 9, 10])).toBe(10);
+  expect(sharedFormat([8, 9])).toBe(9);
+  expect(sharedFormat([3, 4, 5, 6, 7, 8])).toBe(8);
+  expect(sharedFormat([7])).toBeUndefined();
+  expect(sharedFormat([12])).toBeUndefined();
+});
 
 describe("pull", () => {
   test("is refused whole when the server names a file the phone cannot safely write", async () => {

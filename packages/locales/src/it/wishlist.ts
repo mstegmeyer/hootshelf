@@ -26,6 +26,9 @@ export default {
     notLoaded: "Impossibile caricare il link.",
     offline: "Sei offline. Connettiti al server per vedere o cambiare il link.",
     switchedOff: "Link disattivato",
+    goingOff: "Il tuo link sta per essere disattivato",
+    notSwitchedOff:
+      "Non è stato possibile disattivare il link alla tua lista dei desideri. {{reason}}",
     linksOff:
       "Qui i link alle liste dei desideri sono disattivati. Puoi comunque inviare la tua lista come testo, e chi vive con te la vede nella pagina “Casa”.",
   },

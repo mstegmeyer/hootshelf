@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  lastToGo,
   lentTitle,
+  needsQuestion,
   removableBook,
   removableItem,
   removalOf,
@@ -88,5 +90,31 @@ describe("removal", () => {
     expect(lentTitle([dune, emma], "emma")).toBe("Emma");
     expect(lentTitle([dune], "emma")).toBeUndefined();
     expect(lentTitle([dune], undefined)).toBeUndefined();
+  });
+
+  it("asks only when a file would be deleted from the disk", () => {
+    const paper = { ...emma, files: [] };
+    expect(needsQuestion([paper])).toBe(false);
+    expect(needsQuestion([paper, paper])).toBe(false);
+    expect(needsQuestion([paper, dune])).toBe(true);
+  });
+});
+
+describe("lastToGo", () => {
+  const book = { copies: [{ id: "c1" }, { id: "c2" }], files: [{ id: "f1" }] };
+  const last = (...held: string[]) => lastToGo(book, new Set(held));
+
+  it("is nothing while a copy or a file stays", () => {
+    expect(last("copy:c1", "copy:c2")).toBeUndefined();
+    expect(last("copy:c1", "file:f1", "copy:other")).toBeUndefined();
+  });
+
+  it("is what was held last once everything goes", () => {
+    expect(last("copy:c1", "file:f1", "copy:c2")).toBe("copy:c2");
+    expect(last("copy:c2", "copy:c1", "file:f1", "genre:g1")).toBe("file:f1");
+  });
+
+  it("is nothing for a book without copies and files", () => {
+    expect(lastToGo({ copies: [], files: [] }, new Set())).toBeUndefined();
   });
 });

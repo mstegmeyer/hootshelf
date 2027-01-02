@@ -1,9 +1,9 @@
-import type { Dirent } from "node:fs";
-import { readdir, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { fold } from "@hootshelf/core";
 import { ApiError } from "../../api/errors.ts";
 import { isSystemFile } from "../files/common.ts";
+import { type ListFolder, listFolder } from "../files/listing.ts";
 import { isAudioFile } from "./read.ts";
 import { filesIn } from "./staged.ts";
 import { areDiscFolders, readTags, setTitle, type Tags } from "./tags.ts";
@@ -72,10 +72,18 @@ async function readGroupFile(
   return [{ path, size: info.size, tags }];
 }
 
-async function readGroupFiles(importDir: string, paths: string[]) {
+/** How `groupsIn` looks at the import folder. */
+type Look = {
+  list: ListFolder;
+  /** The file at a path in the import folder; none when it is gone. */
+  read: (importDir: string, path: string) => Promise<AudioGroupFile[]>;
+};
+
+const thorough: Look = { list: listFolder, read: readGroupFile };
+
+async function readGroupFiles(look: Look, importDir: string, paths: string[]) {
   const files = [];
-  for (const path of paths)
-    files.push(...(await readGroupFile(importDir, path)));
+  for (const path of paths) files.push(...(await look.read(importDir, path)));
   return files;
 }
 
@@ -103,12 +111,11 @@ async function* groupsIn(
   importDir: string,
   folder: string,
   wanted: Wanted,
+  look = thorough,
 ): AsyncGenerator<AudioGroup> {
-  const entries = (
-    await readdir(join(importDir, folder), { withFileTypes: true }).catch(
-      () => [] as Dirent[],
-    )
-  ).filter((entry) => !isHidden(entry.name));
+  const entries = (await look.list(join(importDir, folder))).filter(
+    (entry) => !isHidden(entry.name),
+  );
   const own = entries
     .filter((entry) => entry.isFile() && isAudioFile(entry.name))
     .map((entry) => folder + entry.name);
@@ -116,15 +123,16 @@ async function* groupsIn(
 
   let singles = own;
   if (folder !== "") {
-    const all = await filesIn(join(importDir, folder));
+    const all = await filesIn(join(importDir, folder), "", look.list);
     const below = all
       .filter((path) => isAudioFile(path) && !isHidden(path))
       .map((path) => folder + path)
       .sort(byName);
     if (below.length === 0) return;
-    const withAudio = folders.filter(({ name }) =>
-      below.some((path) => path.startsWith(`${folder}${name}/`)),
+    const namesBelow = new Set(
+      below.map((path) => path.slice(folder.length).split("/", 1)[0]),
     );
+    const withAudio = folders.filter(({ name }) => namesBelow.has(name));
     const areDiscs = areDiscFolders(withAudio.map(({ name }) => name));
     const isCrowded = all.some(
       (path) =>
@@ -134,7 +142,7 @@ async function* groupsIn(
     );
     const isAlone = own.length === 1 && below.length === 1;
     if ((own.length > 0 || areDiscs) && !(isCrowded && isAlone)) {
-      const files = await readGroupFiles(importDir, below);
+      const files = await readGroupFiles(look, importDir, below);
       if (areOneBook(files, areDiscs)) {
         if (files.length > 0 && wanted.key(folder)) {
           const kind = isCrowded ? "crowded" : "folder";
@@ -144,9 +152,11 @@ async function* groupsIn(
       }
     }
     singles = isAlone ? own : own.filter(isM4b);
-    const others = own.filter((path) => !singles.includes(path)).sort(byName);
+    const others = isAlone
+      ? []
+      : own.filter((path) => !isM4b(path)).sort(byName);
     if (others.length > 0 && wanted.key(folder)) {
-      const files = await readGroupFiles(importDir, others);
+      const files = await readGroupFiles(look, importDir, others);
       yield { key: folder, kind: "mixed", files };
     }
   }
@@ -160,9 +170,9 @@ async function* groupsIn(
   ].sort((a, b) => byName(a.start, b.start));
   for (const { start, isFolder } of starts) {
     if (isFolder) {
-      if (wanted.folder(start)) yield* groupsIn(importDir, start, wanted);
+      if (wanted.folder(start)) yield* groupsIn(importDir, start, wanted, look);
     } else if (wanted.key(start)) {
-      const files = await readGroupFile(importDir, start);
+      const files = await look.read(importDir, start);
       if (files.length > 0) yield { key: start, kind: "file", files };
     }
   }
@@ -174,6 +184,40 @@ export const audioGroupsAfter = (importDir: string, after: string) =>
     key: (key) => key > after,
     folder: (path) => path > after || after.startsWith(path),
   });
+
+const untagged: Tags = {
+  title: null,
+  album: null,
+  artists: [],
+  narrators: [],
+  year: null,
+  description: null,
+  genres: [],
+  duration: 0,
+  hasPicture: false,
+  tone: {},
+};
+
+/**
+ * The groups as far as names tell them, without a look into any file, so good
+ * for counting alone. An M4B's file name stands in for its title, which makes
+ * a book in several M4Bs several groups. Other files' names tell no book, so a
+ * folder with audio files directly in it is one group with everything below
+ * it, unless M4Bs in there have different names.
+ */
+export const audioGroupsByName = (importDir: string, list: ListFolder) =>
+  groupsIn(
+    importDir,
+    "",
+    { key: () => true, folder: () => true },
+    {
+      list,
+      read: async (_, path) => {
+        const title = isM4b(path) ? posix.parse(path).name : null;
+        return [{ path, size: 0, tags: title ? { ...untagged, title } : null }];
+      },
+    },
+  );
 
 /** The group that `groupsIn` yields with this key, if any. */
 async function groupWithKey(importDir: string, key: string) {

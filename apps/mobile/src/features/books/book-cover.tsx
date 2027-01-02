@@ -1,12 +1,18 @@
-import { coverColorIndex, coverFit, coverTitleScale } from "@hootshelf/core";
+import { coverFit, coverTitleScale } from "@hootshelf/core";
 import { Image, type ImageSource } from "expo-image";
 import { type ReactNode, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { coverCloths } from "../../theme.ts";
-import { themed, useThemed } from "../../use-colors.ts";
+import { withoutTone } from "../../data/thumbnail-name.ts";
 import { onSessionReset, useSession } from "../session/session.ts";
 import { titleFont } from "../shell/title-font.ts";
 import { useServerReachable } from "../sync/refresh.ts";
+import {
+  coverKey,
+  coverPlace,
+  coverTransition,
+  knownFit,
+  rememberFit,
+} from "./cover-place.ts";
 import { thumbnailFile } from "./thumbnails.ts";
 
 // Cached images are keyed by the address on the server, not by the server
@@ -18,10 +24,6 @@ onSessionReset(() => {
 
 // Enough for the few addresses one cover tries at a time.
 const failuresKept = 8;
-
-export function coverColor(seed: string) {
-  return coverCloths[coverColorIndex(seed, coverCloths.length)];
-}
 
 const sizes = {
   grid: {
@@ -91,7 +93,8 @@ const sizes = {
  * The cover image, or a cloth-coloured stand-in with title and author, as the
  * web draws it. The image is the phone's thumbnail when it has one; from the
  * server it loads only while the server answers. `coverUrl` asks for the
- * full-size image, with the thumbnail standing in until it arrives.
+ * full-size image, with the thumbnail standing in until it arrives. Without
+ * its image, the place has the cover's own colour.
  * Decorative: the title is always shown as text next to it.
  */
 export function BookCover({
@@ -103,7 +106,7 @@ export function BookCover({
   previewUrl,
   size,
   width,
-  backgroundColor = coverColor(id),
+  backgroundColor,
   onError,
   children,
 }: {
@@ -119,35 +122,38 @@ export function BookCover({
   previewUrl?: string | null;
   size: keyof typeof sizes;
   width: number;
-  /** Shown while the image loads. */
+  /** Shown while the image loads, instead of the cover's own colour. */
   backgroundColor?: string;
   /** The image did not load. */
   onError?: () => void;
   /** Badges drawn on top of the cover. */
   children?: ReactNode;
 }) {
-  const styles = useThemed(themedStyles);
   const { server, token } = useSession();
   const reachable = useServerReachable();
   // Kept per address, since the list recycles a cover for other books.
   const [failed, setFailed] = useState<string[]>([]);
-  // Kept per address too, for the same reason.
+  // Kept per cover, for the same reason. What `rememberFit` keeps for the next
+  // view does not draw this one again.
   const [shape, setShape] = useState<{
-    uri: string;
+    key: string;
     fit: "cover" | "contain";
   }>();
   const style = sizes[size];
+  const place = coverPlace(id, thumbnailUrl);
   // Back in reach, the server gets another chance at what failed while away.
   useEffect(() => {
     if (reachable) setFailed((urls) => (urls.length > 0 ? [] : urls));
   }, [reachable]);
 
+  // Without the tone, so that a picture on screen is not shown anew when its
+  // tone arrives.
   const fromServer = (url: string | null | undefined): ImageSource | null =>
     url && reachable && server && token
       ? {
-          uri: `${server}${url}`,
+          uri: `${server}${withoutTone(url)}`,
           headers: { Authorization: `Bearer ${token}` },
-          cacheKey: url,
+          cacheKey: withoutTone(url),
         }
       : null;
   const file = thumbnailUrl ? thumbnailFile(thumbnailUrl) : null;
@@ -160,13 +166,23 @@ export function BookCover({
   const source = [preview, fromServer(coverUrl), thumbnail].find(
     (candidate) => candidate?.uri && !failed.includes(candidate.uri),
   );
+  const standIn = source === thumbnail ? undefined : thumbnail;
+  // A preview may show another picture than the book's cover.
+  const address =
+    source && source === preview ? source.uri : (thumbnailUrl ?? coverUrl);
+  const key = coverKey(address ?? "");
+  const fit = shape?.key === key ? shape.fit : knownFit(key);
 
   return (
     <View
       style={[
         styles.box,
         style.box,
-        { width, height: width * 1.5, backgroundColor },
+        {
+          width,
+          height: width * 1.5,
+          backgroundColor: backgroundColor ?? place.backgroundColor,
+        },
       ]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
@@ -174,12 +190,18 @@ export function BookCover({
       {source?.uri ? (
         <Image
           source={source}
-          placeholder={source === thumbnail ? undefined : thumbnail}
+          placeholder={standIn}
           recyclingKey={id}
-          contentFit={shape?.uri === source.uri ? shape.fit : "cover"}
-          onLoad={(event) =>
-            setShape({ uri: source.uri as string, fit: coverFit(event.source) })
-          }
+          transition={coverTransition(file, standIn)}
+          contentFit={fit}
+          // By default iOS shows only the middle of a stand-in, at its own size,
+          // and the picture would jump when it comes.
+          placeholderContentFit={fit}
+          onLoad={(event) => {
+            const loaded = coverFit(event.source);
+            rememberFit(key, loaded);
+            setShape({ key, fit: loaded });
+          }}
           style={StyleSheet.absoluteFill}
           onError={() => {
             onError?.();
@@ -197,6 +219,7 @@ export function BookCover({
             <FittedTitle
               title={title}
               font={style.title}
+              color={place.color}
               available={
                 width -
                 style.box.paddingLeft -
@@ -206,7 +229,10 @@ export function BookCover({
             />
           )}
           {style.author && (
-            <Text style={[styles.author, style.author]} numberOfLines={3}>
+            <Text
+              style={[styles.author, style.author, { color: place.color }]}
+              numberOfLines={3}
+            >
               {authors.join(", ")}
             </Text>
           )}
@@ -230,6 +256,7 @@ const measureTimeoutMs = 300;
 function FittedTitle({
   title,
   font,
+  color,
   available,
 }: {
   title: string;
@@ -239,9 +266,9 @@ function FittedTitle({
     paddingRight: number;
     maxLines: number;
   };
+  color: string;
   available: number;
 }) {
-  const styles = useThemed(themedStyles);
   // Kept with its title, since the list recycles a cover for other books.
   const [measured, setMeasured] = useState<{ title: string; widest: number }>();
   const [gaveUp, setGaveUp] = useState<string>();
@@ -263,6 +290,7 @@ function FittedTitle({
         style={[
           styles.title,
           textFont,
+          { color },
           scale < 1 && {
             fontSize: font.fontSize * scale,
             lineHeight: font.lineHeight * scale,
@@ -293,35 +321,29 @@ function FittedTitle({
   );
 }
 
-const themedStyles = themed((colors) =>
-  StyleSheet.create({
-    box: {
-      overflow: "hidden",
-      justifyContent: "space-between",
-    },
-    spine: {
-      position: "absolute",
-      top: 0,
-      bottom: 0,
-      left: 0,
-      backgroundColor: "rgba(0,0,0,0.16)",
-    },
-    title: {
-      ...titleFont,
-      color: colors.white,
-    },
-    author: {
-      fontWeight: "500",
-      letterSpacing: 0.44,
-      textTransform: "uppercase",
-      color: colors.white,
-    },
-    hidden: { opacity: 0 },
-    measure: {
-      position: "absolute",
-      width: 10_000,
-      paddingRight: 0,
-      opacity: 0,
-    },
-  }),
-);
+const styles = StyleSheet.create({
+  box: {
+    overflow: "hidden",
+    justifyContent: "space-between",
+  },
+  spine: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: "rgba(0,0,0,0.16)",
+  },
+  title: titleFont,
+  author: {
+    fontWeight: "500",
+    letterSpacing: 0.44,
+    textTransform: "uppercase",
+  },
+  hidden: { opacity: 0 },
+  measure: {
+    position: "absolute",
+    width: 10_000,
+    paddingRight: 0,
+    opacity: 0,
+  },
+});

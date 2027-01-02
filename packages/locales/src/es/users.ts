@@ -54,12 +54,8 @@ export default {
   wishlistLinks: {
     title: "Enlaces a listas de deseos",
     label: "Permitir que las personas sin cuenta abran listas de deseos",
-    hint: "El servidor debe ser accesible desde fuera de casa.",
+    hint: "El servidor debe ser accesible desde fuera de casa. Los enlaces ya enviados solo funcionan mientras esté activado.",
     demo: "En la demo no se pueden cambiar los ajustes para compartir.",
-    offTitle: "¿Desactivar los enlaces a listas de deseos?",
-    offText:
-      "Los enlaces ya enviados no funcionan hasta que lo actives de nuevo. Mientras tanto, “Compartir lista” ofrece la lista como texto.",
-    offAction: "Desactivar",
   },
   defaultLanguage: {
     title: "Idioma de los usuarios nuevos",

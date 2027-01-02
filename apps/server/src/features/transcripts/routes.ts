@@ -271,10 +271,20 @@ export const transcriptsRoutes = createRouter()
       tags: ["Files"],
       summary: "Remove an audiobook's transcript",
       description:
-        "Also succeeds when there is none. An e-book gives 400 `not_audiobook`.",
-      request: { params: FileParams },
+        "Also succeeds when there is none. With `createdAt`, a transcript that was stored since then stays. An e-book gives 400 `not_audiobook`.",
+      request: {
+        params: FileParams,
+        query: z.object({
+          createdAt: z.coerce.number().int().optional().openapi({
+            description: "The `createdAt` of the transcript the person saw",
+          }),
+        }),
+      },
       responses: {
-        204: { description: "The audiobook has no transcript" },
+        204: {
+          description:
+            "The transcript is gone, or another one is there and stays",
+        },
         ...errors,
       },
     }),
@@ -283,6 +293,7 @@ export const transcriptsRoutes = createRouter()
         c.var.db,
         c.var.paths.audiobookDir,
         c.req.valid("param").fileId,
+        c.req.valid("query").createdAt,
       );
       return c.body(null, 204);
     },

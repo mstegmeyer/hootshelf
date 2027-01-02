@@ -20,11 +20,19 @@ Reading an e-book in Hootshelf or listening to an audiobook logs your progress
 by itself; see [Reading e-books](Reading-E-books.md) and
 [Listening](Listening.md).
 
+In the web app you change the page you have reached right where it stands: drag
+the bar, or select the number and type the new one. It is saved for today, and
+**Undo** beside the number takes it back for a few seconds. Typing the last page
+finishes the book; dragging stops one page before it. The time in an audiobook
+is dragged the same way. The pencil opens **Update progress**, where you can log
+another day or type a time.
+
 Your progress is the latest entry: the one on the last day, and on that day
-the one furthest into the book. "Update progress" holds the entries of the
-current read-through under "Logged so far". To correct a wrong one, remove it
-there and log the right one. Removing the last page of a finished book makes it a book you are
-reading again.
+the one furthest into the book. A page before today's entry would not count, so
+the web app opens "Update progress" instead of saving it. There, the entries of
+the current read-through are under "Logged so far". To correct a wrong one,
+remove it there and log the right one. Removing the last page of a finished book
+makes it a book you are reading again.
 
 When you finish a book that you have in more than one form, for example on paper
 and as an EPUB file, Hootshelf asks **How did you read it?** Your answer counts in
@@ -39,8 +47,9 @@ be unknown, and a tap on the chosen form clears it.
 
 Finished too early? **Not finished yet** puts the book back to Reading. In the
 web app it is in the "···" menu of the Reading card, in the phone apps below the
-statuses when you tap **Status**. It removes the finish date, your rating and
-your note, and asks first when there is a rating or a note to lose.
+statuses when you tap **Status**. It removes the finish date. Nobody sees your
+rating and your note while you read on, and both are back once you finish the
+book.
 
 ## The Household page
 

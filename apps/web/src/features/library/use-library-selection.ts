@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { BookSelection } from "./book-views";
 import type { LibraryItem } from "./queries";
 import { type Selection, selectedShown, toggled, withAll } from "./selection";
@@ -13,6 +13,16 @@ export function useLibrarySelection(items: LibraryItem[]) {
     setActive(false);
     setSelected(nothing);
   }, []);
+  const start = useRef<HTMLButtonElement>(null);
+  const wasActive = useRef(active);
+  useLayoutEffect(() => {
+    const hasEnded = wasActive.current && !active;
+    wasActive.current = active;
+    // It was on the bar or a checkbox, which are gone.
+    if (hasEnded && document.activeElement === document.body) {
+      start.current?.focus({ preventScroll: true });
+    }
+  }, [active]);
   const selection: BookSelection | undefined = active
     ? {
         selected,
@@ -24,6 +34,8 @@ export function useLibrarySelection(items: LibraryItem[]) {
     items.map((item) => item.id),
   );
   return {
+    /** For the button that starts it, which gets the focus at the end. */
+    start,
     active,
     selection,
     bookIds,

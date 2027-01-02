@@ -71,15 +71,16 @@ test("adding, renaming and deleting genres", async ({ page }) => {
     .getByRole("region", { name: "Krimi" })
     .getByRole("button", { name: "Delete genre" })
     .click();
-  const confirm = page.getByRole("dialog", { name: "Delete Krimi?" });
-  await expect(confirm).toContainText(
-    "1 book has this genre. It will then have none.",
-  );
-  const submit = confirm.getByRole("button", { name: "Delete" });
-  await expect(submit).toHaveClass(/bg-danger/);
-  await submit.click();
-  await expect(confirm).toBeHidden();
   await expect(list.getByRole("button", { name: /^Krimi/ })).toHaveCount(0);
+  await expect(list.getByText("Krimi deleted")).toBeVisible();
+  // The book keeps the genre until the deletion is sent, here by leaving.
+  const bookGenre = async () => {
+    const res = await page.request.get(`/api/v1/books/${book.id}`);
+    return (await res.json()).genre;
+  };
+  expect(await bookGenre()).toMatchObject({ name: "Krimi" });
+  await page.goto("about:blank");
+  await expect.poll(bookGenre).toBeNull();
 
   await page.goto(`/books/${book.id}`);
   await expect(

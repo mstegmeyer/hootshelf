@@ -329,6 +329,24 @@ describe("adding an audiobook", () => {
     expect(existsSync(audioPath("Author, Ada/Two Files.m4b"))).toBe(true);
   });
 
+  it("removes a missing audiobook only while none of its tracks is on the disk", async () => {
+    const { call, addTwoFiles, audioPath } = await setup();
+    const { files } = (await addTwoFiles()).body;
+    const folder = audioPath(files[0]?.path ?? "");
+    const [first, second] = readdirSync(folder)
+      .filter((name) => name.endsWith(".mp3"))
+      .map((name) => join(folder, name));
+    const remove = async () =>
+      (await call(`/files/${files[0]?.id}?missing=true`, "DELETE")).body;
+
+    rmSync(first ?? "");
+    expect(await remove()).toMatchObject({ removed: false, bookKept: true });
+    expect(existsSync(second ?? "")).toBe(true);
+
+    rmSync(second ?? "");
+    expect(await remove()).toMatchObject({ removed: true, bookKept: false });
+  });
+
   it("refuses a track that is already in the library", async () => {
     const { call, addTwoFiles, twoFiles, audioPath, imported } = await setup();
     const first = await addTwoFiles();

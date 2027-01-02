@@ -32,6 +32,7 @@ import {
   setStartDate,
   setStatus,
 } from "./status.ts";
+import { setWantPlace } from "./want-place.ts";
 
 const IsoDate = z.iso.date().openapi({ description: "`YYYY-MM-DD`" });
 const PageCount = z.number().int().min(1).max(maxPages).optional().openapi({
@@ -297,13 +298,16 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Books the signed-in user wants to read",
       description:
-        "`within`: the household owns a copy or a file (e-book or audiobook) or has borrowed the book. `wishlist`: everything else.",
+        "`within`: the household owns a copy or a file (e-book or audiobook) or has borrowed the book. `wishlist`: everything else. Both follow one order, the one `want-place` changes.",
       request: {
         query: PaginationQuery.extend({
           reach: z.enum(["within", "wishlist"]),
         }),
       },
-      responses: { 200: json(ReadingPage, "Newest first"), ...errors },
+      responses: {
+        200: json(ReadingPage, "In the user's order, newly wanted ones first"),
+        ...errors,
+      },
     }),
     (c) => {
       const { reach, ...query } = c.req.valid("query");
@@ -372,7 +376,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Set the reading status",
       description:
-        "Starting to read sets the start date to `date` if it is empty; abandoning records `date`. On a finished book, `want` and `reading` start a new read-through and `abandoned` is refused with 409 `already_finished`. Use `finish` to mark a book as read. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and has `status`. A day later than the UTC date plus one day (what the earliest time zone has reached) is refused with 400 `day_in_future`. A `date` is not checked for `want`.",
+        "Starting to read sets the start date to `date` if it is empty; abandoning records `date`. On a finished book, `want` and `reading` start a new read-through and `abandoned` is refused with 409 `already_finished`. Between `want`, `reading` and `abandoned` a read-through keeps its rating and note, which no answer shows until it is finished or abandoned; `want` on an abandoned book starts a new one. Use `finish` to mark a book as read. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and has `status`. A day later than the UTC date plus one day (what the earliest time zone has reached) is refused with 400 `day_in_future`. A `date` is not checked for `want`.",
       request: {
         params: BookParams,
         ...jsonBody(
@@ -403,8 +407,14 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Clear the reading status",
       description:
-        "Removes the current read-through with its progress; an earlier one becomes current again. Deletes the book when nothing else refers to it; `bookKept` tells which happened.",
-      request: { params: BookParams },
+        "Removes the current read-through with its progress; an earlier one becomes current again. Deletes the book when nothing else refers to it; `bookKept` tells which happened. `readingId` and `status` name the current read-through the client saw, and another one, or another status of it, gives 409 `reading_changed`.",
+      request: {
+        params: BookParams,
+        query: z.object({
+          readingId: z.string().optional(),
+          status: Status.optional(),
+        }),
+      },
       responses: {
         200: json(z.object({ bookKept: z.boolean() }), "Cleared"),
         ...errors,
@@ -412,8 +422,9 @@ export const readingRoutes = createRouter()
     }),
     async (c) => {
       const { bookId } = c.req.valid("param");
+      const { db, paths, user } = c.var;
       return c.json(
-        await clearStatus(c.var.db, c.var.paths, c.var.user.id, bookId),
+        await clearStatus(db, paths, user.id, bookId, c.req.valid("query")),
         200,
       );
     },
@@ -464,7 +475,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Delete a progress entry",
       description:
-        "One of the signed-in user's entries of the book, of any read-through; correcting an entry is deleting it and recording the right one. The read-through's `page` and `time` then follow the entries left. Deleting the final entry of the current read-through while it is `read` (dated its finish date, on the last page or at the end of the audio) gives it `reading` again, without its finish date and review. An entry that is not one of the user's for this book, or that is gone, is 404 `not_found`: by the rules for sending a change again, a client that sends the deletion twice takes that as done.",
+        "One of the signed-in user's entries of the book, of any read-through; correcting an entry is deleting it and recording the right one. The read-through's `page` and `time` then follow the entries left. Deleting the final entry of the current read-through while it is `read` (dated its finish date, on the last page or at the end of the audio) gives it `reading` again, without its finish date; its rating and note stay, which no answer shows until it is finished or abandoned again. An entry that is not one of the user's for this book, or that is gone, is 404 `not_found`: by the rules for sending a change again, a client that sends the deletion twice takes that as done.",
       request: { params: BookParams.extend({ id: z.string() }) },
       responses: { 200: json(MyReading, "The new state"), ...errors },
     }),
@@ -511,7 +522,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Undo marking the book as read",
       description:
-        "Gives the current read-through `status` again in place of `read`, forgets its finish date and deletes the final progress entry that `finish` added (dated the finish date, on the last page or at the end of the audio); earlier entries stay. Back on `want` it forgets its `format` too. Only while the current read-through is read, otherwise 409 `not_finished`. Follows the rules for sending a change again: with `ifCurrent` the change is already applied when that read-through is current and has `status`.",
+        "Gives the current read-through `status` again in place of `read`, forgets its finish date and deletes the final progress entry that `finish` added (dated the finish date, on the last page or at the end of the audio); earlier entries stay. Back on `reading` it keeps its rating and note, which no answer shows until it is finished or abandoned again; back on `want` it forgets them and its `format`. Only while the current read-through is read, otherwise 409 `not_finished`. Follows the rules for sending a change again: with `ifCurrent` the change is already applied when that read-through is current and has `status`.",
       request: {
         params: BookParams,
         ...jsonBody(
@@ -537,7 +548,7 @@ export const readingRoutes = createRouter()
       path: "/books/{bookId}/review",
       tags: ["Reading"],
       summary: "Rate a finished book, write a note and set the format",
-      description: `Sets \`rating\`, \`note\`, \`format\` or several of them of the current read-through, or of \`readingId\`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is \`read\` or \`abandoned\` has a review, otherwise 409 \`not_finished\`; one that stops being finished or abandoned (reopened, started again) loses its rating and note, but keeps its \`format\` unless \`reopen\` puts it back on \`want\`. Without \`readingId\`, \`ifCurrent\` names the current read-through the client saw, and another one gives 409 \`reading_changed\`; a \`readingId\` that is not one of the user's for this book (any more) gives 409 \`reading_changed\`. Sending the same review again changes nothing.`,
+      description: `Sets \`rating\`, \`note\`, \`format\` or several of them of the current read-through, or of \`readingId\`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is \`read\` or \`abandoned\` has a review, otherwise 409 \`not_finished\`; one that goes back to \`reading\` keeps its rating, note and \`format\`, and no answer shows the first two until it is finished or abandoned again. One that \`reopen\` puts back on \`want\` loses all three. Without \`readingId\`, \`ifCurrent\` names the current read-through the client saw, and another one gives 409 \`reading_changed\`; a \`readingId\` that is not one of the user's for this book (any more) gives 409 \`reading_changed\`. Sending the same review again changes nothing.`,
       request: {
         params: BookParams,
         ...jsonBody(
@@ -589,6 +600,32 @@ export const readingRoutes = createRouter()
       const { bookId } = c.req.valid("param");
       const { id } = c.var.user;
       setStartDate(c.var.db, c.var.clock, id, bookId, c.req.valid("json").date);
+      return c.json(getMyReading(c.var.db, id, bookId), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "put",
+      path: "/books/{bookId}/want-place",
+      tags: ["Reading"],
+      summary: "Move a book on the list of books to read",
+      description:
+        "Puts the book right `before` or right `after` another one the signed-in user wants to read, by that book's id. The list runs from top to bottom, `before` being above, and is one order for the books within reach and the wishlist; the household and the wishlist's link show the wishes in it. A book wanted later goes on top. 409 `not_wanted` when either book is not on the user's list (any more); nothing moves then. Sending the same request again changes nothing.",
+      request: {
+        params: BookParams,
+        ...jsonBody(
+          z.union([
+            z.strictObject({ before: z.string() }),
+            z.strictObject({ after: z.string() }),
+          ]),
+        ),
+      },
+      responses: { 200: json(MyReading, "The book's reading"), ...errors },
+    }),
+    (c) => {
+      const { bookId } = c.req.valid("param");
+      const { id } = c.var.user;
+      setWantPlace(c.var.db, id, bookId, c.req.valid("json"));
       return c.json(getMyReading(c.var.db, id, bookId), 200);
     },
   )

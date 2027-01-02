@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -12,6 +12,7 @@ import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/cn";
 import { fileName } from "../../lib/file-name";
 import { useFormat } from "../../lib/format";
+import { useHoldContents } from "../books/hold-removal";
 import { dangerItem, ListRow, rowDetail } from "../books/list-row";
 import {
   attachUpload,
@@ -19,9 +20,10 @@ import {
   type FileDetail,
   refreshCatalogue,
 } from "../books/queries";
+import { heldFile } from "../books/removal";
 import { RemoveFileDialog } from "../books/remove-file-dialog";
 import { LineSearchDialog } from "../transcripts/line-search-dialog";
-import { transcriptQuery } from "../transcripts/queries";
+import { useSendRemoval, useTranscript } from "../transcripts/queries";
 import { TranscriptDialog } from "../transcripts/transcript-dialog";
 import type { StagedAudiobook } from "../uploads/queries";
 import { discardUpload, forgetUpload } from "../uploads/upload";
@@ -42,11 +44,15 @@ export function AddAudiobookDialog({
   const queryClient = useQueryClient();
   const player = usePlayer();
   const toast = useToast();
-  const replacing = audiobookOf(book) !== undefined;
+  const sendRemoval = useSendRemoval();
+  const existing = audiobookOf(book);
+  const replacing = existing !== undefined;
   const [staged, setStaged] = useState<StagedAudiobook>();
   const attach = useMutation({
-    mutationFn: ({ id, replace }: { id: string; replace: boolean }) =>
-      attachUpload(book.id, id, replace),
+    mutationFn: async ({ id, replace }: { id: string; replace: boolean }) => {
+      if (existing) await sendRemoval(existing.id);
+      return attachUpload(book.id, id, replace);
+    },
     onSuccess: async (attached, { id, replace }) => {
       forgetUpload(id);
       if (replace && player.playing?.bookId === book.id) {
@@ -127,7 +133,8 @@ export function AudiobookRow({
     "search" | "transcript" | "replace" | "remove"
   >();
   const menu = useRef<HTMLButtonElement>(null);
-  const { data: transcript } = useQuery(transcriptQuery(file.id));
+  const { mustStay } = useHoldContents(book);
+  const transcript = useTranscript(file.id);
   const close = () => setDialog(undefined);
   const last = book.copies.length === 0 && book.files.length === 1;
   const facts = [
@@ -143,22 +150,21 @@ export function AudiobookRow({
         menuRef={menu}
         menu={
           <>
-            {transcript?.transcript && (
+            {transcript && (
               <DropdownMenuItem onSelect={() => setDialog("search")}>
                 {t("transcripts:search")}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onSelect={() => setDialog("transcript")}>
               {t(
-                transcript?.transcript === null
-                  ? "transcripts:add"
-                  : "transcripts:manage",
+                transcript === null ? "transcripts:add" : "transcripts:manage",
               )}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setDialog("replace")}>
               {t("books:contents.newVersion")}
             </DropdownMenuItem>
             <DropdownMenuItem
+              disabled={mustStay(heldFile(file.id))}
               className={dangerItem}
               onSelect={() => setDialog("remove")}
             >

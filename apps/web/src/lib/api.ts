@@ -1,8 +1,27 @@
 import type { AppType, ErrorCode } from "@hootshelf/server";
 import { hc } from "hono/client";
 
+/** What the bodies of all `keepalive` requests under way may have together. */
+const keepaliveLimit = 64 * 1024;
+let keptAlive = 0;
+
+/** Leaves `keepalive` out where the browser would refuse the request for it. */
+const fetchWithinLimit = async (url: RequestInfo | URL, init?: RequestInit) => {
+  if (!init?.keepalive) return fetch(url, init);
+  const size = new Blob([String(init.body ?? "")]).size;
+  if (keptAlive + size > keepaliveLimit) {
+    return fetch(url, { ...init, keepalive: false });
+  }
+  keptAlive += size;
+  try {
+    return await fetch(url, init);
+  } finally {
+    keptAlive -= size;
+  }
+};
+
 /** Typed client for `/api/v1`, generated from the server's route types. */
-export const api = hc<AppType>("/").api.v1;
+export const api = hc<AppType>("/", { fetch: fetchWithinLimit }).api.v1;
 
 export class ApiError extends Error {
   readonly status: number;

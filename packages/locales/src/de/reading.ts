@@ -28,6 +28,11 @@ export default {
   abandonedToast: {
     marked: "„{{title}}“ abgebrochen",
   },
+  notSavedToast: {
+    message:
+      "Nicht gespeichert für „{{title}}“: {{place}}. Ein Eintrag von heute ist weiter.",
+    openBook: "Buch öffnen",
+  },
   format: {
     question: "Wie hast du es gelesen?",
     skip: "Überspringen",
@@ -49,12 +54,13 @@ export default {
     notSet: "Nicht gesetzt",
     status: "Lesestatus",
     clear: "Status entfernen",
+    cleared: "Status entfernt",
+    statusOf: "Dein Status zu „{{title}}“",
     more: "Mehr zu deinem Lesestatus",
     clearTitle: "Lesestatus entfernen?",
     clearText: "Damit wird entfernt:",
     clearStatus: "Dein Status „{{status}}“",
     clearProgress: "Dein Fortschritt bis Seite {{page}}",
-    clearReached: "Dein Fortschritt: {{place}}",
     wantSince: "Auf deiner Liste seit {{date}}",
     updateProgress: "Fortschritt eintragen",
     finished: "Fertig",
@@ -139,6 +145,7 @@ export default {
     entryCount_one: "{{count}} Eintrag",
     entryCount_other: "{{count}} Einträge",
     removeEntry: "{{place}} vom {{date}} entfernen",
+    entryRemoved: "{{place}} entfernt",
   },
   startDate: {
     title: "Wann hast du angefangen?",

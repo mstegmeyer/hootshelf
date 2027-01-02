@@ -7,8 +7,14 @@ import { useToast } from "./toast";
 
 export type Action = ActionView & {
   press(): void;
+  /**
+   * For a button that goes away while the hook stays: what `useAction` does
+   * when both go. The button starts over the next time.
+   */
+  leave(): void;
   /** How long the undo is on offer, in milliseconds; missing when there is none. */
   undoMs?: number;
+  errorMessage?(error: Error): string;
 };
 
 /**
@@ -19,11 +25,12 @@ export type Action = ActionView & {
  */
 export function useAction<T>(options: ActionOptions<T>): Action {
   const { t } = useTranslation("common");
+  const commonMessage = useErrorMessage();
+  const { errorMessage = commonMessage } = options;
   const given = {
     ...options,
     toast: useToast(),
-    errorMessage: useErrorMessage(),
-    undoLabel: t("action.undo"),
+    errorMessage,
     retryLabel: t("errors.retry"),
   };
   const [action] = useState(() => createButtonAction<T>(given));
@@ -31,5 +38,11 @@ export function useAction<T>(options: ActionOptions<T>): Action {
   useEffect(() => action.leave, [action]);
 
   const view = useSyncExternalStore(action.subscribe, action.view);
-  return { ...view, press: action.press, undoMs: action.undoMs };
+  return {
+    ...view,
+    press: action.press,
+    leave: action.leave,
+    undoMs: action.undoMs,
+    errorMessage,
+  };
 }

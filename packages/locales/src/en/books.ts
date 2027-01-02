@@ -150,10 +150,11 @@ const books = {
     removed: "File deleted",
     stays: "The file stays because it was replaced in the meantime.",
     missing: "Missing from the library folder",
-    missingTitle: "Remove the missing file?",
-    missingText:
-      "The file is no longer in the library folder. This removes it from the catalogue.",
     removeMissing: "Remove from catalogue",
+    missingRemoved: "Missing file removed",
+    missingOf: "The missing file of “{{title}}”",
+    isBack:
+      "The file of “{{title}}” is in the library folder again, so it stays.",
     protected:
       "Copy-protected: title, authors and cover are not written into it.",
     uploading: "Uploading…",
@@ -243,9 +244,12 @@ const books = {
     removedCopy: "Copy removed",
     removedBook: "Removed “{{title}}” from the library",
     removeLent: "This copy is lent out, so it cannot be removed.",
+    copyOf: "The copy of “{{title}}”",
+    lentOut: "It is lent out and can be removed once it is back.",
   },
   remove: {
     action: "Remove from library…",
+    actionNow: "Remove from library",
     title_one: "Remove this book from the library?",
     title_other: "Remove {{count}} books from the library?",
     summary_one: "Removes {{count}} book from the library.",
@@ -276,6 +280,7 @@ const books = {
     add: "Add",
     newVersion: "Upload a new version",
     more: "More for {{name}}",
+    lastRemoved: "{{removed}}. The book leaves the library with it.",
   },
   details: {
     title: "Details",
