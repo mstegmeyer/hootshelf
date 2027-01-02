@@ -382,13 +382,18 @@ test("on its side, the large player shows its buttons without scrolling", async 
     data: { title: long },
   });
   await page.reload();
-  await listen(page);
+  // Unanswered, the question stands under the buttons with two more.
+  await page.getByRole("button", { name: "Listen", exact: true }).click();
   await page.setViewportSize({ width: 844, height: 390 });
   const large = await openPlayer(page, long);
+  await expect(
+    large.getByRole("button", { name: "Just looking" }),
+  ).toBeVisible();
 
-  await expect(large.getByRole("button", { name: "Chapters" })).toBeInViewport({
-    ratio: 1,
-  });
+  await expect(large.getByRole("button", { name: "Chapters" })).toBeVisible();
+  for (const button of await large.getByRole("button").all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test("removing the book closes the player without asking for its files", async ({

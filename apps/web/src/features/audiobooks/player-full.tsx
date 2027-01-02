@@ -144,7 +144,7 @@ function Side({ marks, onClose }: { marks: PlayerMarks; onClose: () => void }) {
   if (!now) return null;
   const { book } = now;
   return (
-    <div className="my-auto flex w-full max-w-[480px] flex-col items-center gap-3 text-center">
+    <div className="my-auto flex w-full max-w-[480px] flex-col items-center gap-3 text-center [@media(max-height:500px)]:gap-1">
       <div
         data-player-full-cover
         // On a phone held sideways there is room for the controls only.
@@ -160,7 +160,7 @@ function Side({ marks, onClose }: { marks: PlayerMarks; onClose: () => void }) {
         />
       </div>
       <div className="flex max-w-full flex-col">
-        <h2 className="break-words font-[560] font-serif text-[1.75rem] leading-tight">
+        <h2 className="break-words font-[560] font-serif text-[1.75rem] leading-tight [@media(max-height:500px)]:text-xl">
           <Link
             to="/books/$bookId"
             params={{ bookId: book.id }}
@@ -193,7 +193,7 @@ function Side({ marks, onClose }: { marks: PlayerMarks; onClose: () => void }) {
         <ChapterList marks={marks} />
         <BookmarkControls marks={marks} />
       </div>
-      <ListeningStartBar />
+      <ListeningStartBar className="[@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:p-1.5" />
     </div>
   );
 }
