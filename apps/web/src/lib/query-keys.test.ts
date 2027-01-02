@@ -184,10 +184,6 @@ describe("invalidations", () => {
           "statistics",
         ],
       ],
-      [
-        "bookMetadata",
-        ["library", "books", "locations", "genres", "reading", "statistics"],
-      ],
       ["reading", ["reading", "statistics", "library", "books"]],
       [
         "loans",

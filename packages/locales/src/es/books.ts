@@ -37,9 +37,6 @@ export default {
     cameraMissing: "No hay ninguna cámara disponible en este dispositivo.",
     isbnInvalid: "Uno de los ISBN no es válido. Revisa los dígitos.",
     imageInvalid: "No se puede leer este archivo como imagen.",
-    sortAs: "Ordenar como",
-    sortAsHint:
-      "Así se ordena este libro por autor en la Biblioteca. Déjalo vacío para usar el apellido.",
   },
   add: {
     title: "Añadir un libro",
@@ -131,7 +128,6 @@ export default {
   },
   ebook: {
     upload: "Subir e-book",
-    add: "Añadir e-book",
     file: "{{format}} · {{size}}",
     download: "Descargar",
     remove: "Quitar este archivo",
@@ -200,6 +196,9 @@ export default {
     use: "Usar esta portada",
     useShort: "Usar",
     failed: "No se pudo cargar esta portada. Elige otra.",
+    optionAt: "{{name}}, {{position}} de {{count}}",
+    offline: "Necesita conexión con el servidor.",
+    notSaved: "La portada de « {{title}} » no se ha guardado. {{reason}}",
   },
   page: {
     more: "Más",
@@ -215,7 +214,6 @@ export default {
     seeLess: "Ver menos",
   },
   copies: {
-    add: "Añadir un ejemplar",
     copy: "Ejemplar",
     formats: {
       paperback: "Tapa blanda",
@@ -227,13 +225,8 @@ export default {
     onShelf: "En el estante",
     lentTo: "Prestado a {{name}} desde el {{date}}",
     since: "{{name}} · desde el {{date}}",
-    move: "Mover a otro lugar",
-    moveTitle: "Mover este ejemplar",
     location: "Lugar",
     note: "Nota (opcional)",
-    save: "Guardar",
-    addTitle: "Añadir un ejemplar",
-    addSubmit: "Añadir ejemplar",
     remove: "Quitar este ejemplar",
     removeTitle: "¿Quitar este ejemplar?",
     removeLast:
@@ -300,7 +293,6 @@ export default {
     notFound: "Este libro no aparece en los catálogos.",
   },
   edit: {
-    title: "Editar detalles",
     isbnTaken: "Otro libro ya tiene este ISBN.",
     beyondLastPage_one:
       "Hay progreso registrado hasta la página {{count}}, así que el libro necesita al menos {{count}} página.",
@@ -313,6 +305,8 @@ export default {
     stands: "Está en {{place}}. Mueve el libro.",
     standsNowhere: "Sin sitio. Mueve el libro.",
     has: "Lo tiene {{name}}",
+    hasDue: "Lo tiene {{name}}, hasta el {{date}}",
+    belongs: "Su sitio es {{place}}.",
     lentBy: "Prestado por {{name}}",
     nextIn: "Sigue en {{series}}",
     next: "Libro {{position}}",
@@ -350,6 +344,7 @@ export default {
     published: "Publicación",
     fromAudiobook: "Del audiolibro",
     addName: "Añadir",
+    removeName: "Quitar {{name}}",
     changes: "Cambia el valor.",
     readToPage: "Ya has leído hasta la página {{page}}.",
     isbnOf: "Este ISBN pertenece a {{title}}.",

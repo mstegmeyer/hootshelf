@@ -37,9 +37,6 @@ export default {
     cameraMissing: "Aucun appareil photo n’est disponible.",
     isbnInvalid: "L’un des ISBN n’est pas valide. Vérifiez ses chiffres.",
     imageInvalid: "Ce fichier n’est pas une image lisible.",
-    sortAs: "Classer sous",
-    sortAsHint:
-      "Détermine la place du livre quand la bibliothèque est triée par auteur. Laissez vide pour utiliser le nom de famille.",
   },
   add: {
     title: "Ajouter un livre",
@@ -131,7 +128,6 @@ export default {
   },
   ebook: {
     upload: "Envoyer un e-book",
-    add: "Ajouter un e-book",
     file: "{{format}} · {{size}}",
     download: "Télécharger",
     remove: "Supprimer ce fichier",
@@ -201,6 +197,10 @@ export default {
     use: "Utiliser cette couverture",
     useShort: "Utiliser",
     failed: "Impossible de charger cette couverture. Choisissez-en une autre.",
+    optionAt: "{{name}}, {{position}} sur {{count}}",
+    offline: "Nécessite une connexion au serveur.",
+    notSaved:
+      "La couverture de « {{title}} » n’a pas été enregistrée. {{reason}}",
   },
   page: {
     more: "Plus",
@@ -216,7 +216,6 @@ export default {
     seeLess: "Voir moins",
   },
   copies: {
-    add: "Ajouter un exemplaire",
     copy: "Exemplaire",
     formats: {
       paperback: "Broché ou poche",
@@ -228,13 +227,8 @@ export default {
     onShelf: "Sur l’étagère",
     lentTo: "Prêté à {{name}} depuis le {{date}}",
     since: "{{name}} · depuis le {{date}}",
-    move: "Déplacer vers un autre emplacement",
-    moveTitle: "Déplacer cet exemplaire",
     location: "Lieu",
     note: "Commentaire (facultatif)",
-    save: "Enregistrer",
-    addTitle: "Ajouter un exemplaire",
-    addSubmit: "Ajouter",
     remove: "Retirer cet exemplaire",
     removeTitle: "Retirer cet exemplaire ?",
     removeLast:
@@ -301,7 +295,6 @@ export default {
     notFound: "Les catalogues ne connaissent pas ce livre.",
   },
   edit: {
-    title: "Modifier les informations",
     isbnTaken: "Un autre livre a déjà cet ISBN.",
     beyondLastPage_one:
       "La progression est enregistrée jusqu’à la page {{count}} : le livre doit donc avoir au moins {{count}} page.",
@@ -314,6 +307,8 @@ export default {
     stands: "Rangé ici : {{place}}. Déplace le livre.",
     standsNowhere: "Sans emplacement. Déplace le livre.",
     has: "{{name}} l’a",
+    hasDue: "{{name}} l’a, à rendre le {{date}}",
+    belongs: "Sa place : {{place}}.",
     lentBy: "Prêté par {{name}}",
     nextIn: "La suite de {{series}}",
     next: "Tome {{position}}",
@@ -350,6 +345,7 @@ export default {
     published: "Publication",
     fromAudiobook: "D’après le livre audio",
     addName: "Ajouter",
+    removeName: "Retirer {{name}}",
     changes: "Modifie la valeur.",
     readToPage: "Vous avez déjà lu jusqu’à la page {{page}}.",
     isbnOf: "Cet ISBN appartient à {{title}}.",

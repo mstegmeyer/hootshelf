@@ -2,13 +2,16 @@ import type { Locator, Page } from "@playwright/test";
 import { actionTimes } from "../../packages/core/src/action.ts";
 import { createBook, importAudiobook } from "../catalogue.ts";
 import {
+  createMember,
   december,
+  detail,
   expect,
   searchInAddress,
   setupAdmin,
   stopClock,
   test,
 } from "../fixtures.ts";
+import { pick } from "../pick.ts";
 import { openPlayer } from "../player-view.ts";
 import {
   finishBook,
@@ -195,14 +198,12 @@ test.describe("with reduced motion", () => {
       await route.continue();
     });
     await page.getByRole("button", { name: "Add", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Add a copy" }).click();
-    const copy = page.getByRole("dialog", { name: "Add a copy" });
-    await copy.getByRole("button", { name: "Add copy" }).click();
+    await page.getByRole("menuitem", { name: "Another copy" }).click();
+    await pick(page, "Without a place");
     await expect
       .poll(() => seen.filter(isRing).map(({ name, ms }) => [name, ms]))
       .toContainEqual(["ring-turn", 900]);
     answer.resolve();
-    await expect(copy).toBeHidden();
   });
 });
 
@@ -377,6 +378,32 @@ test("a window grows out of its button to the middle of the screen", async ({
   ).toEqual({ scale: "none", transform: "none", willChange: "auto" });
 });
 
+test("the window at the top grows out of its button as well", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the window is a sheet there");
+  await setupAdmin(page);
+  await page.goto("/library");
+  const button = await middle(findButton(page));
+  const held = holdAt(page, "window-in", 0);
+  await findButton(page).click();
+  await held;
+  const window = page.getByRole("dialog", { name: "Find or add" });
+  const first = await middle(window);
+
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) animation.play();
+  });
+  await standsStill(page);
+  const last = await middle(window);
+  const from = (now: number, end: number) => (now - 0.92 * end) / 0.08;
+  await expectSamePlace(
+    { x: from(first.x, last.x), y: from(first.y, last.y) },
+    button,
+  );
+});
+
 test("a window that opens by itself grows from its middle", async ({
   page,
 }) => {
@@ -409,23 +436,23 @@ for (const how of ["mouse", "keyboard"]) {
     page,
   }) => {
     await setupAdmin(page);
-    const { id } = await createBook(page, { title: "Stoner", copy: {} });
-    await page.goto(`/books/${id}`);
-    const menu = page.getByRole("button", { name: "Add", exact: true });
-    const edit = page.getByRole("menuitem", { name: "Add a copy" });
+    await createMember(page);
+    await page.goto("/settings/household");
+    const menu = page.getByRole("button", { name: "More for Ben" });
+    const remove = page.getByRole("menuitem", { name: /^Remove/ });
     await menu.scrollIntoViewIfNeeded();
     const button = await middle(menu);
     const held = holdAt(page, "window-in", 0);
     if (how === "mouse") {
       await menu.click();
-      await edit.click();
+      await remove.click();
     } else {
       await menu.press("Enter");
-      await edit.press("Enter");
+      await remove.press("Enter");
     }
     await held;
     await expectSamePlace(
-      await growsFrom(page, page.getByRole("dialog", { name: "Add a copy" })),
+      await growsFrom(page, page.getByRole("dialog", { name: /^Remove/ })),
       button,
     );
   });
@@ -1393,4 +1420,29 @@ test("closed while it grows, the large player turns round from there", async ({
   expect(
     await page.locator("[data-player-full][data-leaving]").evaluate(cut),
   ).toBe(there);
+});
+
+test("a picker's popup touches the field it fills and is as wide as it", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "a phone has a sheet");
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const field = detail(page, "Genre");
+  await expect(field).toBeVisible();
+  await standsStill(page);
+  await field.scrollIntoViewIfNeeded();
+  const above = await field.boundingBox();
+  await field.click();
+  const popup = page.getByRole("dialog", { name: "Genre" });
+  await expect(popup).toBeVisible();
+  await standsStill(page);
+  const below = await popup.boundingBox();
+  // Under the field, or over it where there is no room below.
+  const under = (below?.y ?? 0) - (above?.y ?? 0) - (above?.height ?? 0);
+  const over = (above?.y ?? 0) - (below?.y ?? 0) - (below?.height ?? 0);
+  expect(Math.min(Math.abs(under), Math.abs(over))).toBeLessThanOrEqual(1);
+  expect(below?.width).toBeCloseTo(Math.max(above?.width ?? 0, 288), 0);
 });

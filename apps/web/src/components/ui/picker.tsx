@@ -64,7 +64,7 @@ export function PickerPopup({
           ref={leaves}
           aria-label={title}
           align={align}
-          sideOffset={6}
+          sideOffset={0}
           collisionPadding={8}
           onCloseAutoFocus={(event) => {
             const next = closeFocus?.();

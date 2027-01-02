@@ -6,6 +6,8 @@ import {
   Fragment,
   type MouseEvent,
   type Ref,
+  useRef,
+  useState,
 } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { AccountMenu } from "../../components/shell/account-menu";
@@ -28,6 +30,7 @@ import { StatusLine } from "../reading/status-line";
 import { useBookStatus } from "../reading/use-book-status";
 import { BookCover } from "./book-cover";
 import { CoverLoading, FactsLoading, TitleLoading } from "./book-page-loading";
+import { CoverChoice } from "./cover-choice";
 import { CoverButton } from "./cover-picker";
 import { FormatIcon } from "./format-icon";
 import { HeadActions } from "./head-actions";
@@ -36,7 +39,7 @@ import type { BookDetail } from "./queries";
 
 type Actions = Omit<
   ComponentProps<typeof HeadActions>,
-  "book" | "status" | "isGoing"
+  "book" | "status" | "isGoing" | "onChooseCover"
 >;
 
 /**
@@ -60,6 +63,9 @@ export function BookHead({
   isGoing: boolean;
 }) {
   const { t } = useTranslation(["books", "series"]);
+  const coverPlace = useRef<HTMLDivElement>(null);
+  /** The book whose choice of covers is open: this page also shows others. */
+  const [choosing, setChoosing] = useState<string | null>(null);
 
   return (
     <Stage className="flex flex-col gap-5 md:gap-6">
@@ -70,10 +76,10 @@ export function BookHead({
         </span>
       </div>
       <div className="grid grid-cols-[112px_minmax(0,1fr)] items-start gap-x-4 gap-y-4 md:grid-cols-[232px_minmax(0,1fr)] md:gap-x-9">
-        <div inert={isGoing} className="md:row-span-2">
+        <div ref={coverPlace} inert={isGoing} className="md:row-span-2">
           {shown ? (
             <CoverButton
-              onClick={actions.onChooseCover}
+              onClick={() => setChoosing(bookId)}
               badgeClassName={cn(
                 "right-1.5 bottom-1.5 size-8 md:right-2 md:bottom-2 md:size-11",
                 isGoing && "invisible",
@@ -151,12 +157,26 @@ export function BookHead({
         </div>
         <div className="col-span-2 flex min-w-0 flex-col gap-4 md:col-span-1 md:col-start-2">
           {book ? (
-            <Yours key={book.id} book={book} isGoing={isGoing} {...actions} />
+            <Yours
+              key={book.id}
+              book={book}
+              isGoing={isGoing}
+              onChooseCover={() => setChoosing(bookId)}
+              {...actions}
+            />
           ) : (
             <FactsLoading />
           )}
         </div>
       </div>
+      {book && choosing === book.id && (
+        <CoverChoice
+          key={book.id}
+          book={book}
+          anchor={coverPlace}
+          onClose={() => setChoosing(null)}
+        />
+      )}
     </Stage>
   );
 }
@@ -166,7 +186,11 @@ function Yours({
   book,
   isGoing,
   ...actions
-}: Actions & { book: BookDetail; isGoing: boolean }) {
+}: Actions & {
+  book: BookDetail;
+  isGoing: boolean;
+  onChooseCover: () => void;
+}) {
   const { t } = useTranslation(["books", "reading"]);
   const format = useFormat();
   const errorMessage = useErrorMessage();

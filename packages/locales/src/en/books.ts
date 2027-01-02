@@ -35,9 +35,6 @@ const books = {
     cameraMissing: "No camera is available on this device.",
     isbnInvalid: "One of the ISBNs is not valid. Please check its digits.",
     imageInvalid: "This file is not an image we can read.",
-    sortAs: "Sort as",
-    sortAsHint:
-      "How the Library sorts this book by author. Leave empty to use the surname.",
   },
   add: {
     title: "Add a book",
@@ -129,7 +126,6 @@ const books = {
   },
   ebook: {
     upload: "Upload e-book",
-    add: "Add e-book",
     file: "{{format}} · {{size}}",
     download: "Download",
     remove: "Remove this file",
@@ -197,6 +193,9 @@ const books = {
     use: "Use this cover",
     useShort: "Use",
     failed: "This cover could not be loaded. Choose another one.",
+    optionAt: "{{name}}, {{position}} of {{count}}",
+    offline: "Needs a connection to the server.",
+    notSaved: "The cover of “{{title}}” was not saved. {{reason}}",
   },
   page: {
     more: "More",
@@ -212,7 +211,6 @@ const books = {
     seeLess: "See less",
   },
   copies: {
-    add: "Add a copy",
     copy: "Copy",
     formats: {
       paperback: "Paperback",
@@ -224,13 +222,8 @@ const books = {
     onShelf: "On the shelf",
     lentTo: "Lent to {{name}} since {{date}}",
     since: "{{name}} · since {{date}}",
-    move: "Move to another place",
-    moveTitle: "Move this copy",
     location: "Place",
     note: "Note (optional)",
-    save: "Save",
-    addTitle: "Add a copy",
-    addSubmit: "Add copy",
     remove: "Remove this copy",
     removeTitle: "Remove this copy?",
     removeLast:
@@ -296,7 +289,6 @@ const books = {
     notFound: "The catalogues do not know this book.",
   },
   edit: {
-    title: "Edit details",
     isbnTaken: "Another book already has this ISBN.",
     beyondLastPage_one:
       "Progress is logged up to page {{count}}, so the book needs at least {{count}} page.",
@@ -309,6 +301,8 @@ const books = {
     stands: "Stands on {{place}}. Moves the book.",
     standsNowhere: "Without a place. Moves the book.",
     has: "{{name}} has it",
+    hasDue: "{{name}} has it, due {{date}}",
+    belongs: "It belongs on {{place}}.",
     lentBy: "Lent by {{name}}",
     nextIn: "Next in {{series}}",
     next: "Book {{position}}",
@@ -345,6 +339,7 @@ const books = {
     published: "Published",
     fromAudiobook: "From the audiobook",
     addName: "Add",
+    removeName: "Remove {{name}}",
     changes: "Changes the value.",
     readToPage: "You have read to page {{page}} already.",
     isbnOf: "This ISBN belongs to {{title}}.",

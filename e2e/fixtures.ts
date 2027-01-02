@@ -240,6 +240,20 @@ export async function bookMenu(page: Page, item: string | RegExp) {
 
 export const editDetails = (page: Page) => bookMenu(page, "Edit details");
 
+/** "Details" on the book page. */
+export const bookDetails = (page: Page) =>
+  page.getByRole("region", { name: "Details" });
+
+/** A value in the book's details, which a press changes. */
+export const detail = (page: Page, label: string) =>
+  bookDetails(page).getByRole("button", { name: new RegExp(`^${label}, `) });
+
+/** Presses a value in the details and returns its field. */
+export async function openDetail(page: Page, label: string) {
+  await detail(page, label).click();
+  return bookDetails(page).getByRole("textbox", { name: label, exact: true });
+}
+
 /** "Copies and files" on the book page. */
 export const bookContents = (page: Page) =>
   page.getByRole("region", { name: "Copies and files" });

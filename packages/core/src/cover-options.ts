@@ -20,7 +20,7 @@ export function coverOptions<
 }: {
   items: Item[];
   currentUrl: string | null;
-  /** The file address of an image taken or picked on the phone. */
+  /** The file address of an image taken or picked on the device. */
   own: string | null;
   failed: string[];
 }) {

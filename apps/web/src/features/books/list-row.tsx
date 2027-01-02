@@ -21,6 +21,7 @@ export function ListRow({
   held,
   format,
   name,
+  title,
   badge,
   action,
   reason,
@@ -35,6 +36,8 @@ export function ListRow({
   held?: { key: HeldKey; label: string };
   format: "print" | "ebook" | "audiobook";
   name: string;
+  /** What stands in place of the name. */
+  title?: ReactNode;
   badge?: ReactNode;
   action?: ReactNode;
   /** Why the button failed, in a line of its own so that nothing else moves. */
@@ -62,7 +65,7 @@ export function ListRow({
       />
       <div className="flex min-w-0 flex-[1_1_130px] flex-col gap-0.5">
         <span className="font-semibold text-[15px] leading-5 md:text-sm">
-          {name}
+          {title ?? name}
         </span>
         {children}
       </div>

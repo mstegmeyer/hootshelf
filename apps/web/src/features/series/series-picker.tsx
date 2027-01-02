@@ -3,6 +3,7 @@ import { Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Field, fieldClass } from "../../components/ui/field";
+import { PickList } from "../../components/ui/pick-list";
 import { cn } from "../../lib/cn";
 import { type SeriesChoice, useSeries } from "./queries";
 
@@ -266,5 +267,64 @@ export function SeriesField({
         </p>
       )}
     </div>
+  );
+}
+
+/** The series of the library to pick one by its name, or to start a new one. */
+export function SeriesList({
+  value,
+  onChoose,
+}: {
+  /** The name of the book's series, empty for none. */
+  value: string;
+  onChoose: (name: string) => void;
+}) {
+  const { t } = useTranslation("series");
+  const allSeries = useSeries();
+  const [search, setSearch] = useState("");
+  const typed = search.trim();
+  const query = fold(typed);
+  const matches = allSeries.filter((s) => fold(s.name).includes(query));
+  const isNew = typed !== "" && !allSeries.some((s) => fold(s.name) === query);
+
+  return (
+    <PickList
+      label={t("series")}
+      search={{
+        label: t("series"),
+        value: search,
+        onChange: setSearch,
+        placeholder: t("placeholder"),
+        maxLength: 200,
+      }}
+      groups={[
+        {
+          items: matches.map((s) => ({
+            key: s.id,
+            label: s.name,
+            selected: s.name === value,
+            choose: () => onChoose(s.name),
+          })),
+        },
+        {
+          items: [
+            ...(isNew
+              ? [
+                  {
+                    key: "new",
+                    label: t("create", { name: typed }),
+                    accent: true,
+                    choose: () => onChoose(typed),
+                  },
+                ]
+              : []),
+            ...(value && !typed
+              ? [{ key: "none", label: t("clear"), choose: () => onChoose("") }]
+              : []),
+          ],
+        },
+      ]}
+      empty={typed && matches.length === 0 ? t("noneFound") : undefined}
+    />
   );
 }

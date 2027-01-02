@@ -13,7 +13,6 @@ import { FileButton } from "../../components/ui/file-button";
 import { TextareaField } from "../../components/ui/textarea-field";
 import { TimeField } from "../../components/ui/time-field";
 import { ApiError } from "../../lib/api";
-import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { GenreSelect } from "../genres/genre-select";
 import type { SeriesChoice } from "../series/queries";
@@ -27,8 +26,6 @@ export type BookFormValues = {
   subtitle: string | null;
   authors: string[];
   narrators: string[];
-  /** Only when editing; empty means the server's guess. */
-  sortAs?: string;
   description: string | null;
   pageCount: number | null;
   /** The audiobook's length in milliseconds. */
@@ -62,8 +59,6 @@ export function BookForm({
   coverUrl = null,
   withCover = false,
   seriesSuggestion,
-  withSortAs = false,
-  audiobookLength,
   onSubmit,
   children,
 }: {
@@ -74,9 +69,6 @@ export function BookForm({
   /** A saved book's cover is chosen on its page instead. */
   withCover?: boolean;
   seriesSuggestion?: SeriesSuggestion;
-  withSortAs?: boolean;
-  /** The length of the book's audiobook in milliseconds: shown, not edited. */
-  audiobookLength?: number;
   /**
    * `intent` is the `value` of the submit button that was pressed, so a form
    * can offer several ways to submit.
@@ -90,7 +82,6 @@ export function BookForm({
   children: ReactNode;
 }) {
   const { t } = useTranslation("books");
-  const format = useFormat();
   const [cover, setCover] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [coverRefused, setCoverRefused] = useState(false);
@@ -148,13 +139,9 @@ export function BookForm({
         subtitle: text(data.get("subtitle")),
         authors: list(data.get("authors"), /,/),
         narrators: list(data.get("narrators"), /,/),
-        sortAs: withSortAs ? String(data.get("sortAs")).trim() : undefined,
         description: text(data.get("description")),
         pageCount: number(data.get("pageCount")),
-        duration:
-          audiobookLength === undefined
-            ? number(data.get("duration")) || null
-            : undefined,
+        duration: number(data.get("duration")) || null,
         publishedYear: number(data.get("publishedYear")),
         language:
           language === otherLanguage
@@ -191,15 +178,6 @@ export function BookForm({
         name="authors"
         defaultValue={initialValues.authors?.join(", ")}
       />
-      {withSortAs && (
-        <Field
-          label={t("form.sortAs")}
-          hint={t("form.sortAsHint")}
-          name="sortAs"
-          defaultValue={initialValues.sortAs}
-          maxLength={200}
-        />
-      )}
       <Field
         label={t("form.narrators")}
         hint={t("form.narratorsHint")}
@@ -244,14 +222,7 @@ export function BookForm({
           maxLength={50}
         />
       )}
-      {audiobookLength !== undefined ? (
-        <div className="flex flex-col gap-1.5">
-          <span className="font-semibold text-[13px] leading-[18px]">
-            {t("form.length")}
-          </span>
-          <p className="text-sm">{format.length(audiobookLength)}</p>
-        </div>
-      ) : askLength ? (
+      {askLength ? (
         <TimeField
           label={t("form.length")}
           hint={t("form.lengthHint")}

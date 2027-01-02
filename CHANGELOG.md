@@ -11,7 +11,8 @@ Older versions are described on the
 ### Highlights
 
 - **A new look** in light and dark for the web app and the phone apps. On the web, a book's cover moves to its page and back, and windows open out of the button you pressed.
-- A book's page in the phone apps starts with its cover, its place and the next thing to do. Covers are tried right on the book.
+- A book's page in the phone apps starts with its cover, its place and the next thing to do.
+- Covers are tried right on the book, in the phone apps and the web app.
 - **Today** in the phone apps is the new start page: the book you are reading, what needs you, your goal and the household.
 - **Journal**, in place of Statistics: your year as a shelf of the books you finished, as print, e-book or audiobook, with your goal, your pages and listening time and the books you stopped.
 - **People**, in place of Loans: who has which book, one press when it is back, and a page for everyone at home and everyone you lend to.
@@ -28,13 +29,13 @@ Older versions are described on the
 - **Find** in the phone apps says of a book you already have where it stands. Every way to add a book there uses the same short card, with "Undo".
 - **Scan** one book after the other in the phone apps and put the whole pile on a shelf.
 - **Genres** are changed in their list in the phone apps.
-- **A book's details** are changed in the phone apps right where you read them, one by one, and can be compared with the catalogues.
+- **A book's details** are changed right where you read them, one by one, and can be compared with the catalogues.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. It counts down on its button, and the speed says how long the rest takes.
 - **Transcripts** have a search field on top, and on the web one button makes one.
 - **The player** in the web app is a small bar that grows into a large player with the transcript.
 - **The player** in the phone apps has a large cover, its controls under your thumb, and room for the whole transcript.
 - **Four places** instead of the old menu and tabs: Today, Library, Journal and People. One field, **Find**, finds and adds books, and old bookmarks still lead there.
-- **A book's page** in the web app starts with its cover, your status in one button and the next thing to do.
+- **A book's page** in the web app starts with its cover, your status in one button and the next thing to do. A press on its place moves it, with Undo.
 - **Finishing a book** in the web app opens one window for your stars, a note, the day and what comes next.
 - **Buttons** show when saving takes a moment. In the web app, you also keep your place when you move through the page with the Tab key.
 - **Deleting** asks less: for ten seconds, "Undo" brings back what you deleted.

@@ -1,4 +1,4 @@
-import { formatPath } from "@hootshelf/core";
+import { formatPath, type PlaceLine, placeLine } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
@@ -7,7 +7,6 @@ import { lightColors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
 import { useIsLeaving } from "./hold-removal.ts";
-import { type PlaceLine, placeLine } from "./place-line.ts";
 import { pill } from "./status-pill.tsx";
 import { useMoveCopy } from "./use-move-copy.ts";
 

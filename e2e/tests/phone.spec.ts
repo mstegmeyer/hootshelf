@@ -1,8 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import { createBook, importAudiobook } from "../catalogue.ts";
 import {
-  editDetails,
   expect,
+  openDetail,
   openSettings,
   setupAdmin,
   test,
@@ -118,10 +118,7 @@ test("sheets and dialogs keep clear of the safe areas", async ({ page }) => {
   await expectFieldsZoomFree(page);
   await sheet.getByRole("button", { name: "Close" }).click();
 
-  await editDetails(page);
-  const edit = page.getByRole("dialog", { name: "Edit details" });
-  expect(await safeAreasOf(edit)).toEqual(["bottom", "top"]);
-  await expectInside(edit);
+  await openDetail(page, "Title");
   await expectFieldsZoomFree(page);
 });
 
@@ -215,13 +212,23 @@ const cutLabels = (page: Page) =>
       .filter((button) => {
         if (getComputedStyle(button).overflow !== "visible") return false;
         const box = button.getBoundingClientRect();
-        const words = document.createRange();
-        words.selectNodeContents(button);
-        return [...words.getClientRects()].some(
-          (line) =>
-            line.height > 2 &&
-            (line.top < box.top - 1 || line.bottom > box.bottom + 1),
+        // The words a button may come to say lie in it unseen.
+        const seen = [button, ...button.querySelectorAll("*")].filter(
+          (part) => getComputedStyle(part).visibility === "visible",
         );
+        return seen
+          .flatMap((part) => [...part.childNodes])
+          .filter((node) => node.nodeType === Node.TEXT_NODE)
+          .flatMap((node) => {
+            const words = document.createRange();
+            words.selectNodeContents(node);
+            return [...words.getClientRects()];
+          })
+          .some(
+            (line) =>
+              line.height > 2 &&
+              (line.top < box.top - 1 || line.bottom > box.bottom + 1),
+          );
       })
       .map((button) => button.textContent),
   );
@@ -287,7 +294,7 @@ test("round buttons hold their words in German at twice the size", async ({
   await page.goto(`/books/${book.id}`);
   await page.getByRole("button", { name: "Mehr", exact: true }).click();
   await page.getByRole("menuitem", { name: "Angaben bearbeiten" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Titel, / })).toBeFocused();
   expect(await cutLabels(page)).toEqual([]);
 
   const heard = await importAudiobook(page, audiobookDir, "Two Files", [
@@ -305,16 +312,12 @@ test("round buttons hold their words in German at twice the size", async ({
 
 test("a button has the height that its place gives it", async ({ page }) => {
   await setupAdmin(page);
-  const book = await createBook(page, { title: "Dune", copy: {} });
+  await createBook(page, { title: "Dune", copy: {} });
   const height = (name: string) =>
     page
       .getByRole("dialog")
       .getByRole("button", { name, exact: true })
       .evaluate((button: HTMLElement) => button.offsetHeight);
-
-  await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  expect(await height("Save")).toBe(52);
 
   await page.goto("/library");
   await page.getByRole("button", { name: "Filter", exact: true }).click();

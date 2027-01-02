@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import {
-  editDetails,
+  detail,
   expect,
+  openDetail,
   searchInAddress,
   setupAdmin,
   test,
@@ -25,26 +26,24 @@ test("creating a series from Edit details and viewing it in order with gaps", as
     copy: {},
   });
 
-  // Assign the first book to a new series from Edit details.
+  // Assign the first book to a new series in its details.
   await page.goto(`/books/${first.id}`);
-  await editDetails(page);
-  let dialog = page.getByRole("dialog", { name: "Edit details" });
-  await dialog.getByRole("combobox", { name: "Series" }).fill("Harry Potter");
-  await dialog.getByRole("option", { name: 'Create "Harry Potter"' }).click();
-  await dialog.getByLabel("Number").fill("1");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
+  await detail(page, "Series").click();
+  await page.getByRole("combobox", { name: "Series" }).fill("Harry Potter");
+  await page.getByRole("option", { name: 'Create "Harry Potter"' }).click();
+  let number = await openDetail(page, "Number");
+  await number.fill("1");
+  await number.press("Enter");
   await expect(page.getByText("Book 1 of Harry Potter")).toBeVisible();
 
   // Assign the third book to the existing series with Number 3 (leaving Book 2 as a gap).
   await page.goto(`/books/${third.id}`);
-  await editDetails(page);
-  dialog = page.getByRole("dialog", { name: "Edit details" });
-  await dialog.getByRole("combobox", { name: "Series" }).fill("Harry");
-  await dialog.getByRole("option", { name: "Harry Potter" }).click();
-  await dialog.getByLabel("Number").fill("3");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
+  await detail(page, "Series").click();
+  await page.getByRole("combobox", { name: "Series" }).fill("Harry");
+  await page.getByRole("option", { name: "Harry Potter" }).click();
+  number = await openDetail(page, "Number");
+  await number.fill("3");
+  await number.press("Enter");
   await expect(page.getByText("Book 3 of Harry Potter")).toBeVisible();
 
   // Follow the series link to the library filtered by that series.
@@ -72,14 +71,13 @@ test("the Series field keeps what is typed when it starts with an existing serie
   const book = await createBook(page, { title: "Heretics", copy: {} });
 
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const dialog = page.getByRole("dialog", { name: "Edit details" });
-  const series = dialog.getByRole("combobox", { name: "Series" });
+  await detail(page, "Series").click();
+  const series = page.getByRole("combobox", { name: "Series" });
   await series.pressSequentially("Dune Chronicles");
 
   await expect(series).toHaveValue("Dune Chronicles");
   await expect(
-    dialog.getByRole("option", { name: 'Create "Dune Chronicles"' }),
+    page.getByRole("option", { name: 'Create "Dune Chronicles"' }),
   ).toBeVisible();
 });
 
@@ -94,31 +92,19 @@ test("the Series field works from the keyboard and Escape closes its list first"
   const book = await createBook(page, { title: "Heretics", copy: {} });
 
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const dialog = page.getByRole("dialog", { name: "Edit details" });
-  const series = dialog.getByRole("combobox", { name: "Series" });
-
-  // Arrow Down moves to the first option and Enter chooses it without
-  // submitting the form.
+  await detail(page, "Series").press("Enter");
+  const series = page.getByRole("combobox", { name: "Series" });
   await series.fill("Du");
-  await series.press("ArrowDown");
-  await expect(dialog.getByRole("option", { name: "Dune" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await series.press("Escape");
+  await expect(series).toBeHidden();
+  await expect(detail(page, "Series")).toBeFocused();
+  await expect(detail(page, "Series")).toContainText("Add to a series");
+
+  await detail(page, "Series").press("Enter");
+  await series.fill("Dune");
   await series.press("Enter");
-  await expect(series).toHaveValue("Dune");
-  await expect(dialog.getByRole("listbox")).toBeHidden();
-  await expect(dialog).toBeVisible();
-
-  // The first Escape closes the open list, the second the dialog.
-  await series.fill("Du");
-  await expect(dialog.getByRole("option", { name: "Dune" })).toBeVisible();
-  await series.press("Escape");
-  await expect(dialog.getByRole("listbox")).toBeHidden();
-  await expect(dialog).toBeVisible();
-  await series.press("Escape");
-  await expect(dialog).toBeHidden();
+  await expect(series).toBeHidden();
+  await expect(detail(page, "Series")).toContainText("Dune");
 });
 
 async function seedMiddleEarth(page: Page) {
@@ -273,11 +259,9 @@ test("a series without books is gone from the filter and from the Series field",
   await expect(page.getByRole("heading", { name: "Hobbits" })).toBeVisible();
 
   await page.getByRole("link", { name: /Emma/ }).click();
-  await editDetails(page);
-  const dialog = page.getByRole("dialog", { name: "Edit details" });
-  await dialog.getByRole("button", { name: "Clear series" }).click();
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
+  await detail(page, "Series").click();
+  await page.getByRole("option", { name: "Clear series" }).click();
+  await expect(detail(page, "Series")).toContainText("Add to a series");
   await expect(page).toHaveURL(new RegExp(book.id));
 
   await page.goBack();

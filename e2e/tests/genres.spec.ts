@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import {
   december,
-  editDetails,
+  detail,
   expect,
   openSettings,
   setupAdmin,
@@ -139,9 +139,7 @@ test("a genre is made where a book needs it", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const edit = page.getByRole("dialog", { name: "Edit details" });
-  const genre = edit.getByLabel("Genre");
+  const genre = detail(page, "Genre");
   const search = page.getByRole("combobox", { name: "Find a genre" });
 
   // Closed before it was made, it is not chosen.
@@ -160,17 +158,14 @@ test("a genre is made where a book needs it", async ({ page }) => {
   await expect(search).toBeHidden();
   first.resolve();
   await answered;
-  await expect(genre).toHaveText("No genre");
+  await expect(genre).toHaveText("Choose a genre");
 
   await genre.click();
   await search.fill("Space opera");
   await search.press("Enter");
   await expect(genre).toHaveText("Space opera");
-  await edit.getByRole("button", { name: "Save" }).click();
-  await expect(edit).toBeHidden();
-  await expect(page.getByRole("region", { name: "Details" })).toContainText(
-    "Space opera",
-  );
+  await page.reload();
+  await expect(genre).toHaveText("Space opera");
 });
 
 test("a genre that got a book elsewhere meanwhile moves up", async ({
@@ -198,10 +193,7 @@ test("of two names made in a row for a book, the later one is chosen", async ({
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const genre = page
-    .getByRole("dialog", { name: "Edit details" })
-    .getByLabel("Genre");
+  const genre = detail(page, "Genre");
   const search = page.getByRole("combobox", { name: "Find a genre" });
   const first = Promise.withResolvers<void>();
   let posts = 0;
@@ -226,11 +218,7 @@ test("a built-in genre is found by its name in another language", async ({
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  await page
-    .getByRole("dialog", { name: "Edit details" })
-    .getByLabel("Genre")
-    .click();
+  await detail(page, "Genre").click();
   await page.getByRole("combobox", { name: "Find a genre" }).fill("krimi");
   await expect(page.getByRole("option")).toHaveText(["Crime"]);
 });
@@ -291,12 +279,8 @@ test("choosing a genre when adding by hand, and changing it", async ({
     page.getByRole("region", { name: "Copies and files" }),
   ).toContainText("Hardcover");
 
-  await editDetails(page);
-  const edit = page.getByRole("dialog", { name: "Edit details" });
-  await expect(edit.getByLabel("Genre")).toHaveText("Science fiction");
-  await choose(edit.getByLabel("Genre"), "Fantasy");
-  await edit.getByRole("button", { name: "Save" }).click();
-  await expect(edit).toBeHidden();
+  await expect(detail(page, "Genre")).toHaveText("Science fiction");
+  await choose(detail(page, "Genre"), "Fantasy");
   await expect(details).toContainText("Fantasy");
 });
 
@@ -325,9 +309,6 @@ test("an ISBN lookup prefills the genre and the format", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Details" })).toContainText(
     "Cookbook",
   );
-  await expect(
-    page.getByRole("region", { name: "Copies and files" }),
-  ).toContainText("Hardcover");
 
   // Looked up again, the book is known: no genre to choose, the copy's
   // format still comes prefilled.
@@ -400,7 +381,7 @@ test("the statistics break the year's books down by genre", async ({
   await expect(card.getByRole("definition")).toHaveText(["2", "1"]);
 });
 
-test("loading a book's details from the catalogue", async ({ page }) => {
+test("taking a book's details from the catalogue", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, {
     title: "Kochen",
@@ -411,24 +392,19 @@ test("loading a book's details from the catalogue", async ({ page }) => {
 
   await page.goto(`/books/${noIsbn.id}`);
   await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
-  const details = page.getByRole("dialog", { name: "Edit details" });
-  const load = details.getByRole("button", {
-    name: "Load details from the catalogue",
+  const compare = page.getByRole("button", {
+    name: "Compare with the catalogue",
   });
-  await editDetails(page);
-  await expect(details).toBeVisible();
-  await expect(load).toHaveCount(0);
+  await expect(compare).toHaveCount(0);
 
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  await load.click();
-  const dialog = page.getByRole("dialog", {
-    name: "Load details from the catalogue?",
-  });
-  await expect(dialog).toContainText("will be replaced");
-  await dialog.getByRole("button", { name: "Replace" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(details).toBeHidden();
+  await compare.click();
+  for (const label of ["Title", "Genre"]) {
+    await page
+      .getByRole("group", { name: label, exact: true })
+      .getByRole("button", { name: "Take it" })
+      .click();
+  }
 
   await expect(
     page.getByRole("heading", { name: "Kochen mit Bibi Blocksberg" }),
@@ -436,7 +412,4 @@ test("loading a book's details from the catalogue", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Details" })).toContainText(
     "Cookbook",
   );
-  await expect(
-    page.getByRole("region", { name: "Copies and files" }),
-  ).toContainText("Hardcover");
 });

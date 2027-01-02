@@ -37,9 +37,6 @@ export default {
     cameraMissing: "Er is geen camera beschikbaar op dit apparaat.",
     isbnInvalid: "Een van de ISBN’s is ongeldig. Controleer de cijfers.",
     imageInvalid: "Dit bestand is geen afbeelding die we kunnen lezen.",
-    sortAs: "Sorteren als",
-    sortAsHint:
-      "Zo sorteert de bibliotheek dit boek op auteur. Laat dit leeg om de achternaam te gebruiken.",
   },
   add: {
     title: "Boek toevoegen",
@@ -132,7 +129,6 @@ export default {
   },
   ebook: {
     upload: "E-book uploaden",
-    add: "E-book toevoegen",
     file: "{{format}} · {{size}}",
     download: "Downloaden",
     remove: "Dit bestand verwijderen",
@@ -202,6 +198,9 @@ export default {
     use: "Deze omslag gebruiken",
     useShort: "Gebruiken",
     failed: "Deze omslag kon niet worden geladen. Kies een andere.",
+    optionAt: "{{name}}, {{position}} van {{count}}",
+    offline: "Hiervoor is verbinding met de server nodig.",
+    notSaved: "De omslag van “{{title}}” is niet opgeslagen. {{reason}}",
   },
   page: {
     more: "Meer",
@@ -217,7 +216,6 @@ export default {
     seeLess: "Minder tonen",
   },
   copies: {
-    add: "Exemplaar toevoegen",
     copy: "Exemplaar",
     formats: {
       paperback: "Paperback",
@@ -229,13 +227,8 @@ export default {
     onShelf: "Op de plank",
     lentTo: "Uitgeleend aan {{name}} sinds {{date}}",
     since: "{{name}} · sinds {{date}}",
-    move: "Naar een andere plek verplaatsen",
-    moveTitle: "Dit exemplaar verplaatsen",
     location: "Plek",
     note: "Notitie (optioneel)",
-    save: "Opslaan",
-    addTitle: "Exemplaar toevoegen",
-    addSubmit: "Toevoegen",
     remove: "Dit exemplaar verwijderen",
     removeTitle: "Dit exemplaar verwijderen?",
     removeLast:
@@ -303,7 +296,6 @@ export default {
     notFound: "De catalogi kennen dit boek niet.",
   },
   edit: {
-    title: "Gegevens bewerken",
     isbnTaken: "Een ander boek heeft dit ISBN al.",
     beyondLastPage_one:
       "Er is al voortgang ingevoerd tot pagina {{count}}, dus het boek moet minstens {{count}} pagina hebben.",
@@ -316,6 +308,8 @@ export default {
     stands: "Staat in {{place}}. Verplaatst het boek.",
     standsNowhere: "Zonder plek. Verplaatst het boek.",
     has: "{{name}} heeft het",
+    hasDue: "{{name}} heeft het, terug op {{date}}",
+    belongs: "Het hoort op {{place}}.",
     lentBy: "Geleend van {{name}}",
     nextIn: "Verder in {{series}}",
     next: "Deel {{position}}",
@@ -353,6 +347,7 @@ export default {
     published: "Verschenen",
     fromAudiobook: "Uit het luisterboek",
     addName: "Toevoegen",
+    removeName: "{{name}} verwijderen",
     changes: "Wijzigt de waarde.",
     readToPage: "Je hebt al tot pagina {{page}} gelezen.",
     isbnOf: "Dit ISBN hoort bij {{title}}.",

@@ -37,9 +37,6 @@ export default {
     cameraMissing: "Auf diesem Gerät ist keine Kamera verfügbar.",
     isbnInvalid: "Eine der ISBNs ist ungültig. Bitte prüfe die Ziffern.",
     imageInvalid: "Diese Datei ist kein lesbares Bild.",
-    sortAs: "Sortieren als",
-    sortAsHint:
-      "So sortiert die Bibliothek dieses Buch nach Autor. Leer lassen, um nach dem Nachnamen zu sortieren.",
   },
   add: {
     title: "Buch hinzufügen",
@@ -131,7 +128,6 @@ export default {
   },
   ebook: {
     upload: "E-Book hochladen",
-    add: "E-Book hinzufügen",
     file: "{{format}} · {{size}}",
     download: "Herunterladen",
     remove: "Diese Datei entfernen",
@@ -201,6 +197,9 @@ export default {
     use: "Dieses Cover verwenden",
     useShort: "Verwenden",
     failed: "Dieses Cover konnte nicht geladen werden. Wähle ein anderes.",
+    optionAt: "{{name}}, {{position}} von {{count}}",
+    offline: "Braucht eine Verbindung zum Server.",
+    notSaved: "Das Cover von „{{title}}“ wurde nicht gespeichert. {{reason}}",
   },
   page: {
     more: "Mehr",
@@ -216,7 +215,6 @@ export default {
     seeLess: "Weniger anzeigen",
   },
   copies: {
-    add: "Exemplar hinzufügen",
     copy: "Exemplar",
     formats: {
       paperback: "Taschenbuch",
@@ -228,13 +226,8 @@ export default {
     onShelf: "Im Regal",
     lentTo: "Verliehen an {{name}} seit {{date}}",
     since: "{{name}} · seit {{date}}",
-    move: "An einen anderen Ort verschieben",
-    moveTitle: "Exemplar verschieben",
     location: "Ort",
     note: "Notiz (optional)",
-    save: "Speichern",
-    addTitle: "Exemplar hinzufügen",
-    addSubmit: "Hinzufügen",
     remove: "Dieses Exemplar entfernen",
     removeTitle: "Dieses Exemplar entfernen?",
     removeLast:
@@ -302,7 +295,6 @@ export default {
     notFound: "Die Kataloge kennen dieses Buch nicht.",
   },
   edit: {
-    title: "Angaben bearbeiten",
     isbnTaken: "Ein anderes Buch hat bereits diese ISBN.",
     beyondLastPage_one:
       "Der Fortschritt ist bis Seite {{count}} eingetragen, das Buch braucht also mindestens {{count}} Seite.",
@@ -315,6 +307,8 @@ export default {
     stands: "Steht in {{place}}. Verschiebt das Buch.",
     standsNowhere: "Ohne Ort. Verschiebt das Buch.",
     has: "{{name}} hat es",
+    hasDue: "{{name}} hat es, fällig am {{date}}",
+    belongs: "Es gehört nach {{place}}.",
     lentBy: "Geliehen von {{name}}",
     nextIn: "Weiter in {{series}}",
     next: "Band {{position}}",
@@ -352,6 +346,7 @@ export default {
     published: "Erschienen",
     fromAudiobook: "Aus dem Hörbuch",
     addName: "Hinzufügen",
+    removeName: "{{name}} entfernen",
     changes: "Ändert den Wert.",
     readToPage: "Du hast schon bis Seite {{page}} gelesen.",
     isbnOf: "Diese ISBN gehört zu {{title}}.",

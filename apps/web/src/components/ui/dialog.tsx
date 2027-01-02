@@ -56,13 +56,16 @@ const layouts = {
 
 /**
  * Lets a window grow from what was pressed, and go back there. The point is
- * counted from the middle of the window, which is the middle of the screen: it
- * stays the same when the window's height changes.
+ * counted from what stays when the window's height changes: its middle, which
+ * is the middle of the screen, or its top for one that stands at the top.
  */
-function growFromPressed(window: HTMLElement | null) {
+function growFromPressed(window: HTMLElement | null, standsAtTop: boolean) {
   const from = pressedPoint();
   if (window && from) {
-    window.style.transformOrigin = `calc(50% + ${from.x - innerWidth / 2}px) calc(50% + ${from.y - innerHeight / 2}px)`;
+    const y = standsAtTop
+      ? `${from.y - window.offsetTop}px`
+      : `calc(50% + ${from.y - innerHeight / 2}px)`;
+    window.style.transformOrigin = `calc(50% + ${from.x - innerWidth / 2}px) ${y}`;
   }
   return leaves(window);
 }
@@ -135,10 +138,13 @@ export function DialogContent({
     pressed: null,
   });
   // Always the same, else `leaves` would run at every render.
-  const attach = useCallback((window: HTMLElement | null) => {
-    opener.current = { focused: null, pressed: pressedControl() };
-    return growFromPressed(window);
-  }, []);
+  const attach = useCallback(
+    (window: HTMLElement | null) => {
+      opener.current = { focused: null, pressed: pressedControl() };
+      return growFromPressed(window, layout === "top");
+    },
+    [layout],
+  );
   const [confirming, setConfirming] = useState(false);
   const isOpen = useContext(OpenContext);
   const discard = () => {

@@ -1,6 +1,6 @@
 import { createBook } from "../catalogue.ts";
 import {
-  editDetails,
+  bookDetails,
   expect,
   searchInAddress,
   setupAdmin,
@@ -15,13 +15,17 @@ test("a narrator leads from the book to their books and the search finds them", 
   await createBook(page, { title: "Krabat", copy: {} });
 
   await page.goto(`/books/${momo.id}`);
-  await editDetails(page);
-  const dialog = page.getByRole("dialog", { name: "Edit details" });
-  await dialog
-    .getByRole("textbox", { name: "Narrators" })
-    .fill("Anna Thalbach, Jan Weiler");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
+  // The row comes with the first narrator, or an audiobook.
+  await page.request.patch(`/api/v1/books/${momo.id}`, {
+    data: { narrators: ["Anna Thalbach"] },
+  });
+  await page.reload();
+  await bookDetails(page)
+    .getByRole("button", { name: /^Read by, Add/ })
+    .click();
+  const name = bookDetails(page).getByRole("textbox", { name: "Read by" });
+  await name.fill("Jan Weiler");
+  await name.press("Enter");
   await expect(
     page.getByText("Read by Anna Thalbach, Jan Weiler"),
   ).toBeVisible();

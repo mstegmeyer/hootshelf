@@ -7,7 +7,7 @@ import { PersonPicker } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { LocationSelect } from "../locations/location-select";
 import type { NewPlace } from "../locations/new-place";
-import { copyFormat } from "./copy-dialogs";
+import { copyFormat } from "./copy-format";
 
 export const ownershipKinds = ["library", "borrowed", "reading-list"] as const;
 export type OwnershipKind = (typeof ownershipKinds)[number];

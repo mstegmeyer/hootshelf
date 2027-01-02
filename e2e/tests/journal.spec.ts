@@ -500,6 +500,9 @@ for (const width of [390, 768]) {
     await page.goto("/journal");
     const board = shelf(page).getByRole("list").first();
     await expect(board).toBeVisible();
+    await expect(
+      page.getByText(/^What would you like to read next/),
+    ).toBeVisible();
     const top = async () => (await board.boundingBox())?.y ?? 0;
     // The placeholder waits a moment before it shows, but keeps its room.
     const before = await top();

@@ -15,8 +15,9 @@ import {
 import {
   addToBook,
   bookContents,
+  bookDetails,
   contentsRow,
-  editDetails,
+  detail,
   expect,
   rowAction,
   setupAdmin,
@@ -58,10 +59,7 @@ test("an audiobook shows on its book's page", async ({
   await bookContents(page)
     .getByRole("button", { name: "Add", exact: true })
     .click();
-  await expect(page.getByRole("menuitem")).toHaveText([
-    "Add a copy",
-    "Add e-book",
-  ]);
+  await expect(page.getByRole("menuitem")).toHaveText(["An e-book", "A copy"]);
 });
 
 test("removing the audiobook", async ({ page, audiobookDir }) => {
@@ -93,7 +91,7 @@ test("removing the audiobook", async ({ page, audiobookDir }) => {
     .getByRole("button", { name: "Add", exact: true })
     .click();
   await expect(
-    page.getByRole("menuitem", { name: "Add audiobook" }),
+    page.getByRole("menuitem", { name: "An audiobook" }),
   ).toBeVisible();
   expect(existsSync(join(audiobookDir, folder))).toBe(false);
 });
@@ -172,10 +170,9 @@ test("the length is not edited while there is an audiobook", async ({
     { attachTo: created.id },
   );
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const dialog = page.getByRole("dialog", { name: "Edit details" });
-  await expect(dialog.getByText("Length", { exact: true })).toBeVisible();
-  await expect(dialog.getByLabel("Hours")).toBeHidden();
+  const details = bookDetails(page);
+  await expect(details.getByText("From the audiobook")).toBeVisible();
+  await expect(detail(page, "Length")).toHaveCount(0);
 });
 
 test("the e-book section leaves the audiobook alone", async ({
@@ -357,7 +354,7 @@ test("adding an audiobook to a book from its page", async ({
   const book = await createBook(page, { title: "Plain Book", copy: {} });
   await placeInImport(audiobookDir, "Two Files", twoFiles);
   await page.goto(`/books/${book.id}`);
-  await addToBook(page, "Add audiobook");
+  await addToBook(page, "An audiobook");
   const dialog = page.getByRole("dialog", { name: "Add an audiobook" });
   await dialog.getByRole("button", { name: /Two Files/ }).click();
   await expect(dialog).toBeHidden();
@@ -368,7 +365,7 @@ test("adding an audiobook to a book from its page", async ({
     .getByRole("button", { name: "Add", exact: true })
     .click();
   await expect(
-    page.getByRole("menuitem", { name: "Add audiobook" }),
+    page.getByRole("menuitem", { name: "An audiobook" }),
   ).toHaveCount(0);
 });
 
@@ -438,7 +435,7 @@ test("an entry of the import folder shows the ring and is pressed once", async (
     await route.continue();
   });
   await page.goto(`/books/${book.id}`);
-  await addToBook(page, "Add audiobook");
+  await addToBook(page, "An audiobook");
   const entry = page
     .getByRole("dialog", { name: "Add an audiobook" })
     .getByRole("button", { name: /Two Files/ });

@@ -1,3 +1,4 @@
+import { type AddOption, addOptions } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
@@ -13,7 +14,6 @@ import { AudiobookRow } from "./audiobook-section.tsx";
 import { CopyRow } from "./copies-section.tsx";
 import { EbookRow, type EbookUpload } from "./ebook-section.tsx";
 import { useIsLeaving } from "./hold-removal.ts";
-import { type AddOption, addOptions } from "./place-line.ts";
 import { DeletableRows, Section } from "./section.tsx";
 import { useAddCopy } from "./use-add-copy.ts";
 
