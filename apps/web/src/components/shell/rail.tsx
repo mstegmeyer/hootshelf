@@ -9,7 +9,6 @@ import { Thumb } from "../ui/segmented";
 import { AccountMenu } from "./account-menu";
 import { Logo } from "./logo";
 import { usePlaces } from "./nav";
-import { NeedsBadge } from "./needs-badge";
 import { isMac } from "./shortcuts";
 
 /** The menu beside the page, from `md` on. */
@@ -42,27 +41,24 @@ export function Rail() {
         </kbd>
       </Button>
       <ul className="relative isolate flex flex-col gap-0.5">
-        {places.map(
-          ({ key, to, icon: Icon, text, isCurrent, needs, linkProps }) => (
-            <li key={key}>
-              <Link
-                to={to}
-                {...linkProps}
-                className="relative flex h-11 items-center gap-3 rounded-[13px] px-3 font-[580] text-[0.9375rem] text-white/86 no-underline transition-colors hover:text-white not-data-[status=active]:hover:bg-white/7 data-[status=active]:text-pine"
-              >
-                {isCurrent && (
-                  <Thumb
-                    last={last}
-                    className="rounded-[13px] bg-white shadow-none forced-colors:border-3 forced-colors:border-[Highlight]"
-                  />
-                )}
-                <Icon aria-hidden size={20} strokeWidth={1.75} />
-                {text}
-                {needs > 0 && <NeedsBadge count={needs} className="ml-auto" />}
-              </Link>
-            </li>
-          ),
-        )}
+        {places.map(({ key, to, icon: Icon, text, isCurrent, linkProps }) => (
+          <li key={key}>
+            <Link
+              to={to}
+              {...linkProps}
+              className="relative flex h-11 items-center gap-3 rounded-[13px] px-3 font-[580] text-[0.9375rem] text-white/86 no-underline transition-colors hover:text-white not-data-[status=active]:hover:bg-white/7 data-[status=active]:text-pine"
+            >
+              {isCurrent && (
+                <Thumb
+                  last={last}
+                  className="rounded-[13px] bg-white shadow-none forced-colors:border-3 forced-colors:border-[Highlight]"
+                />
+              )}
+              <Icon aria-hidden size={20} strokeWidth={1.75} />
+              {text}
+            </Link>
+          </li>
+        ))}
       </ul>
       {/* In a low window the entries scroll away under it. */}
       <div className="sticky bottom-0 z-10 -mx-1 mt-auto flex flex-col gap-2 bg-inherit px-1 pt-2 pb-3.5">

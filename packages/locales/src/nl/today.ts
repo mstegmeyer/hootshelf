@@ -2,8 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Vandaag",
-  badge_one: "Vandaag, {{count}} ding wacht op je",
-  badge_other: "Vandaag, {{count}} dingen wachten op je",
   offline:
     "Je server is niet bereikbaar. Wat je doet, wordt op deze telefoon bewaard.",
   waiting_one:
@@ -30,7 +28,8 @@ export default {
     late_one: "{{count}} dag te laat",
     late_other: "{{count}} dagen te laat",
     remind: "{{name}} herinneren",
-    nothing: "Niets. Alles wat uitgeleend is, is nog op tijd.",
+    bell_one: "{{count}} ding wacht op je",
+    bell_other: "{{count}} dingen wachten op je",
     changed:
       "Iemand anders heeft deze uitlening intussen gewijzigd, dus er is niets teruggedraaid.",
     title: "Wacht op je",

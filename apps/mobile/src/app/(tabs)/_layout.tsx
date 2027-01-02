@@ -3,7 +3,6 @@ import { NativeTabs } from "expo-router/native-tabs";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StatusBar, View } from "react-native";
-import { todayNeeds } from "../../data/today.ts";
 import { useLoanReminders } from "../../features/loans/reminders.ts";
 import {
   hasTabBarAccessory,
@@ -18,11 +17,8 @@ import { useQuickActionNavigation } from "../../features/quick-actions/quick-act
 import { isPageOfTab, noteTab } from "../../features/shell/chosen-book.ts";
 import { isPad } from "../../features/shell/side-space.tsx";
 import { useIsStatusBarLight } from "../../features/shell/status-bar.ts";
-import { useHeld } from "../../features/sync/held.ts";
 import { useRefreshTriggers } from "../../features/sync/refresh.ts";
 import { useColors, useIsDark } from "../../use-colors.ts";
-import { useLocalData } from "../../use-local-data.ts";
-import { useToday } from "../../use-today.ts";
 
 /** A component of its own, so that no navigation redraws the tabs. */
 function NoteTab() {
@@ -53,7 +49,7 @@ function StatusBarText() {
 
 export default function TabsLayout() {
   const colors = useColors();
-  const { t } = useTranslation(["common", "people", "today"]);
+  const { t } = useTranslation(["common", "people"]);
   useRefreshTriggers();
   useQuickActionNavigation();
   useLoanReminders();
@@ -62,9 +58,6 @@ export default function TabsLayout() {
     void restorePlayer();
   }, []);
   const playing = usePlayerSession() !== null;
-  const today = useToday();
-  const { has } = useHeld();
-  const needs = useLocalData((db) => todayNeeds(db, today, has).length);
   return (
     <View style={{ flex: 1 }}>
       <NoteTab />
@@ -74,8 +67,6 @@ export default function TabsLayout() {
         tintColor={isPad ? colors.ink : colors.accent}
         indicatorColor={colors.accentTint}
         labelVisibilityMode="labeled"
-        badgeBackgroundColor={colors.amber}
-        badgeTextColor={colors.onAmber}
         backgroundColor={
           process.env.EXPO_OS === "android" ? colors.raised : undefined
         }
@@ -85,23 +76,12 @@ export default function TabsLayout() {
             <MiniPlayerRow />
           </NativeTabs.BottomAccessory>
         )}
-        <NativeTabs.Trigger
-          name="(today)"
-          // The badge alone says nothing to a screen reader.
-          accessibilityLabel={
-            needs > 0 ? t("today:badge", { count: needs }) : t("nav.today")
-          }
-        >
+        <NativeTabs.Trigger name="(today)">
           <NativeTabs.Trigger.Icon
             sf={{ default: "book", selected: "book.fill" }}
             md="menu_book"
           />
           <NativeTabs.Trigger.Label>{t("nav.today")}</NativeTabs.Trigger.Label>
-          {needs > 0 && (
-            <NativeTabs.Trigger.Badge selectedBackgroundColor={colors.amber}>
-              {String(needs)}
-            </NativeTabs.Trigger.Badge>
-          )}
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="library">
           <NativeTabs.Trigger.Icon

@@ -128,7 +128,7 @@ function FirstBook({ name }: { name: string }) {
         <Search aria-hidden size={20} />
         {t("find:title")}
       </Button>
-      <WaysToBegin heading={false} />
+      <WaysToBegin heading={null} />
       {hasBook ? (
         <Link to="/library" className={buttonVariants({ size: "big" })}>
           {t("setup.openLibrary")}

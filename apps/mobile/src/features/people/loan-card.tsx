@@ -27,12 +27,13 @@ import { useLoanRefusal } from "../loans/refusal.ts";
 import { useReturnLoan } from "../loans/return-button.tsx";
 import { ActionButton, ActionReason } from "../shell/action-button.tsx";
 import { useCard } from "../shell/card.ts";
-import { CoverLink } from "../shell/cover-link.tsx";
+import { openBook, rootPath } from "../shell/chosen-book.ts";
 import { FactColumn } from "../shell/fact-line.tsx";
 import { RowButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { largeTextScale, ordinaryTextScale } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
+import { openFromPage } from "../shell/open-from-page.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { WaitingMark } from "../sync/waiting-mark.tsx";
 import { takeBackMoreTime, useGivenTime } from "../today/more-time.ts";
@@ -163,14 +164,25 @@ export function LoanCard({
   const half = !isStacked && styles.half;
   // A card given back keeps its height, which a mark coming up would change.
   const isMarked = waiting && !isBack;
+  // The cards of Today stand in a sheet, which closes first.
+  const leave = () => {
+    if (isToday) router.back();
+  };
   const openPerson =
     box === "person"
       ? undefined
-      : () =>
+      : () => {
+          leave();
           router.push({
             pathname: "/people/contacts/[id]",
             params: { id: loan.contact.id },
           });
+        };
+  const openItsBook = () => {
+    if (box === "person") return openFromPage("people", loan.book.id);
+    leave();
+    openBook(rootPath[box], loan.book.id);
+  };
 
   const button = (
     <ActionButton
@@ -252,28 +264,21 @@ export function LoanCard({
                 <Avatar person={loan.contact} size={avatarSize} />
               </Pressable>
               <View style={styles.beside}>{!textBelow && text}</View>
-              <CoverLink
-                tab={box === "today" ? "today" : "people"}
-                bookId={loan.book.id}
-                fromPage={box === "person"}
-                // Only on Today does the cover travel.
-                zoom={box === "today"}
+              <Pressable
+                accessibilityRole="button"
                 accessibilityLabel={loan.book.title}
-                pressedStyle={styles.pressed}
+                onPress={openItsBook}
+                style={({ pressed }) => pressed && styles.pressed}
               >
-                {(source) =>
-                  source(
-                    <BookCover
-                      id={loan.book.id}
-                      title={loan.book.title}
-                      authors={loan.book.authors}
-                      thumbnailUrl={loan.book.thumbnailUrl}
-                      size="small"
-                      width={coverWidth}
-                    />,
-                  )
-                }
-              </CoverLink>
+                <BookCover
+                  id={loan.book.id}
+                  title={loan.book.title}
+                  authors={loan.book.authors}
+                  thumbnailUrl={loan.book.thumbnailUrl}
+                  size="small"
+                  width={coverWidth}
+                />
+              </Pressable>
             </View>
             {textBelow && text}
             {/* Given back they keep their room unseen, so that "Undo" stays

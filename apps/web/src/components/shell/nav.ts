@@ -1,7 +1,6 @@
 import { useLocation } from "@tanstack/react-router";
 import { LibraryBig, NotebookPen, Sun, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useNeeds } from "../../features/today/use-needs";
 
 export const navItems = [
   { key: "today", to: "/today", icon: Sun, label: "common:nav.today" },
@@ -22,33 +21,23 @@ export const navItems = [
 
 export type NavKey = (typeof navItems)[number]["key"];
 
-/**
- * The entries of the rail and the bar: which one is the current place, and the
- * number on Today of the things that need you.
- */
+/** The entries of the rail and the bar, and which one is the current place. */
 export function usePlaces() {
-  const { t } = useTranslation(["common", "people", "today"]);
+  const { t } = useTranslation(["common", "people"]);
   const path = useLocation({ select: ({ pathname }) => pathname });
-  const { count } = useNeeds();
   return navItems.map((item) => {
     // A book belongs to the Library.
     const isCurrent =
       path === item.to ||
       path.startsWith(`${item.to}/`) ||
       (item.key === "library" && path.startsWith("/books/"));
-    const needs = item.key === "today" ? count : 0;
     return {
       ...item,
       text: t(item.label),
       isCurrent,
-      needs,
-      linkProps: {
-        "aria-label": needs ? t("today:badge", { count: needs }) : undefined,
-        ...(isCurrent && {
-          "aria-current": "page" as const,
-          "data-status": "active",
-        }),
-      },
+      linkProps: isCurrent
+        ? { "aria-current": "page" as const, "data-status": "active" }
+        : undefined,
     };
   });
 }

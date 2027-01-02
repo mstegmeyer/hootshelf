@@ -23,10 +23,10 @@ import { WaysToBegin } from "../library/ways-to-begin";
 import { useIsCleared } from "../reading/clear-status";
 import { currentQuery, type ReadingItem } from "../reading/queries";
 import { statisticsQuery } from "../statistics/queries";
+import { Goal } from "./goal";
 import { Hero, NothingOpen } from "./hero";
 import { Lately, NewOnShelves, ReadingAtHome } from "./lately";
-import { Needs } from "./needs";
-import { useNeeds } from "./use-needs";
+import { NeedsBell } from "./needs";
 
 const chosenKey = "today.book";
 const besides = 5;
@@ -83,13 +83,12 @@ export function TodayPage() {
     ...statisticsQuery(userId, Number(today.slice(0, 4))),
     enabled: !!userId,
   });
-  const loans = useNeeds().queries;
   const summary = useQuery(summaryQuery);
   const isCleared = useIsCleared();
   const { has } = useHeld();
   // These push the buttons around when they come, and a tap at that moment
   // would be lost: nothing shows until all are there or have failed once.
-  const isSettling = [current, stats, summary, ...loans].some(
+  const isSettling = [current, stats, summary].some(
     (query) => query.isLoading && query.failureCount === 0,
   );
   const items = current.data?.items.filter(
@@ -131,8 +130,11 @@ export function TodayPage() {
         onClickCapture={stage.swallow}
         className={cn(isSettling && "*:invisible")}
       >
-        <div className="mb-5 flex items-center justify-between gap-4 md:mb-6">
-          <p className="font-[560] text-[15px] text-ink-muted">{day}</p>
+        <div className="mb-5 flex min-h-11 items-center gap-1 md:mb-6">
+          <p className="font-[560] text-[15px] text-ink-muted max-md:flex-1">
+            {day}
+          </p>
+          <NeedsBell />
           <div className="md:hidden">
             <AccountMenu variant="avatar" />
           </div>
@@ -155,7 +157,7 @@ export function TodayPage() {
             />
           </div>
         ) : isNew ? (
-          <WaysToBegin />
+          <WaysToBegin heading="h1" />
         ) : (
           items && <NothingOpen onStart={(id) => stage.choose(id, true)} />
         )}
@@ -172,7 +174,7 @@ export function TodayPage() {
         </button>
       </Stage>
       <Sheet className={cn("flex flex-col gap-10", isSettling && "invisible")}>
-        <Needs />
+        <Goal />
         <ReadingAtHome />
         <NewOnShelves />
         <Lately />
