@@ -148,7 +148,7 @@ describe("the place of a wanted book", () => {
   it("keeps the place of a book taken up and put back", async () => {
     const { place, titles, setStatus, ada, momo } = await wanting();
     await place(ada, { before: momo });
-    await setStatus(ada, "reading");
+    await setStatus(ada, "reading", "2026-12-31");
     expect(await titles()).toEqual(["Momo", "Emma"]);
     await setStatus(ada, "want");
     expect(await titles()).toEqual(["Ada", "Momo", "Emma"]);
