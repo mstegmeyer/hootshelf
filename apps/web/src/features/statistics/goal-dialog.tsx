@@ -110,7 +110,6 @@ export function GoalDialog({
     save.mutate({ books, pages });
   };
 
-  const pending = save.isPending || remove.isPending;
   const serverError = save.error ?? remove.error;
 
   return (
@@ -147,14 +146,19 @@ export function GoalDialog({
           {validationError && <FormError>{validationError}</FormError>}
           {serverError && <FormError>{errorMessage(serverError)}</FormError>}
           <DialogFooter>
-            <Button type="submit" disabled={pending}>
+            <Button
+              type="submit"
+              pending={save.isPending}
+              blocked={remove.isPending}
+            >
               {t("common:form.save")}
             </Button>
             {current && (
               <Button
                 type="button"
                 variant="danger"
-                disabled={pending}
+                pending={remove.isPending}
+                blocked={save.isPending}
                 onClick={() => remove.mutate()}
               >
                 {t("goal.remove")}
@@ -163,7 +167,7 @@ export function GoalDialog({
             <Button
               type="button"
               variant="secondary"
-              disabled={pending}
+              blocked={save.isPending || remove.isPending}
               onClick={onClose}
             >
               {t("common:form.cancel")}

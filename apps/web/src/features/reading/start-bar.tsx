@@ -121,7 +121,7 @@ export function StartBar({
               color: palette.page,
             }
           }
-          disabled={start.isPending}
+          pending={start.isPending}
           onClick={() => start.mutate()}
         >
           {confirmLabel}

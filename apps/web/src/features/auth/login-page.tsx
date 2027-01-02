@@ -44,21 +44,25 @@ export function LoginPage() {
       ? t("login.invalid")
       : errorMessage(signIn.error)
     : undefined;
-  const demoFailed = signIn.variables?.asDemo;
+  const asDemo = signIn.variables?.asDemo;
 
   return (
     <AuthForm
       title={t("login.title")}
       intro={t("login.intro")}
       submitLabel={t("login.submit")}
-      pending={signIn.isPending}
-      error={demoFailed ? undefined : error}
+      pending={signIn.isPending && !asDemo}
+      blocked={signIn.isPending}
+      error={asDemo ? undefined : error}
       before={
         instance?.demo && (
           <DemoAccounts
             demo={instance.demo}
-            disabled={signIn.isPending}
-            error={demoFailed ? error : undefined}
+            pending={
+              signIn.isPending && asDemo ? signIn.variables.email : undefined
+            }
+            blocked={signIn.isPending}
+            error={asDemo ? error : undefined}
             onSignIn={(email, password) =>
               signIn.mutate({ email, password, asDemo: true })
             }

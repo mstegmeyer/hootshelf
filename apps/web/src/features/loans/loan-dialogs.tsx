@@ -111,7 +111,7 @@ export function ReturnDialog({
             {markReturned.error ? errorMessage(markReturned.error) : undefined}
           </FormError>
           <DialogFooter>
-            <Button type="submit" disabled={markReturned.isPending}>
+            <Button type="submit" pending={markReturned.isPending}>
               {t("markReturned")}
             </Button>
           </DialogFooter>
@@ -340,7 +340,7 @@ function EditLoanForm({ loan, onDone }: { loan: Loan; onDone: () => void }) {
       />
       <FormError>{save.error ? errorMessage(save.error) : undefined}</FormError>
       <DialogFooter>
-        <Button type="submit" disabled={!name || save.isPending}>
+        <Button type="submit" disabled={!name} pending={save.isPending}>
           {t("edit.save")}
         </Button>
       </DialogFooter>
@@ -385,7 +385,7 @@ function DeleteLoanDialog({ loan, open, onOpenChange }: DialogProps) {
         <DialogFooter>
           <Button
             variant="dangerSolid"
-            disabled={remove.isPending}
+            pending={remove.isPending}
             onClick={() => remove.mutate()}
           >
             {t("delete.submit")}

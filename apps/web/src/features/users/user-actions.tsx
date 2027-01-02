@@ -78,7 +78,7 @@ function ConfirmDialog({
         <DialogFooter>
           <Button
             variant={danger ? "dangerSolid" : "primary"}
-            disabled={confirm.isPending}
+            pending={confirm.isPending}
             onClick={() => confirm.mutate()}
           >
             {confirmLabel}

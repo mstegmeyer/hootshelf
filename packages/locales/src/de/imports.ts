@@ -177,7 +177,6 @@ export default {
     start_one: "{{count}} Eintrag importieren",
     start_other: "{{count}} Einträge importieren",
     nothingChosen: "Nichts zum Importieren ausgewählt",
-    importing: "Leseverlauf wird importiert …",
     discard: "Neu beginnen",
     doneSummary:
       "{{readings}} Leseeinträge importiert ({{books}} neue Bücher angelegt, {{skipped}} übersprungen).",

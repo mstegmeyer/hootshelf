@@ -109,7 +109,7 @@ export function AddLocationDialog({
             {create.error ? errorMessage(create.error) : undefined}
           </FormError>
           <DialogFooter>
-            <Button type="submit" disabled={create.isPending}>
+            <Button type="submit" pending={create.isPending}>
               {t("addSubmit")}
             </Button>
           </DialogFooter>

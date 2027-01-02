@@ -114,7 +114,7 @@ function RenameDialog({
                 : errorMessage(rename.error))}
           </FormError>
           <DialogFooter>
-            <Button type="submit" disabled={rename.isPending}>
+            <Button type="submit" pending={rename.isPending}>
               {t("save")}
             </Button>
           </DialogFooter>
@@ -165,7 +165,7 @@ function DeleteDialog({
         <DialogFooter>
           <Button
             variant="dangerSolid"
-            disabled={remove.isPending}
+            pending={remove.isPending}
             onClick={() => remove.mutate()}
           >
             {t("deleteSubmit")}

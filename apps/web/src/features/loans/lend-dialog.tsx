@@ -113,7 +113,7 @@ function LendForm({
             : errorMessage(lend.error))}
       </FormError>
       <DialogFooter>
-        <Button type="submit" disabled={!name || lend.isPending}>
+        <Button type="submit" disabled={!name} pending={lend.isPending}>
           {name ? t("lend.submitTo", { name }) : t("lend.submit")}
         </Button>
         <DialogClose asChild>

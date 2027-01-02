@@ -257,3 +257,45 @@ test("the question stays while the save is under way", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(dialog).toBeVisible();
 });
+
+test("the page keeps the focus and takes no input while it saves", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const answer = Promise.withResolvers<void>();
+  await page.route(api, async (route) => {
+    if (route.request().method() === "PUT") await answer.promise;
+    await route.continue();
+  });
+  await openPage(page);
+  await radio(page, "No author folders").check();
+  await save(page).press("Enter");
+  const other = radio(page, "Author / Title");
+  await expect(other).toHaveAttribute("aria-disabled", "true");
+  await expect(save(page)).toBeFocused();
+  await other.press("Space");
+  await expect(other).toBeFocused();
+  await expect(other).not.toBeChecked();
+
+  answer.resolve();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(radio(page, "No author folders")).toBeChecked();
+});
+
+test("Save dims at once when a pattern cannot be used, and stays reachable", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await openPage(page);
+  await radio(page, "No author folders").check();
+  await expect(save(page)).toBeEnabled();
+  await radio(page, "Own patterns").check();
+  await field(page).fill("{autor}/{title}");
+  // Read once: a dimming that comes a moment later would pass a second look.
+  expect(
+    await save(page).evaluate((button) => getComputedStyle(button).opacity),
+  ).toBe("0.6");
+  await expect(save(page)).toBeDisabled();
+  await save(page).focus();
+  await expect(save(page)).toBeFocused();
+});

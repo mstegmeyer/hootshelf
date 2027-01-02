@@ -9,7 +9,11 @@ import { Download, RefreshCw, Trash2, Upload } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { Button } from "../../components/ui/button";
+import {
+  Button,
+  PlainButton,
+  ringOverRowIcon,
+} from "../../components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -30,7 +34,7 @@ import { type TranscribedBook, TranscribeSection } from "./transcribe-section";
 import { useTranscriber } from "./transcriber-provider";
 
 const actionRow =
-  "flex min-h-11 w-full cursor-pointer items-center gap-3 px-3.5 py-2 text-left font-medium text-ink text-sm no-underline hover:bg-ground hover:text-ink focus-visible:-outline-offset-2 disabled:cursor-default disabled:opacity-60";
+  "flex min-h-11 w-full cursor-pointer items-center gap-3 px-3.5 py-2 text-left font-medium text-ink text-sm no-underline hover:bg-ground hover:text-ink focus-visible:-outline-offset-2";
 
 function ActionItem({ children }: { children: ReactNode }) {
   return (
@@ -128,7 +132,7 @@ export function TranscriptDialog({
   };
 
   const chooseOthers = (variant: "primary" | "secondary") => (
-    <Button variant={variant} disabled={save.isPending} onClick={pick}>
+    <Button variant={variant} blocked={save.isPending} onClick={pick}>
       {t("chooseOthers")}
     </Button>
   );
@@ -204,7 +208,7 @@ export function TranscriptDialog({
           <DialogFooter>
             {!replaced && (
               <Button
-                disabled={save.isPending}
+                pending={save.isPending}
                 onClick={() =>
                   save.mutate({ createdAt, files }, { onSuccess: read.reset })
                 }
@@ -242,7 +246,7 @@ export function TranscriptDialog({
             <Button
               ref={uploadButton}
               variant="secondary"
-              disabled={read.isPending}
+              pending={read.isPending}
               onClick={pick}
             >
               {t("upload")}
@@ -318,15 +322,14 @@ export function TranscriptDialog({
             </ActionItem>
           )}
           <ActionItem>
-            <button
-              type="button"
-              className={actionRow}
-              disabled={read.isPending}
+            <PlainButton
+              className={cn(actionRow, ringOverRowIcon)}
+              pending={read.isPending}
               onClick={pick}
             >
               <Upload aria-hidden size={18} />
               {t("uploadAnother")}
-            </button>
+            </PlainButton>
           </ActionItem>
           <ActionItem>
             <button
@@ -384,7 +387,7 @@ export function TranscriptDialog({
             <DialogFooter>
               <Button
                 variant="dangerSolid"
-                disabled={remove.isPending}
+                pending={remove.isPending}
                 onClick={() =>
                   remove.mutate(undefined, {
                     onSuccess: () => setRemoving(false),

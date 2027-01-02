@@ -822,7 +822,7 @@ export function ReaderPage() {
             (readingStatus === "read" || readingStatus === "abandoned") && (
               <StartMenu
                 status={readingStatus}
-                disabled={start.isPending}
+                pending={start.isPending}
                 onStart={startFromMenu}
               />
             )}
@@ -1203,11 +1203,11 @@ export function ReaderPage() {
 
 function StartMenu({
   status,
-  disabled,
+  pending,
   onStart,
 }: {
   status: "read" | "abandoned";
-  disabled: boolean;
+  pending: boolean;
   onStart: () => void;
 }) {
   const { t } = useTranslation(["reader", "reading"]);
@@ -1221,7 +1221,7 @@ function StartMenu({
         <MoreHorizontal aria-hidden size={20} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem disabled={disabled} onSelect={onStart}>
+        <DropdownMenuItem disabled={pending} onSelect={onStart}>
           {status === "read" ? t("readAgain") : t("reading:abandoned.pickUp")}
         </DropdownMenuItem>
       </DropdownMenuContent>

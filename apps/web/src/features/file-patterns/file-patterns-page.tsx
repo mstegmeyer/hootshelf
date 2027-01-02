@@ -5,7 +5,6 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
@@ -79,7 +78,6 @@ function PatternsForm({
     },
   });
 
-  const busy = check.isPending || save.isPending;
   // Saving the stored patterns moves what an earlier run could not.
   const canSave =
     !demo &&
@@ -94,7 +92,6 @@ function PatternsForm({
   };
 
   const onSave = () => {
-    if (!canSave || busy) return;
     save.reset();
     check.mutate(patterns, {
       onSuccess: (moves) => {
@@ -111,7 +108,8 @@ function PatternsForm({
       <LayoutList
         value={patterns}
         onChange={change}
-        readOnly={demo || moving !== null || save.isPending}
+        readOnly={demo || moving !== null}
+        saving={save.isPending}
       />
       <div
         ref={actions}
@@ -124,13 +122,11 @@ function PatternsForm({
           // Not `disabled`, which would drop the keyboard focus.
           <Button
             onClick={onSave}
-            aria-disabled={!canSave || busy}
-            aria-busy={busy}
-            className="aria-disabled:cursor-default aria-disabled:opacity-60"
+            pending={check.isPending || save.isPending}
+            blocked={!canSave}
+            // Dims at once: nothing is under way that might soon be over.
+            className={canSave ? undefined : "transition-none!"}
           >
-            {busy && (
-              <RefreshCw aria-hidden size={16} className="animate-spin" />
-            )}
             {t("common:form.save")}
           </Button>
         )}

@@ -152,6 +152,7 @@ export function YourReading({
     onSuccess: () => refreshReading(queryClient),
   });
   const finish = useFinish();
+  const [isFinishedPressed, setIsFinishedPressed] = useState(false);
 
   if (!data) {
     return error && <QueryError error={error} onRetry={() => void refetch()} />;
@@ -159,8 +160,9 @@ export function YourReading({
   const pending = change.isPending || finish.isPending;
   // A second change waits for nothing to be saving; the controls stay enabled
   // so that the keyboard focus stays on them.
-  const choose = (status: Status) => {
+  const choose = (status: Status, byFinished = false) => {
     if (pending || status === current?.status) return;
+    setIsFinishedPressed(byFinished);
     if (status === "read") {
       change.reset();
       finish.mutate({ book, before: current });
@@ -230,7 +232,10 @@ export function YourReading({
             finish={
               <Button
                 variant="secondary"
-                onClick={() => choose("read")}
+                // "Read" in the switch above finishes the book as well.
+                pending={finish.isPending && isFinishedPressed}
+                blocked={pending}
+                onClick={() => choose("read", true)}
                 className="h-[38px] flex-[1_1_100px]"
               >
                 {t("book.finished")}

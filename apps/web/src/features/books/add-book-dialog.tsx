@@ -263,6 +263,7 @@ function AddBook({
     },
   });
   const skip = () => (intent === "add" ? onDone() : startNext());
+  const pending = flow.isPending ? intent : undefined;
 
   const createBook = (
     payload: BookPayload,
@@ -339,6 +340,7 @@ function AddBook({
       file={file}
       onRemoveFile={() => replaceFile(undefined)}
       flow={flow}
+      pending={pending}
       start={start}
       onCreate={(nextPayload, nextIntent) => {
         const chosenCover = candidate && withCover(candidate, nextPayload);
@@ -481,7 +483,7 @@ function AddBook({
             startsReading={start}
             onOpenBook={onDone}
           />
-          <CreateButtons isPending={flow.isPending} />
+          <CreateButtons pending={pending} />
         </BookForm>
       </Tabs.Content>
       <Tabs.Content value="upload">
@@ -574,6 +576,7 @@ function CandidateActions({
   file,
   onRemoveFile,
   flow,
+  pending,
   start,
   onCreate,
   onAddToMatch,
@@ -588,6 +591,7 @@ function CandidateActions({
   file?: Staged;
   onRemoveFile: () => void;
   flow: AddBookFlow;
+  pending?: Intent;
   start?: boolean;
   onCreate: (payload: BookPayload, intent: Intent) => void;
   onAddToMatch: (
@@ -768,7 +772,8 @@ function CandidateActions({
           <Button
             type="submit"
             value="add"
-            disabled={flow.isPending || nothingToAdd}
+            disabled={nothingToAdd}
+            pending={flow.isPending}
           >
             {submitLabel}
           </Button>
@@ -777,7 +782,7 @@ function CandidateActions({
           </Button>
         </DialogFooter>
       ) : (
-        <CreateButtons isPending={flow.isPending} />
+        <CreateButtons pending={pending} />
       )}
     </form>
   );
@@ -945,7 +950,8 @@ function OwnershipOrFile({
   );
 }
 
-function CreateButtons({ isPending }: { isPending: boolean }) {
+/** `pending` is what the button said that is adding the book now. */
+function CreateButtons({ pending }: { pending?: Intent }) {
   const { t } = useTranslation("books");
   return (
     <DialogFooter className="mt-2">
@@ -954,14 +960,16 @@ function CreateButtons({ isPending }: { isPending: boolean }) {
         type="submit"
         value="add"
         variant="secondary"
-        disabled={isPending}
+        pending={pending === "add"}
+        blocked={pending !== undefined}
       >
         {t("add.submit")}
       </Button>
       <Button
         type="submit"
         value="next"
-        disabled={isPending}
+        pending={pending === "next"}
+        blocked={pending !== undefined}
         className="order-first"
       >
         {t("add.submitNext")}

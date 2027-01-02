@@ -91,7 +91,7 @@ export function AddUserDialog() {
                   : errorMessage(error))}
             </FormError>
             <DialogFooter>
-              <Button type="submit" disabled={create.isPending}>
+              <Button type="submit" pending={create.isPending}>
                 {t("addSubmit")}
               </Button>
             </DialogFooter>

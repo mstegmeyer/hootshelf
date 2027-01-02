@@ -60,11 +60,7 @@ function NameForm() {
           {rename.error ? errorMessage(rename.error) : undefined}
         </FormError>
         {rename.isSuccess && <Saved>{t("nameSaved")}</Saved>}
-        <Button
-          type="submit"
-          disabled={rename.isPending}
-          className="self-start"
-        >
+        <Button type="submit" pending={rename.isPending} className="self-start">
           {t("common:form.save")}
         </Button>
       </form>
@@ -143,11 +139,7 @@ function PasswordForm() {
         />
         <FormError>{error}</FormError>
         {change.isSuccess && <Saved>{t("passwordSaved")}</Saved>}
-        <Button
-          type="submit"
-          disabled={change.isPending}
-          className="self-start"
-        >
+        <Button type="submit" pending={change.isPending} className="self-start">
           {t("common:form.save")}
         </Button>
       </form>

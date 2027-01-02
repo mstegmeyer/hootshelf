@@ -14,12 +14,15 @@ export type Demo = NonNullable<
 /** The demo logins offered beside the sign-in form. */
 export function DemoAccounts({
   demo,
-  disabled,
+  pending,
+  blocked,
   error,
   onSignIn,
 }: {
   demo: Demo;
-  disabled: boolean;
+  /** The email of the account that is being signed in to. */
+  pending?: string;
+  blocked: boolean;
   error?: string;
   onSignIn: (email: string, password: string) => void;
 }) {
@@ -49,7 +52,8 @@ export function DemoAccounts({
             >
               <Button
                 variant="secondary"
-                disabled={disabled}
+                pending={pending === account.email}
+                blocked={blocked}
                 aria-label={`${t("signInAs", { name: account.name })}, ${detail}`}
                 onClick={() => onSignIn(account.email, demo.password)}
                 className="h-auto min-h-11 w-full flex-wrap justify-between gap-x-2 gap-y-0 px-3 py-1.5"

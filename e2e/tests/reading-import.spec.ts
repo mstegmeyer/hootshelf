@@ -126,3 +126,68 @@ test("a preview survives an outage while it is loaded again", async ({
   await retry.click();
   await expect(page.getByText("Goodreads export")).toBeVisible();
 });
+
+test("the import keeps the focus and takes no other choice while it runs", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const reading = Promise.withResolvers<void>();
+  const saving = Promise.withResolvers<void>();
+  await page.route("**/api/v1/imports/reading", async (route) => {
+    await reading.promise;
+    await route.continue();
+  });
+  let applied = 0;
+  await page.route("**/api/v1/imports/reading/*/apply", async (route) => {
+    applied += 1;
+    await saving.promise;
+    await route.continue();
+  });
+  await page.goto("/reading-import");
+  const choose = page.getByRole("button", { name: "Choose CSV file" });
+  await choose.focus();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "goodreads_library_export.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        goodreadsHeader,
+        `1,"Dune",Frank Herbert,"Herbert, Frank",,="",="9780441013593",5,4.25,Ace,Paperback,688,1990,1965,2024/02/15,2024/02/01,,,read,"",,,,1,0`,
+      ].join("\n"),
+      "utf8",
+    ),
+  });
+  await expect(choose).toHaveAttribute("aria-busy", "true");
+  await expect(choose).toBeFocused();
+  await expect(
+    page.getByText("Reading CSV and matching with your library…"),
+  ).toBeVisible();
+  reading.resolve();
+
+  const start = page.getByRole("button", { name: "Import 1 entry" });
+  await start.press("Enter");
+  await expect(start).toHaveAttribute("aria-busy", "true");
+  await expect(start).toBeFocused();
+  await page.keyboard.press("Enter");
+  const discard = page.getByRole("button", { name: "Start over" });
+  await expect(discard).toHaveAttribute("aria-disabled", "true");
+  await expect(discard).not.toHaveAttribute("aria-busy");
+  const action = page.getByRole("combobox", { name: /What to do with/ });
+  const chosen = await action.inputValue();
+  await action.focus();
+  await expect(action).toBeFocused();
+  // As a phone's own list does, which nothing keeps shut.
+  await action.evaluate((select: HTMLSelectElement) => {
+    select.value = "skip";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await expect(action).toHaveValue(chosen);
+
+  saving.resolve();
+  await expect(
+    page.getByText(
+      "Imported 1 reading entries (1 new books added, 0 skipped).",
+    ),
+  ).toBeVisible();
+  expect(applied).toBe(1);
+});

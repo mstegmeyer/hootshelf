@@ -132,7 +132,7 @@ export function useEbookUpload(book: BookDetail) {
           <UploadError kind="ebook" error={upload.error} />
           <DialogFooter>
             <Button
-              disabled={upload.isPending}
+              pending={upload.isPending}
               onClick={() =>
                 replacing && upload.mutate({ file: replacing, replace: true })
               }

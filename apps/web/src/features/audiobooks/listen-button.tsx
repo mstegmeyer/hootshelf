@@ -75,7 +75,7 @@ export function ListenButton({
 
   return (
     <Button
-      disabled={pending}
+      pending={pending}
       onClick={open ? player.toggle : () => void start()}
       className={cn("gap-2", className)}
     >

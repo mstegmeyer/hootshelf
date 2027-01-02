@@ -132,7 +132,7 @@ export function BookSearch({
           <Button
             type="submit"
             variant="secondary"
-            disabled={lookup.isPending || search.isPending}
+            pending={lookup.isPending || search.isPending}
           >
             {t("lookup.search")}
           </Button>

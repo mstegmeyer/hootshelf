@@ -153,7 +153,7 @@ function AddGenreDialog({ onCreated }: { onCreated: (id: string) => void }) {
             {create.error ? genreErrorMessage(create.error) : undefined}
           </FormError>
           <DialogFooter>
-            <Button type="submit" disabled={create.isPending}>
+            <Button type="submit" pending={create.isPending}>
               {t("addSubmit")}
             </Button>
           </DialogFooter>
@@ -211,7 +211,7 @@ function GenrePanel({
         <FormError>{save.error && genreErrorMessage(save.error)}</FormError>
         <Button
           type="submit"
-          disabled={save.isPending}
+          pending={save.isPending}
           className="self-start max-md:h-11"
         >
           {t("save")}
@@ -272,7 +272,7 @@ function DeleteGenreDialog({
         <DialogFooter>
           <Button
             variant="dangerSolid"
-            disabled={remove.isPending}
+            pending={remove.isPending}
             onClick={() => remove.mutate()}
           >
             {t("deleteSubmit")}

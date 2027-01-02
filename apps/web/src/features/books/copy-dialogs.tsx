@@ -140,7 +140,7 @@ export function AddCopyDialog({
             {add.error ? errorMessage(add.error) : undefined}
           </FormError>
           <DialogFooter>
-            <Button type="submit" disabled={add.isPending}>
+            <Button type="submit" pending={add.isPending}>
               {t("copies.addSubmit")}
             </Button>
           </DialogFooter>
@@ -188,7 +188,7 @@ export function MoveCopyDialog({
             {move.error ? errorMessage(move.error) : undefined}
           </FormError>
           <DialogFooter>
-            <Button type="submit" disabled={move.isPending}>
+            <Button type="submit" pending={move.isPending}>
               {t("copies.save")}
             </Button>
           </DialogFooter>
@@ -251,7 +251,7 @@ export function RemoveCopyDialog({
         <DialogFooter>
           <Button
             variant="dangerSolid"
-            disabled={remove.isPending}
+            pending={remove.isPending}
             onClick={() => remove.mutate({ last })}
           >
             {t("copies.removeSubmit")}

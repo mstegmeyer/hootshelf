@@ -10,7 +10,11 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../components/ui/button";
+import {
+  Button,
+  PlainButton,
+  ringOverRowIcon,
+} from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -18,6 +22,7 @@ import {
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { api, unwrap } from "../../lib/api";
+import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { audiobookOf } from "../audiobooks/queries";
@@ -100,14 +105,17 @@ function FormatChoices({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         {formatsOf(book, borrowedFrom).map((value) => (
-          <button
+          <PlainButton
             key={value}
-            type="button"
-            disabled={save.isPending}
+            pending={save.isPending && save.variables === value}
+            blocked={save.isPending}
             onClick={() =>
               save.mutate(value, { onSuccess: () => onClose(value) })
             }
-            className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-border px-3.5 py-2 text-left hover:bg-sidebar disabled:cursor-default disabled:opacity-60"
+            className={cn(
+              "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-border px-3.5 py-2 text-left hover:bg-sidebar",
+              ringOverRowIcon,
+            )}
           >
             <FormatIcon format={value} size={20} />
             <span className="flex min-w-0 flex-col">
@@ -118,7 +126,7 @@ function FormatChoices({
                 {details[value]()}
               </span>
             </span>
-          </button>
+          </PlainButton>
         ))}
       </div>
       <FormError>{save.error ? errorMessage(save.error) : undefined}</FormError>

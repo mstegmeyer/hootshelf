@@ -177,7 +177,6 @@ export default {
     start_one: "{{count}} item importeren",
     start_other: "{{count}} items importeren",
     nothingChosen: "Niets gekozen om te importeren",
-    importing: "Leesgeschiedenis wordt geïmporteerd…",
     discard: "Opnieuw beginnen",
     doneSummary:
       "{{readings}} items geïmporteerd ({{books}} nieuwe boeken toegevoegd, {{skipped}} overgeslagen).",

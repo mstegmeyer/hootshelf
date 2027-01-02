@@ -107,14 +107,14 @@ export function EditBookDialog({
             )}
           </FormError>
           <DialogFooter className="mt-2">
-            <Button type="submit" disabled={save.isPending}>
+            <Button type="submit" pending={save.isPending}>
               {t("common:form.save")}
             </Button>
             {/* The catalogues are asked by the saved ISBNs. */}
             {book.isbns.length > 0 && (
               <Button
                 variant="ghost"
-                disabled={save.isPending}
+                blocked={save.isPending}
                 onClick={() => setConfirmingReload(true)}
                 className="text-accent hover:text-accent-hover md:mr-auto md:px-2"
               >

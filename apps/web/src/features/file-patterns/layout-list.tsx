@@ -18,6 +18,7 @@ function Choice({
   text,
   second,
   checked,
+  saving,
   onChoose,
 }: {
   /** The radio group's. */
@@ -26,13 +27,14 @@ function Choice({
   text: string;
   second?: string;
   checked: boolean;
+  saving: boolean;
   onChoose: () => void;
 }) {
   const id = useId();
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-start gap-3 border-border border-t px-3.5 py-3 first-of-type:border-t-0 has-disabled:cursor-default",
+        "flex cursor-pointer items-start gap-3 border-border border-t px-3.5 py-3 first-of-type:border-t-0 has-disabled:cursor-default has-aria-disabled:cursor-default",
         checked && "bg-accent-tint-light",
       )}
     >
@@ -40,7 +42,10 @@ function Choice({
         type="radio"
         name={name}
         checked={checked}
-        onChange={onChoose}
+        aria-disabled={saving}
+        onChange={() => {
+          if (!saving) onChoose();
+        }}
         aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-text`}
         className="mt-px size-[18px] shrink-0 accent-accent"
@@ -61,15 +66,20 @@ function Choice({
   );
 }
 
-/** The ready layouts, and "Own patterns" with a field for each kind of book. */
+/**
+ * The ready layouts, and "Own patterns" with a field for each kind of book.
+ * While they are `saving` they take no input, but keep the focus.
+ */
 export function LayoutList({
   value,
   onChange,
   readOnly,
+  saving,
 }: {
   value: FilePatterns;
   onChange: (value: FilePatterns) => void;
   readOnly: boolean;
+  saving: boolean;
 }) {
   const { t } = useTranslation("file-patterns");
   const name = useId();
@@ -101,6 +111,7 @@ export function LayoutList({
                 : undefined
             }
             checked={chosen === id}
+            saving={saving}
             onChoose={() => {
               setOwn(false);
               onChange(patterns);
@@ -112,6 +123,7 @@ export function LayoutList({
           label={t("layouts.own")}
           text={t("ownHint")}
           checked={chosen === null}
+          saving={saving}
           onChoose={() => setOwn(true)}
         />
       </fieldset>
@@ -123,6 +135,7 @@ export function LayoutList({
               kind={kind}
               value={value[kind]}
               readOnly={readOnly}
+              saving={saving}
               onChange={(pattern) => onChange({ ...value, [kind]: pattern })}
             />
           ))}

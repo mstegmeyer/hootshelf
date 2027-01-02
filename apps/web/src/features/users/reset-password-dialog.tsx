@@ -91,7 +91,7 @@ export function ResetPasswordDialog({
               {reset.error ? errorMessage(reset.error) : undefined}
             </FormError>
             <DialogFooter>
-              <Button type="submit" disabled={reset.isPending}>
+              <Button type="submit" pending={reset.isPending}>
                 {t("common:form.save")}
               </Button>
             </DialogFooter>

@@ -36,11 +36,97 @@
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-serif: "Literata Variable", Georgia, serif;
 
+  /* The curves of springs, sampled. */
+  /* biome-ignore format: a curve, not a list of numbers */
+  --ease-snap: linear(
+    0, 0.032, 0.112, 0.219, 0.338, 0.458, 0.571, 0.673, 0.762, 0.835, 0.895,
+    0.941, 0.976, 1.001, 1.017, 1.028, 1.033, 1.034, 1.033, 1.03, 1.027, 1.023,
+    1.019, 1.015, 1.011, 1.008, 1.006, 1.004, 1
+  );
+  /* biome-ignore format: a curve, not a list of numbers */
+  --ease-bounce: linear(
+    0, 0.076, 0.256, 0.475, 0.688, 0.868, 1, 1.084, 1.125, 1.134, 1.12, 1.094,
+    1.065, 1.037, 1.014, 0.997, 0.987, 0.983, 0.982, 0.984, 0.988, 0.992, 0.996,
+    0.999, 1.001, 1.002, 1.002, 1.002, 1
+  );
+  /* biome-ignore format: a curve, not a list of numbers */
+  --ease-settle: linear(
+    0, 0.031, 0.104, 0.199, 0.3, 0.4, 0.494, 0.578, 0.651, 0.715, 0.769, 0.814,
+    0.851, 0.882, 0.906, 0.926, 0.943, 0.955, 0.965, 0.973, 0.98, 0.984, 0.988,
+    0.991, 0.993, 0.995, 0.996, 0.997, 1
+  );
+
+  --animate-ring-turn: ring-turn 900ms linear infinite;
+  --animate-ring-close: ring-close var(--d-settle) var(--ease-settle);
+  --animate-ring-check: ring-check var(--d-settle) var(--ease-settle) 80ms
+    backwards;
+  --animate-ring-drain: ring-drain linear forwards;
+  --animate-word-in: word-in var(--d-snap) var(--ease-snap);
+  --animate-pop: pop var(--d-bounce) var(--ease-bounce);
+  --animate-nudge: nudge 360ms;
   --animate-toast-in: toast-in 200ms ease-out;
   --animate-toast-out: toast-out 150ms ease-in forwards;
   --animate-toast-swipe-out: toast-swipe-out 150ms ease-out forwards;
   --animate-added: added 2s ease-out;
 
+  @keyframes ring-turn {
+    to {
+      rotate: 360deg;
+    }
+  }
+  @keyframes ring-close {
+    from {
+      stroke-dashoffset: 100;
+    }
+  }
+  @keyframes ring-check {
+    from {
+      stroke-dashoffset: 20;
+    }
+  }
+  @keyframes ring-drain {
+    to {
+      stroke-dashoffset: 100;
+    }
+  }
+  @keyframes ring-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes icon-out {
+    to {
+      opacity: 0;
+    }
+  }
+  /* Leaves `currentColor` as it is, which the ring over the text is drawn in. */
+  @keyframes text-out {
+    to {
+      -webkit-text-fill-color: transparent;
+    }
+  }
+  @keyframes word-in {
+    from {
+      translate: 0 9px;
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      scale: 0.5;
+    }
+  }
+  @keyframes nudge {
+    20% {
+      translate: -5px 0;
+    }
+    45% {
+      translate: 5px 0;
+    }
+    70% {
+      translate: -3px 0;
+    }
+  }
   @keyframes added {
     from {
       background-color: var(--color-accent-tint);
@@ -66,6 +152,13 @@
       transform: translateY(100%);
     }
   }
+}
+
+/* Inline, because the button sets --ring-delay, which :root does not know. */
+@theme inline {
+  --animate-ring-in: ring-in var(--d-quick) var(--ring-delay, 0ms) backwards;
+  --animate-icon-out: icon-out var(--d-quick) var(--ring-delay) forwards;
+  --animate-text-out: text-out var(--d-quick) var(--ring-delay) forwards;
 }
 
 /*
@@ -141,6 +234,12 @@
 
 :root {
   color-scheme: light dark;
+
+  /* How long things move, each with the curve of its name; fades are quick. */
+  --d-snap: 370ms;
+  --d-bounce: 600ms;
+  --d-settle: 520ms;
+  --d-quick: 160ms;
 }
 
 :root[data-theme="light"] {

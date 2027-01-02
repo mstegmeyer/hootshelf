@@ -114,6 +114,43 @@ function fillImportFolder(ebookDir: string) {
   }
 }
 
+test("looking into the empty import folder again keeps the focus and says what went wrong", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/import-ebooks");
+  const empty = page.getByText("The import folder holds no e-books.");
+  await expect(empty).toBeVisible();
+  const again = page.getByRole("button", { name: "Check again" });
+  const failed = Promise.withResolvers<void>();
+  const answered = Promise.withResolvers<void>();
+  const answers = [failed.promise, answered.promise];
+  let asked = 0;
+  await page.route("**/api/v1/uploads/import-batch*", async (route) => {
+    const isFirst = asked === 0;
+    await answers[asked++];
+    if (isFirst) await route.fulfill({ status: 429 });
+    else await route.continue();
+  });
+
+  await again.press("Enter");
+  await expect(again).toHaveAttribute("aria-busy", "true");
+  await expect(again).toBeFocused();
+  await expect(empty).toBeVisible();
+  failed.resolve();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(again).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(again).toHaveAttribute("aria-busy", "true");
+  await expect(page.getByRole("alert")).toBeHidden();
+  answered.resolve();
+  await expect(again).toBeEnabled();
+  await expect(again).toBeFocused();
+  await expect(page.getByRole("alert")).toBeHidden();
+  expect(asked).toBe(2);
+});
+
 test("a large import folder is offered as a whole", async ({
   page,
   ebookDir,

@@ -359,7 +359,10 @@ export function ProgressDialog({
                             place: text,
                             date: day,
                           })}
-                          disabled={remove.isPending}
+                          pending={
+                            remove.isPending && remove.variables === entry.id
+                          }
+                          blocked={remove.isPending}
                           onClick={() => remove.mutate(entry.id)}
                         >
                           <Trash2 aria-hidden size={16} />
@@ -383,15 +386,17 @@ export function ProgressDialog({
           <DialogFooter>
             <Button
               type="submit"
-              disabled={
-                save.isPending || beyondEnd || unfilled || beyondLastPage
-              }
+              disabled={beyondEnd || unfilled || beyondLastPage}
+              pending={save.isPending && save.variables === "save"}
+              blocked={save.isPending}
             >
               {t("common:form.save")}
             </Button>
             <Button
               variant="secondary"
-              disabled={save.isPending || !date}
+              disabled={!date}
+              pending={save.isPending && save.variables === "finish"}
+              blocked={save.isPending}
               onClick={() => save.mutate("finish")}
             >
               {t("progress.finished")}

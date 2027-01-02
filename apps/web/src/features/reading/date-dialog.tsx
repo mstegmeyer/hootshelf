@@ -109,7 +109,7 @@ export function DateDialog({
             {save.error ? errorMessage(save.error) : undefined}
           </FormError>
           <DialogFooter>
-            <Button type="submit" disabled={save.isPending}>
+            <Button type="submit" pending={save.isPending}>
               {t("common:form.save")}
             </Button>
           </DialogFooter>

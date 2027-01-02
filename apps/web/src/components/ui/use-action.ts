@@ -1,0 +1,35 @@
+import type { ActionView } from "@hootshelf/core";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
+import { useErrorMessage } from "../../lib/use-error-message";
+import { type ActionOptions, createButtonAction } from "./button-action";
+import { useToast } from "./toast";
+
+export type Action = ActionView & {
+  press(): void;
+  /** How long the undo is on offer, in milliseconds; missing when there is none. */
+  undoMs?: number;
+};
+
+/**
+ * What a button does and how that went, for an `ActionButton`. Whether there is
+ * an `undo`, and for how long, is settled on the first render. When the button
+ * goes away before the end, a message at the bottom takes over: `gone` with
+ * "Undo", or the reason of a failure.
+ */
+export function useAction<T>(options: ActionOptions<T>): Action {
+  const { t } = useTranslation("common");
+  const given = {
+    ...options,
+    toast: useToast(),
+    errorMessage: useErrorMessage(),
+    undoLabel: t("action.undo"),
+    retryLabel: t("errors.retry"),
+  };
+  const [action] = useState(() => createButtonAction<T>(given));
+  action.update(given);
+  useEffect(() => action.leave, [action]);
+
+  const view = useSyncExternalStore(action.subscribe, action.view);
+  return { ...view, press: action.press, undoMs: action.undoMs };
+}

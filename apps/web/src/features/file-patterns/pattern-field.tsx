@@ -42,11 +42,13 @@ export function PatternField({
   value,
   onChange,
   readOnly,
+  saving,
 }: {
   kind: PatternKind;
   value: string;
   onChange: (value: string) => void;
   readOnly: boolean;
+  saving: boolean;
 }) {
   const { t } = useTranslation("file-patterns");
   const problemText = useProblemText();
@@ -75,6 +77,7 @@ export function PatternField({
   const matching = fitting(value, selection[0]);
   const open =
     !readOnly &&
+    !saving &&
     (openedBy === "button" || (openedBy === "typing" && matching.length > 0));
 
   const pick = (word: PatternWord) => {
@@ -126,7 +129,7 @@ export function PatternField({
       </label>
       <Popover.Root
         open={open}
-        onOpenChange={(next) => setOpenedBy(next ? "button" : null)}
+        onOpenChange={(next) => setOpenedBy(next && !saving ? "button" : null)}
       >
         <Popover.Anchor asChild>
           <div
@@ -145,7 +148,7 @@ export function PatternField({
                 id={id}
                 rows={1}
                 value={value}
-                readOnly={readOnly}
+                readOnly={readOnly || saving}
                 spellCheck={false}
                 autoCapitalize="off"
                 autoComplete="off"
@@ -183,7 +186,8 @@ export function PatternField({
                 aria-labelledby={`${id}-words ${id}-name`}
                 title={t("insertWord")}
                 disabled={readOnly}
-                className="flex w-11 shrink-0 cursor-pointer items-center justify-center rounded-r-lg text-accent hover:bg-sidebar disabled:cursor-default disabled:opacity-60"
+                aria-disabled={saving}
+                className="flex w-11 shrink-0 cursor-pointer items-center justify-center rounded-r-lg text-accent hover:bg-sidebar disabled:cursor-default disabled:opacity-60 aria-disabled:cursor-default aria-disabled:opacity-60"
               >
                 <Braces aria-hidden size={18} />
               </button>

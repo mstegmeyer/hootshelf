@@ -127,7 +127,7 @@ export function Assistants() {
             </fieldset>
             <Button
               type="submit"
-              disabled={create.isPending}
+              pending={create.isPending}
               className="self-start"
             >
               {t("appPasswordCreate")}
@@ -180,7 +180,8 @@ export function Assistants() {
                   </div>
                   <Button
                     variant="secondary"
-                    disabled={revoke.isPending}
+                    pending={revoke.isPending && revoke.variables === item.id}
+                    blocked={revoke.isPending}
                     onClick={() => revoke.mutate(item.id)}
                   >
                     <Trash2 aria-hidden size={14} />
