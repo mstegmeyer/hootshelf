@@ -234,3 +234,42 @@ test("an Undo whose answer was lost can be pressed again", async ({ page }) => {
     dialog(page).getByRole("button", { name: "Undone" }),
   ).toBeVisible();
 });
+
+/** The server gets the first request, and its answer never arrives. */
+async function loseAnswer(page: Page, url: string) {
+  let lost = false;
+  await page.route(url, async (route) => {
+    if (lost || route.request().method() !== "POST") return route.fallback();
+    lost = true;
+    await route.fetch();
+    await route.abort();
+  });
+}
+
+test("adding a copy again after a lost answer makes one", async ({ page }) => {
+  const { three } = await twoVolumes(page);
+  await loseAnswer(page, `**/api/v1/books/${three.id}/copies`);
+  await dialog(page).getByText("More", { exact: true }).click();
+  await choice(page, /Band 3/).check();
+  await press(page, "Add to your library");
+  await press(page, "Try again");
+  await added(page, `${title} (Band 3) is in your library`);
+  expect((await book(page, three.id)).copies).toHaveLength(2);
+});
+
+test("adding a book again after a lost answer makes one", async ({ page }) => {
+  await setupAdmin(page);
+  await loseAnswer(page, "**/api/v1/books");
+  await page.route("**/api/v1/metadata/**", (route) => route.abort());
+  await page.goto("/library");
+  await find(page, "Momo");
+  await dialog(page)
+    .getByRole("option", { name: /by hand/ })
+    .click();
+  await press(page, "Add to your library");
+  await press(page, "Try again");
+  await added(page, "In your library");
+  const [only, ...more] = await books(page);
+  expect(more).toHaveLength(0);
+  expect((await book(page, only?.id ?? "")).copies).toHaveLength(1);
+});

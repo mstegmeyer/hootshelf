@@ -1,4 +1,4 @@
-import { actionTimes } from "@hootshelf/core";
+import { actionTimes, withAddId } from "@hootshelf/core";
 import {
   useMutation,
   useMutationState,
@@ -14,6 +14,7 @@ import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useHeld } from "../../lib/held";
+import { randomId } from "../../lib/random-id";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { readLatest, rememberPlace } from "../locations/latest";
 import { useCreatePlace } from "../locations/new-place";
@@ -267,11 +268,17 @@ export function useAddCopy(
     networkMode: "always",
     mutationFn: async (locationId: string | null) => {
       const before = new Set(book.copies.map((copy) => copy.id));
-      const after = await unwrap(
-        api.books[":id"].copies.$post({
-          param: { id: book.id },
-          json: { locationId, format: null },
-        }),
+      const json = { locationId, format: null };
+      const after = await withAddId(
+        { bookId: book.id, ...json },
+        randomId,
+        (id) =>
+          unwrap(
+            api.books[":id"].copies.$post({
+              param: { id: book.id },
+              json: { ...json, id },
+            }),
+          ),
       );
       rememberPlace(locationId);
       queryClient.setQueryData(bookQuery(book.id).queryKey, after);
