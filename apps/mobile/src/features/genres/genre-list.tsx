@@ -1,3 +1,4 @@
+import { type Places, placeGenres } from "@hootshelf/core";
 import { useNavigation } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +13,6 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { type Places, placeGenres } from "../../data/genre-groups.ts";
 import {
   booksWithoutGenre,
   type GenreItem,
@@ -155,14 +155,17 @@ function NewGenre() {
   const notAdded = (refusedName: string, error: Error) =>
     t("notAdded", { name: refusedName, reason: reason(error) });
 
-  const latest = useRef({ name, notAdded });
+  const allNotAdded = (all: { name: string; error: Error }[]) =>
+    all.map((one) => notAdded(one.name, one.error)).join(" ");
+
+  const latest = useRef({ name, allNotAdded });
   useEffect(() => {
-    latest.current = { name, notAdded };
+    latest.current = { name, allNotAdded };
   });
   useEffect(() => {
-    const close = genreAdder.open((refusedName, error) =>
+    const close = genreAdder.open((all) =>
       showSnackbar({
-        message: latest.current.notAdded(refusedName, error),
+        message: latest.current.allNotAdded(all),
         tone: "error",
       }),
     );
@@ -174,8 +177,9 @@ function NewGenre() {
     setName((now) => (now.trim() === added.name ? "" : now));
   }, [added]);
   useEffect(() => {
-    if (refused) feel("failed");
+    if (refused.length) feel("failed");
   }, [refused]);
+  const only = refused.length === 1 ? refused[0] : undefined;
 
   const submit = () => {
     const typed = name.trim();
@@ -217,11 +221,9 @@ function NewGenre() {
       </View>
       <RefusalText
         message={
-          refused
-            ? refused.name === name.trim()
-              ? reason(refused.error)
-              : notAdded(refused.name, refused.error)
-            : null
+          only && only.name === name.trim()
+            ? reason(only.error)
+            : allNotAdded(refused) || null
         }
       />
     </View>

@@ -38,6 +38,20 @@ export function settleAt(
   return offset !== began && offset > rest && offset < -statusBar ? rest : null;
 }
 
+/**
+ * In an iPhone Duo's side bar layout a large title folds only as iOS itself
+ * scrolls. The way to glide, as far as the title is high, after a drag that
+ * left it standing over the page, or null.
+ */
+export function glideAt(
+  { began, offset }: { began: number; offset: number },
+  { rest, most }: { rest: number; most: number },
+): { from: number; to: number } | null {
+  if (began > rest || offset <= rest) return null;
+  const to = Math.min(offset - rest, most);
+  return { from: to + rest, to };
+}
+
 /** Whether a held copy is still on the shelf it was lifted from. */
 export const stillStands = (
   rooms: readonly {

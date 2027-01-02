@@ -1,11 +1,14 @@
+type Refusal = { name: string; error: Error };
+
 export type AdderView = {
   busy: boolean;
   /** A new object for each name that was added. */
   added: { name: string } | null;
-  refused: { name: string; error: Error } | null;
+  /** All of them since something else was typed, or one would hide another. */
+  refused: Refusal[];
 };
 
-const atRest: AdderView = { busy: false, added: null, refused: null };
+const atRest: AdderView = { busy: false, added: null, refused: [] };
 
 /**
  * Adds typed names one after the other. It outlives the field, so that a name
@@ -21,7 +24,9 @@ export function createNameAdder({
 }) {
   let now = atRest;
   const listeners = new Set<() => void>();
-  let tell: ((name: string, error: Error) => void) | null = null;
+  let tell: ((refused: Refusal[]) => void) | null = null;
+  // Refused while the page was closed; each message replaces the one before.
+  let unseen: Refusal[] = [];
   let isOpen = false;
   let waiting: string[] = [];
   let sending: string | null = null;
@@ -44,8 +49,12 @@ export function createNameAdder({
         if (isOpen) show({ added: { name } });
       } catch (error) {
         if (person !== sentFor) return;
-        if (isOpen) show({ refused: { name, error: error as Error } });
-        else tell?.(name, error as Error);
+        const refusal = { name, error: error as Error };
+        if (isOpen) show({ refused: [...now.refused, refusal] });
+        else {
+          unseen = [...unseen, refusal];
+          tell?.(unseen);
+        }
       }
       name = waiting.shift();
     }
@@ -55,8 +64,9 @@ export function createNameAdder({
 
   const add = (name: string) => {
     if (name === sending || waiting.includes(name)) return;
+    // Refusals of names that still wait in line are kept.
+    if (sending === null) show({ refused: [] });
     waiting.push(name);
-    show({ refused: null });
     if (sending === null) void run();
   };
 
@@ -71,27 +81,31 @@ export function createNameAdder({
     add,
     /** What was refused is no longer said once something else is typed. */
     dismiss() {
-      if (now.refused) show({ refused: null });
+      if (now.refused.length) show({ refused: [] });
     },
     /**
      * For the page with the field, which calls the returned function with what
      * the field holds as it closes. What is refused from then on goes to
      * `refused`.
      */
-    open(refused: (name: string, error: Error) => void) {
+    open(refused: (refused: Refusal[]) => void) {
       isOpen = true;
+      unseen = [];
       tell = refused;
       return (left: string) => {
         isOpen = false;
         const name = left.trim();
-        const last = now.refused;
-        if (name && !(last?.name === name && isFinal(last.error))) add(name);
-        show({ added: null, refused: null });
+        const again = now.refused.some(
+          (last) => last.name === name && isFinal(last.error),
+        );
+        if (name && !again) add(name);
+        show({ added: null, refused: [] });
       };
     },
     /** Someone else comes: nothing of this person's may be sent or shown. */
     reset() {
       person++;
+      unseen = [];
       waiting = [];
       sending = null;
       show(atRest);

@@ -52,9 +52,35 @@ test("a refused name does not hold back the next", async () => {
   h.adder.add("Sky");
   const refusal = new Error("exists");
   await h.answer(refusal);
-  expect(h.adder.view().refused).toEqual({ name: "Sea", error: refusal });
+  expect(h.adder.view().refused).toEqual([{ name: "Sea", error: refusal }]);
   expect(h.sent).toEqual(["Sea", "Sky"]);
   expect(h.told).not.toHaveBeenCalled();
+});
+
+test("each of two refused names is still said", async () => {
+  const h = setup();
+  const close = h.open();
+  h.adder.add("Sea");
+  h.adder.add("Sky");
+  const refusal = new Error("exists");
+  const both = [
+    { name: "Sea", error: refusal },
+    { name: "Sky", error: refusal },
+  ];
+  await h.answer(refusal);
+  await h.answer(refusal);
+  expect(h.adder.view().refused).toEqual(both);
+
+  h.adder.dismiss();
+  h.adder.add("Sun");
+  h.adder.add("Map");
+  close("");
+  await h.answer(refusal);
+  await h.answer(refusal);
+  expect(h.told).toHaveBeenLastCalledWith([
+    { name: "Sun", error: refusal },
+    { name: "Map", error: refusal },
+  ]);
 });
 
 test("a name left in the field is added on closing, and its refusal said", async () => {
@@ -65,8 +91,8 @@ test("a name left in the field is added on closing, and its refusal said", async
 
   const refusal = new Error("offline");
   await h.answer(refusal);
-  expect(h.told).toHaveBeenCalledWith("Sea", refusal);
-  expect(h.adder.view().refused).toBeNull();
+  expect(h.told).toHaveBeenCalledWith([{ name: "Sea", error: refusal }]);
+  expect(h.adder.view().refused).toEqual([]);
 });
 
 test("a name already refused for good is not sent again on closing", async () => {

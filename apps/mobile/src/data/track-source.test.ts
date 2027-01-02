@@ -115,7 +115,11 @@ async function askSetup() {
   const first = audiobook?.tracks[0];
   if (!fileId || !first) throw new Error("the copy lost an audiobook");
   const net = transport(app);
-  const ask = (token = admin.token, position = first.position) => {
+  const ask = (
+    token = admin.token,
+    position = first.position,
+    timeoutMs?: number,
+  ) => {
     const server = "http://server.test";
     const source = trackSource(
       db,
@@ -126,7 +130,7 @@ async function askSetup() {
     );
     if (source?.from !== "server") throw new Error("not from the server");
     return askForTrack(
-      { baseUrl: server, token, fetch: net.fetch, timeoutMs: 50 },
+      { baseUrl: server, token, fetch: net.fetch, timeoutMs },
       source,
     );
   };
@@ -145,6 +149,8 @@ test("whatever may pass counts as unreachable", async () => {
   const loginPage = new Response("<html>", { status: 200 });
   for (const fault of ["fail", "hang", 503, 429, loginPage] satisfies Fault[]) {
     net.fault = () => fault;
-    expect(await ask()).toBe("unreachable");
+    // Short only where the wait is the fault: a busy computer is slow too.
+    const timeoutMs = fault === "hang" ? 50 : undefined;
+    expect(await ask(undefined, undefined, timeoutMs)).toBe("unreachable");
   }
 });

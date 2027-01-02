@@ -326,7 +326,12 @@ function Back({
 const styles = StyleSheet.create({
   box: { alignSelf: "stretch", gap: 8 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  stacked: { flexDirection: "column", alignItems: "stretch" },
+  // Wrapping, a column is only as wide as its widest button.
+  stacked: {
+    flexDirection: "column",
+    flexWrap: "nowrap",
+    alignItems: "stretch",
+  },
   button: {
     minHeight: mainButtonHeight,
     alignItems: "center",

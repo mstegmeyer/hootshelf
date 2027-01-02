@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  glideAt,
   type Heard,
   heldAfter,
   scrolledTo,
@@ -186,4 +187,20 @@ test("a drag leaves no title half folded", () => {
   expect(
     settleAt({ began: 40, offset: 0 }, { rest: 0, statusBar: 60 }),
   ).toBeNull();
+});
+
+test("a title left over the page beside a side bar is folded by a glide", () => {
+  const page = { rest: -70, most: 900 };
+  expect(glideAt({ began: -70, offset: 300 }, page)).toEqual({
+    from: 300,
+    to: 370,
+  });
+  // At the end there is no room to go on.
+  expect(glideAt({ began: -70, offset: 900 }, page)).toEqual({
+    from: 830,
+    to: 900,
+  });
+  expect(glideAt({ began: 300, offset: 500 }, page)).toBeNull();
+  expect(glideAt({ began: 300, offset: -70 }, page)).toBeNull();
+  expect(glideAt({ began: -70, offset: -70 }, page)).toBeNull();
 });
