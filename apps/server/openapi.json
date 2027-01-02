@@ -3561,6 +3561,10 @@
                   },
                   "type": "array"
                 },
+                "coverColorIndex": {
+                  "description": "The cloth colour of a book without a cover",
+                  "type": "integer"
+                },
                 "coverUrl": {
                   "nullable": true,
                   "type": "string"
@@ -3582,7 +3586,14 @@
                   "type": "string"
                 }
               },
-              "required": ["id", "title", "authors", "coverUrl", "isbn"],
+              "required": [
+                "id",
+                "title",
+                "authors",
+                "coverUrl",
+                "coverColorIndex",
+                "isbn"
+              ],
               "type": "object"
             },
             "type": "array"

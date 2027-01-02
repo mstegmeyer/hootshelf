@@ -7,6 +7,7 @@ export type Wish = {
   title: string;
   isbn: string | null;
   coverUrl: string | null;
+  coverColorIndex?: number;
   mark?: "taken" | "mine" | null;
 };
 export type PublicList = {

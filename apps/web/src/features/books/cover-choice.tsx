@@ -478,7 +478,7 @@ function Choices({
     );
   };
   const grid =
-    "grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-4 gap-y-3";
+    "grid grid-cols-[repeat(auto-fill,minmax(min(5.5rem,25%),1fr))] gap-x-4 gap-y-3";
   const heading = "mb-2 font-semibold text-sm";
 
   return (

@@ -959,7 +959,7 @@ test("the field of a new place goes as its shelf comes", async ({ page }) => {
   });
   await addPlace(page).click();
   await typeName(page, "Loft");
-  await expect(heading(page, "Loft")).toBeVisible();
+  await expect(shelf(page, "Loft")).toBeVisible();
 
   // Out of sight, but still there to hold the focus.
   await expect(page.locator(".sr-only").getByRole("textbox")).toHaveCount(1);

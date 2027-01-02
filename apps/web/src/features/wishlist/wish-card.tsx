@@ -49,6 +49,7 @@ export function WishCard({
     title: string;
     authors: string[];
     imageUrl: string | null;
+    colorIndex?: number;
   };
   /** The title as shown, where it links somewhere. */
   title?: ReactNode;
@@ -125,6 +126,7 @@ export function WishCard({
       heading={title}
       authors={book.authors}
       imageUrl={book.imageUrl}
+      colorIndex={book.colorIndex}
     >
       {/* One button for both, so that it keeps its place, size and focus. */}
       {(mark === null || isMine) && (
@@ -228,6 +230,7 @@ export function WishFace({
   heading,
   authors,
   imageUrl,
+  colorIndex,
   children,
 }: {
   id: string;
@@ -236,6 +239,7 @@ export function WishFace({
   heading?: ReactNode;
   authors: string[];
   imageUrl: string | null;
+  colorIndex?: number;
   children: ReactNode;
 }) {
   return (
@@ -245,6 +249,7 @@ export function WishFace({
         title={title}
         authors={authors}
         imageUrl={imageUrl}
+        colorIndex={colorIndex}
         size="grid"
         className="mb-2 w-full max-w-40"
       />

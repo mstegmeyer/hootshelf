@@ -2,7 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   all: "Todos los lugares",
-  addNamed: "Añadir «\u00a0{{name}}\u00a0»",
+  addNamed: "Añadir “{{name}}”",
   moveTo: "Mover a…",
   standsIn: "{{title}} está en {{place}}",
   standsInMany_one: "{{count}} libro está en {{place}}",

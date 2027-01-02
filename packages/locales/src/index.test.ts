@@ -230,6 +230,13 @@ describe("translation integrity", () => {
     },
   );
 
+  it.each(["es", "it"] as const)("quotes with “…” alone in %s", (language) => {
+    const others = [...flattenStrings(resources[language] as TranslationTree)]
+      .filter(([, text]) => /[«»]/.test(text))
+      .map(([key]) => key);
+    expect(others).toEqual([]);
+  });
+
   it("catches empty and whitespace-only translation strings", () => {
     expect(
       findEmptyTranslations({

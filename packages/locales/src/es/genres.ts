@@ -35,7 +35,7 @@ export default {
   notAdded: "No se ha añadido {{name}}: {{reason}}",
   nameEmpty: "El nombre no puede estar vacío.",
   renamePress: "{{name}}, cambiar el nombre",
-  addNamed: "Añadir «{{name}}»",
+  addNamed: "Añadir “{{name}}”",
   added: "{{name}} añadido",
   builtIn: {
     novel: "Novela",

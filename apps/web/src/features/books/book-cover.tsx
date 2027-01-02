@@ -55,9 +55,10 @@ export function coverColor(seed: string) {
   return coverColors[coverColorIndex(seed, coverColors.length)] as string;
 }
 
-function placeColor(id: string, imageUrl: string | null) {
+function placeColor(id: string, imageUrl: string | null, colorIndex?: number) {
   const tone = toneOf(imageUrl);
-  return tone ? coverTones(tone).spine : coverColor(id);
+  if (tone) return coverTones(tone).spine;
+  return colorIndex === undefined ? coverColor(id) : coverColors[colorIndex];
 }
 
 const sizes = {
@@ -132,6 +133,7 @@ export function BookCover({
   smallUrl = null,
   size,
   travels = false,
+  colorIndex,
   className,
   children,
 }: {
@@ -144,6 +146,8 @@ export function BookCover({
   size: keyof typeof sizes;
   /** Moves to the book's page and back when its link calls `travelTo`. */
   travels?: boolean;
+  /** Where the book's id, which gives the colour, is not to be had. */
+  colorIndex?: number;
   className?: string;
   /** Badges drawn on top of the cover. */
   children?: ReactNode;
@@ -159,7 +163,7 @@ export function BookCover({
         firstUrl && "p-0 md:p-0",
         className,
       )}
-      style={{ background: placeColor(id, firstUrl) }}
+      style={{ background: placeColor(id, firstUrl, colorIndex) }}
       data-travels={travels ? id : undefined}
     >
       {firstUrl ? (

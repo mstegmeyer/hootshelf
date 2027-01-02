@@ -138,9 +138,9 @@ export default {
   lentOfThem_one: "{{count}} de ellos prestado",
   lentOfThem_other: "{{count}} de ellos prestados",
   nothing: {
-    without_one: "Sin «{{filter}}» hay {{count}}.",
-    without_other: "Sin «{{filter}}» hay {{count}}.",
-    drop: "Quitar «{{filter}}»",
+    without_one: "Sin “{{filter}}” hay {{count}}.",
+    without_other: "Sin “{{filter}}” hay {{count}}.",
+    drop: "Quitar “{{filter}}”",
     clear: "Borrar todos los filtros",
     book: "Ningún libro está en {{place}}",
     print: "Ningún libro impreso está en {{place}}",
@@ -177,8 +177,8 @@ export default {
       "{{count}} libro sin ejemplar en “{{place}}” se quedó como estaba.",
     skippedFrom_other:
       "{{count}} libros sin ejemplar en “{{place}}” se quedaron como estaban.",
-    genreSet_one: "{{count}} libro tiene ahora el género «{{genre}}».",
-    genreSet_other: "{{count}} libros tienen ahora el género «{{genre}}».",
+    genreSet_one: "{{count}} libro tiene ahora el género “{{genre}}”.",
+    genreSet_other: "{{count}} libros tienen ahora el género “{{genre}}”.",
     genreChanged_one: "{{count}} libro tiene un género nuevo.",
     genreChanged_other: "{{count}} libros tienen un género nuevo.",
     genreCleared_one: "{{count}} libro ya no tiene género.",

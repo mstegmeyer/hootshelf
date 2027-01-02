@@ -28,7 +28,7 @@ export default {
   doneAndStart: "Listo, y empezar {{title}}",
   noteNotSaved: "Tu nota sobre {{title}} no se ha guardado.",
   openAgain: "Volver a abrir",
-  saveFailed: "No se ha guardado tu cambio en « {{title}} ». {{reason}}",
-  openFailed: "No se ha podido abrir « {{title}} ». {{reason}}",
-  startFailed: "No se ha empezado « {{title}} ». {{reason}}",
+  saveFailed: "No se ha guardado tu cambio en “{{title}}”. {{reason}}",
+  openFailed: "No se ha podido abrir “{{title}}”. {{reason}}",
+  startFailed: "No se ha empezado “{{title}}”. {{reason}}",
 } satisfies Translation<"finish">;

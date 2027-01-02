@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { coverColorCount, coverColorIndex } from "@hootshelf/core";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { saveCover } from "../books/covers.ts";
@@ -49,6 +50,7 @@ describe("a shared wishlist", () => {
           title: "Emma",
           authors: ["Michael Ende"],
           coverUrl: null,
+          coverColorIndex: expect.any(Number),
           isbn: null,
           mark: null,
         },
@@ -57,11 +59,26 @@ describe("a shared wishlist", () => {
           title: "Momo",
           authors: ["Michael Ende"],
           coverUrl: null,
+          coverColorIndex: expect.any(Number),
           isbn: "9783522202107",
           mark: null,
         },
       ],
     });
+  });
+
+  it("gives a book the cloth colour it has in the library, not its id", async () => {
+    const app = await wishSetup();
+    const id = await app.addBook({
+      title: "Ulysses",
+      authors: [],
+      wantToRead: true,
+    });
+    const item = (await app.list()).items.find(
+      (wish) => wish.title === "Ulysses",
+    );
+    expect(item?.coverColorIndex).toBe(coverColorIndex(id, coverColorCount));
+    expect(JSON.stringify(item)).not.toContain(id);
   });
 
   it("leaves out what a buy link needs with BUY_LINK=off", async () => {

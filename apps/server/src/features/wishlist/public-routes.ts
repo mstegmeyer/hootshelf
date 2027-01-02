@@ -1,5 +1,6 @@
 import type { HttpBindings } from "@hono/node-server";
 import { createRoute, z } from "@hono/zod-openapi";
+import { coverColorCount, coverColorIndex } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import type { Context } from "hono";
 import { ApiError } from "../../api/errors.ts";
@@ -47,6 +48,9 @@ const PublicWishlist = z
         title: z.string(),
         authors: z.array(z.string()),
         coverUrl: z.string().nullable(),
+        coverColorIndex: z.number().int().openapi({
+          description: "The cloth colour of a book without a cover",
+        }),
         isbn: z.string().nullable().openapi({
           description: "For the buy link; null when the server shows none",
         }),
@@ -160,6 +164,7 @@ export function createPublicWishlistRoutes() {
               coverUrl: wish.coverPath
                 ? `/api/v1/wishlist/${token}/books/${wish.id}/cover?v=${wish.coverPath}`
                 : null,
+              coverColorIndex: coverColorIndex(wish.bookId, coverColorCount),
               isbn: buyLink ? wish.isbn : null,
               ...(stateOf && { mark: stateOf(wish.id) }),
             })),

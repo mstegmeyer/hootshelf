@@ -79,7 +79,11 @@ function Wishlist({ token }: { token: string }) {
           {items.map((item) => (
             <WishCard
               key={item.id}
-              book={{ ...item, imageUrl: item.coverUrl }}
+              book={{
+                ...item,
+                imageUrl: item.coverUrl,
+                colorIndex: item.coverColorIndex,
+              }}
               isbn={item.isbn}
               mark={item.mark}
               change={changeSharedMark(token, item.id)}
