@@ -103,7 +103,7 @@ export function ChapterEdge({
           {...pan.handlers}
           accessible
           accessibilityRole="adjustable"
-          accessibilityLabel={t("player.position")}
+          accessibilityLabel={t("player.bookPosition")}
           accessibilityValue={{ text: clock(shown) }}
           accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
           onAccessibilityAction={({ nativeEvent: { actionName } }) =>

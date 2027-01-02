@@ -15,7 +15,8 @@ export function LocationRow({
   allowNew = false,
 }: {
   label: string;
-  noneLabel: string;
+  /** Without it, "none" cannot be chosen. */
+  noneLabel?: string;
   value: string | null;
   onChange: (value: string | null) => void;
   /** A place that cannot be chosen, nor any inside it. */
@@ -32,7 +33,7 @@ export function LocationRow({
   return (
     <PickerRow
       label={label}
-      value={place?.name ?? noneLabel}
+      value={place?.name ?? noneLabel ?? ""}
       detail={place && formatPath(place.path.slice(0, -1))}
       onPress={() =>
         pick({

@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { guessSortKey } from "@hootshelf/core";
+import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bookFile, copy } from "../../db/schema.ts";
+import { book, bookFile, copy, genre } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 import { deleteBookIfUnreferenced } from "./service.ts";
@@ -129,7 +130,7 @@ describe("books", () => {
 
 describe("removing copies", () => {
   it("deletes a book without references and its cover files", async () => {
-    const { app, db, paths, call, token } = await setup();
+    const { app, db, paths, clock, call, token } = await setup();
     const book = (await call("/books", "POST", { title: "Dune", copy: {} }))
       .body;
     expect((await uploadCover(app, token, book.id)).status).toBe(200);
@@ -137,7 +138,7 @@ describe("removing copies", () => {
     const covers = paths.coversDir;
     expect(readdirSync(covers)).toHaveLength(2);
 
-    expect(await deleteBookIfUnreferenced(db, paths, book.id)).toEqual({
+    expect(await deleteBookIfUnreferenced(db, paths, clock, book.id)).toEqual({
       kept: false,
       inLibrary: false,
     });
@@ -443,7 +444,10 @@ describe("changing several books at once", () => {
       bookIds: [one.id, two.id],
       genreId: crime.id,
     });
-    expect(res).toEqual({ status: 200, body: { changed: 1 } });
+    expect(res.body).toEqual({
+      changed: 1,
+      before: [{ bookId: one.id, genreId: null }],
+    });
     expect(await titles(`genre=${crime.id}&sort=title`)).toEqual([
       "One",
       "Two",
@@ -453,8 +457,57 @@ describe("changing several books at once", () => {
       bookIds: [two.id],
       genreId: null,
     });
-    expect(cleared.body).toEqual({ changed: 1 });
+    expect(cleared.body).toMatchObject({ changed: 1 });
     expect(await titles("genre=none&sort=title")).toEqual(["Three", "Two"]);
+  });
+
+  it("takes a change of genre back, but not for what changed since", async () => {
+    const { db, call, addBook, titles } = await setup();
+    const newGenre = async (name: string) =>
+      (await call("/genres", "POST", { name })).body as { id: string };
+    const crime = await newGenre("Whodunit");
+    const poems = await newGenre("Verses");
+    const gone = await newGenre("Gone");
+    const one = await addBook({ title: "One" });
+    const two = await addBook({ title: "Two", genreId: poems.id });
+    const three = await addBook({ title: "Three", genreId: gone.id });
+    const res = await call("/books/genre", "POST", {
+      bookIds: [one.id, two.id, three.id],
+      genreId: crime.id,
+    });
+    const { before } = res.body as { before: unknown[] };
+    expect(before).toHaveLength(3);
+    await call(`/books/${two.id}`, "PATCH", { genreId: null });
+    db.update(book)
+      .set({ genreId: null })
+      .where(eq(book.genreId, gone.id))
+      .run();
+    db.delete(genre).where(eq(genre.id, gone.id)).run();
+    db.update(book)
+      .set({ genreId: crime.id })
+      .where(eq(book.id, three.id))
+      .run();
+
+    const unknown = await call("/books/genre/back", "POST", {
+      items: before,
+      from: "nope",
+    });
+    expect(unknown.body).toEqual({ changed: 0, skipped: 3 });
+
+    const back = await call("/books/genre/back", "POST", {
+      items: before,
+      from: crime.id,
+    });
+    expect(back).toEqual({ status: 200, body: { changed: 1, skipped: 2 } });
+    expect(await titles("genre=none&sort=title")).toEqual(["One", "Two"]);
+    expect(await titles(`genre=${crime.id}`)).toEqual(["Three"]);
+
+    // Sent again, the one that is back already counts as taken back.
+    const again = await call("/books/genre/back", "POST", {
+      items: before,
+      from: crime.id,
+    });
+    expect(again.body).toEqual({ changed: 1, skipped: 2 });
   });
 
   it("answers 404 for an unknown book or genre and changes nothing", async () => {

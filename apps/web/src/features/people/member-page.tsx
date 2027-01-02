@@ -28,7 +28,7 @@ import {
   householdCurrentQuery,
   wantQuery,
 } from "../reading/queries";
-import { Stars } from "../reading/review";
+import { Stars } from "../reading/stars";
 import { MoveMenu, type Pages, useWantOrder } from "../reading/want-order";
 import { barBooksQuery, membersQuery } from "../statistics/queries";
 import { MemberWishes } from "../wishlist/household-wishlists";

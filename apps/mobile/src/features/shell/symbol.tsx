@@ -82,7 +82,16 @@ const androidSymbols = {
 
 export type SymbolName = keyof typeof androidSymbols;
 
-/** An SF Symbol on iOS, the matching Material symbol on Android. */
+// iOS reads a symbol's own name ("scan barcode") into the label of its button.
+const unread = {
+  accessibilityElementsHidden: true,
+  importantForAccessibility: "no-hide-descendants",
+} as const;
+
+/**
+ * An SF Symbol on iOS, the matching Material symbol on Android. No screen reader
+ * hears of it: what holds it says the words.
+ */
 export function PlatformSymbol({
   name,
   size,
@@ -102,6 +111,7 @@ export function PlatformSymbol({
     const mirrored = symbol === "replay" && name.startsWith("goforward");
     return (
       <SymbolView
+        {...unread}
         name={{ android: symbol }}
         size={size}
         tintColor={color}
@@ -111,6 +121,7 @@ export function PlatformSymbol({
   }
   return (
     <Image
+      {...unread}
       source={`sf:${name}`}
       tintColor={color}
       contentFit={contain ? "contain" : undefined}

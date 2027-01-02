@@ -1,6 +1,12 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { BookSelection } from "./book-views";
-import { type Selection, selectedShown, toggled, withAll } from "./selection";
+import {
+  ranged,
+  type Selection,
+  selectedShown,
+  toggled,
+  withAll,
+} from "./selection";
 
 const nothing: Selection = new Set();
 
@@ -8,7 +14,10 @@ const nothing: Selection = new Set();
 export function useLibrarySelection<T extends { id: string }>(items: T[]) {
   const [active, setActive] = useState(false);
   const [selected, setSelected] = useState(nothing);
+  /** The book pressed last, where a range with Shift starts. */
+  const anchor = useRef<string>(undefined);
   const end = useCallback(() => {
+    anchor.current = undefined;
     setActive(false);
     setSelected(nothing);
   }, []);
@@ -25,7 +34,14 @@ export function useLibrarySelection<T extends { id: string }>(items: T[]) {
   const selection: BookSelection | undefined = active
     ? {
         selected,
-        onToggle: (id) => setSelected((current) => toggled(current, id)),
+        onToggle: (id, range) => {
+          const from = range ? anchor.current : undefined;
+          anchor.current = id;
+          const shownIds = items.map((item) => item.id);
+          setSelected((current) =>
+            from ? ranged(current, shownIds, from, id) : toggled(current, id),
+          );
+        },
       }
     : undefined;
   const bookIds = selectedShown(
@@ -38,6 +54,8 @@ export function useLibrarySelection<T extends { id: string }>(items: T[]) {
     active,
     selection,
     bookIds,
+    /** How many books "All shown" takes. */
+    shown: items.length,
     toggleActive: () => (active ? end() : setActive(true)),
     selectAll: () =>
       setSelected((current) =>

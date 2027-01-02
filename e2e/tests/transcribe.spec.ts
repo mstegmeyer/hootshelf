@@ -100,7 +100,7 @@ async function addAudiobook(
 ) {
   const book = await createBook(page, {
     title: name,
-    language,
+    language: language || undefined,
     wantToRead: true,
   });
   await importAudiobook(page, audiobookDir, name, [file], {
@@ -140,7 +140,16 @@ async function finish(
 }
 
 const transcribe = (dialog: ReturnType<Page["getByRole"]>) =>
-  dialog.getByRole("button", { name: "Transcribe in this browser" });
+  dialog.getByRole("button", { name: "Make a transcript" });
+
+const openOptions = (dialog: ReturnType<Page["getByRole"]>) =>
+  dialog.getByRole("button", { name: "Options" }).click();
+
+/** Opens what is folded under "More" and presses one of it. */
+async function manage(dialog: ReturnType<Page["getByRole"]>, action: string) {
+  await dialog.getByRole("button", { name: "More", exact: true }).click();
+  await dialog.getByRole("button", { name: action, exact: true }).click();
+}
 
 /** What the menu says about work that runs or has ended. */
 const activity = (page: Page, words: string) =>
@@ -162,7 +171,10 @@ test.describe("on a computer", () => {
     const book = await addAudiobook(page, audiobookDir, "de");
 
     const dialog = await openTranscript(page, book.id);
+    await expect(dialog.getByLabel("Spoken language")).toBeHidden();
+    await openOptions(dialog);
     await expect(dialog.getByLabel("Spoken language")).toHaveValue("de");
+    await expect(dialog).toContainText("German, as in the book");
     await transcribe(dialog).click();
     const first = await startedWorker(page, 1);
     expect(first.message).toMatchObject({
@@ -183,6 +195,19 @@ test.describe("on a computer", () => {
         },
       },
     );
+    // The lines as they come.
+    await expect(dialog).toContainText("Der Schnee lag tief.");
+    await say(page, {
+      type: "piece",
+      piece: {
+        from: 10_000,
+        to: 14_000,
+        lines: [{ start: 11_000, end: 13_000, text: "Kein Laut." }],
+      },
+    });
+    await expect(dialog).toContainText("Kein Laut.");
+    await expect(dialog.getByRole("button", { name: "Stop" })).toBeFocused();
+    await expect(dialog).toContainText("49%");
     await dialog.getByRole("button", { name: "Close" }).click();
 
     await page
@@ -202,6 +227,9 @@ test.describe("on a computer", () => {
     await dialog.getByRole("button", { name: "Stop" }).click();
     await expect(pill).toBeHidden();
     await expect(dialog).toContainText("Transcribed up to");
+    await expect(
+      dialog.getByRole("button", { name: /^Continue/ }),
+    ).toBeFocused();
     expect((await startedWorker(page, 1)).terminated).toBe(true);
 
     await openTranscript(page, book.id, "Manage transcript");
@@ -209,16 +237,16 @@ test.describe("on a computer", () => {
       .getByRole("button", { name: /^Continue \(.+ of .+ done\)$/ })
       .click();
     const second = await startedWorker(page, 1);
-    expect(second.message).toMatchObject({ language: "de", from: 10_000 });
+    expect(second.message).toMatchObject({ language: "de", from: 14_000 });
     const to = second.message.tracks.reduce((sum, t) => sum + t.duration, 0);
     await say(
       page,
       {
         type: "piece",
         piece: {
-          from: 10_000,
+          from: 14_000,
           to,
-          lines: [{ start: 12_000, end: 15_000, text: "So weit man sah." }],
+          lines: [{ start: 15_000, end: 18_000, text: "So weit man sah." }],
         },
       },
       { type: "finished" },
@@ -228,7 +256,7 @@ test.describe("on a computer", () => {
     ).toBeVisible();
     await expect(
       dialog.getByText(
-        /^Made in the browser on .+ with Cohere Transcribe 2\.0 · 2 lines$/,
+        /^Made in the browser on .+ with Cohere Transcribe 2\.0 · 3 lines$/,
       ),
     ).toBeVisible();
     await dialog.getByRole("button", { name: "Done" }).click();
@@ -354,6 +382,7 @@ test.describe("on a computer", () => {
     const book = await addAudiobook(page, audiobookDir, "de");
 
     const dialog = await openTranscript(page, book.id);
+    await openOptions(dialog);
     const models = dialog.getByRole("group", { name: "Speech model" });
     await expect(
       models.getByRole("radio", { name: "Best quality" }),
@@ -376,12 +405,14 @@ test.describe("on a computer", () => {
     await dialog.getByRole("button", { name: "Done" }).click();
 
     await rowAction(page, contentsRow(page, "Audiobook"), "Manage transcript");
-    await dialog.getByRole("button", { name: "Transcribe again" }).click();
+    await manage(dialog, "Make it again");
     await expect(dialog).toContainText(
       "This replaces the transcript that is there.",
     );
     await dialog.getByRole("button", { name: "Cancel" }).click();
-    await dialog.getByRole("button", { name: "Transcribe again" }).click();
+    await dialog
+      .getByRole("button", { name: "Make it again", exact: true })
+      .click();
     await transcribe(dialog).click();
     const second = await startedWorker(page, 2);
     expect(second.message).toMatchObject({ model: best, from: 0 });
@@ -412,7 +443,7 @@ test.describe("on a computer", () => {
       }
     });
     await rowAction(page, contentsRow(page, "Audiobook"), "Manage transcript");
-    await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+    await manage(dialog, "Remove");
     await expect(
       dialog.getByRole("button", { name: "Undo: Transcript removed" }),
     ).toBeVisible();
@@ -470,6 +501,43 @@ test.describe("on a computer", () => {
     await expect(pill).toBeHidden();
   });
 
+  test("keeps the player's panel to the lines while one is unfinished", async ({
+    page,
+    audiobookDir,
+  }) => {
+    await pretendDevice(page);
+    await setupAdmin(page);
+    const book = await addAudiobook(page, audiobookDir, "de");
+    const { files } = await (
+      await page.request.get(`/api/v1/books/${book.id}`)
+    ).json();
+    const url = `/api/v1/files/${files[0].id}/transcript`;
+    const { createdAt } = await (await page.request.get(url)).json();
+    const lines = [{ start: 2000, end: 5000, text: "Der Schnee lag tief." }];
+    const saved = await page.request.post(`${url}/lines`, {
+      data: { createdAt, model: best, from: 0, to: 10_000, lines },
+    });
+    expect(saved.status()).toBe(200);
+
+    await page.goto(`/books/${book.id}`);
+    await page.getByRole("button", { name: "Listen", exact: true }).click();
+    await page.getByRole("button", { name: "Just looking" }).click();
+    const bar = page.getByRole("region", { name: "Audiobook player" });
+    await bar.getByRole("button", { name: "Transcript", exact: true }).click();
+    await expect(bar).toContainText("Transcribed up to 0 min");
+    const options = bar.getByRole("button", { name: "Options" });
+    await expect(options).toHaveCount(0);
+    await bar.getByRole("button", { name: "Continue", exact: true }).click();
+    const worker = await startedWorker(page, 1);
+    expect(worker.message).toMatchObject({ model: best, from: 10_000 });
+    const stop = bar.getByRole("button", { name: "Stop", exact: true });
+    await expect(stop).toBeFocused();
+    await expect(bar.locator("progress")).toHaveCount(0);
+    await stop.click();
+    await bar.getByRole("button", { name: "More", exact: true }).click();
+    await expect(options).toBeVisible();
+  });
+
   test("lets only that script run WebAssembly", async ({
     page,
     audiobookDir,
@@ -500,10 +568,12 @@ test("offers a phone only what runs on it", async ({ page, audiobookDir }) => {
   const book = await addAudiobook(page, audiobookDir, "de");
 
   const dialog = await openTranscript(page, book.id);
+  await expect(dialog).toContainText("the device may get hot");
+  await expect(dialog).toContainText("Better not over mobile data.");
+  await openOptions(dialog);
   await expect(dialog).toContainText(small);
   await expect(dialog.getByRole("radio")).toHaveCount(0);
   await expect(dialog).not.toContainText("Best quality");
-  await expect(dialog).toContainText("Better not over mobile data.");
   await transcribe(dialog).click();
   const worker = await startedWorker(page, 1);
   expect(worker.message).toMatchObject({ model: small, from: 0 });
@@ -553,9 +623,7 @@ test("explains why it cannot transcribe", async ({ page, audiobookDir }) => {
     "Try a current version of Chrome, Safari or Firefox.",
   );
   await expect(transcribe(dialog)).toHaveCount(0);
-  await expect(
-    dialog.getByRole("button", { name: "Upload a transcript" }),
-  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Upload it" })).toBeVisible();
 
   await pretendDevice(page);
   await openTranscript(page, book.id);
@@ -563,7 +631,26 @@ test("explains why it cannot transcribe", async ({ page, audiobookDir }) => {
     "The speech model does not know this audiobook's language (Swedish).",
   );
   await expect(transcribe(dialog)).toHaveCount(0);
-  await expect(
-    dialog.getByRole("button", { name: "Upload a transcript" }),
-  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Upload it" })).toBeVisible();
+});
+
+test("asks for the language of a book that has none", async ({
+  page,
+  audiobookDir,
+}) => {
+  await pretendDevice(page);
+  await setupAdmin(page);
+  const book = await addAudiobook(page, audiobookDir, "");
+
+  const dialog = await openTranscript(page, book.id);
+  const language = dialog.getByLabel("Spoken language");
+  await expect(language).toHaveAttribute("aria-invalid", "true");
+  await transcribe(dialog).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Choose the language first",
+  );
+  await expect(language).toBeFocused();
+  await language.selectOption("de");
+  await transcribe(dialog).click();
+  await startedWorker(page, 1);
 });

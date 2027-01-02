@@ -8,15 +8,18 @@ Who has which of your books and since when, and what you borrowed from whom.
 
 ## Lending a book
 
-Choose **Lend** on the book's page, beside the copy, or "Lend a book" on the
-Loans page, or from the button at the top of **People** in the phone apps. Enter who gets it and, if you agreed on
-one, the day it should be back by. The form tells you when somebody in the
-household is reading the book or wants to.
+Choose **Lend** on the book's page, beside the copy, "Lend a book" on the
+Loans page or on **People** (in the phone apps, the button at the top), or
+"Lend Lena a book" on a person's page. Without a book in hand you first tap its
+cover. Then tap a face (or "Someone else…" and type a name) and a day: none, two
+weeks, four weeks (chosen at first) or another. A note is optional. The window
+tells you when somebody in the household is reading the book or wants to.
 
-In the phone apps you tap a face (or "Someone else…" and type a name), then a
-day: none, two or four weeks, or another. For a few seconds the message at the
-bottom offers "Undo". A loan that has already reached the server can only be
-undone with the server in reach.
+Afterwards "Undo" is offered for a few seconds: in the web app on the button you
+pressed, in the phone apps in the message at the bottom. It leaves a loan that
+somebody has changed since. In the phone apps, a loan that has already reached
+the server can only be undone with the server in reach. A loan starts today;
+another day is set on the loan afterwards.
 
 ## Borrowing a book
 

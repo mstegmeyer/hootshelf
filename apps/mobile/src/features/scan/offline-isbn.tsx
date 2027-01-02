@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import { getBook } from "../../data/library.ts";
@@ -6,15 +5,14 @@ import { keepToAdd } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { Whose } from "../add/whose.tsx";
 import { type AddBookFlow, rememberLocation } from "../books/add-book-flow.ts";
 import { KnownBook } from "../books/add-question.tsx";
 import { reportMessage } from "../books/added.ts";
-import { OwnershipFields } from "../books/ownership.tsx";
 import { AlertText } from "../shell/announce.tsx";
 import { PrimaryButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { toDestination } from "./destination.ts";
-import { type CardParts, stackedCard } from "./scanner-sheet.tsx";
 
 /** A scanned book the phone's copy knows, with where its copies are. */
 export function KnownOffline({ bookId }: { bookId: string }) {
@@ -36,16 +34,11 @@ export function KeepForLater({
   flow,
   keepLabel,
   onDone,
-  layout = stackedCard,
-  children,
 }: {
   isbn13: string;
   flow: AddBookFlow;
   keepLabel: string;
   onDone: () => void;
-  layout?: (parts: CardParts) => ReactNode;
-  /** The other actions, under the keep button. */
-  children?: ReactNode;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["scan", "books"]);
@@ -61,26 +54,23 @@ export function KeepForLater({
     onDone();
   };
 
-  return layout({
-    body: (
-      <>
-        <View style={styles.problem}>
-          <Text style={styles.isbn}>{t("offline.isbn", { isbn: isbn13 })}</Text>
-          <AlertText style={styles.text}>{t("offline.unknown")}</AlertText>
-        </View>
-        <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
-      </>
-    ),
-    submit: (
-      <>
-        <RefusalText
-          message={flow.personMissing ? t("books:add.choosePerson") : null}
-        />
-        <PrimaryButton label={keepLabel} onPress={keep} />
-      </>
-    ),
-    actions: children,
-  });
+  return (
+    <>
+      <View style={styles.problem}>
+        <Text style={styles.isbn}>{t("offline.isbn", { isbn: isbn13 })}</Text>
+        <AlertText style={styles.text}>{t("offline.unknown")}</AlertText>
+      </View>
+      <Whose
+        value={flow.ownership}
+        onChange={flow.setOwnership}
+        missing={flow.personMissing}
+      />
+      <RefusalText
+        message={flow.personMissing ? t("books:add.choosePerson") : null}
+      />
+      <PrimaryButton label={keepLabel} onPress={keep} />
+    </>
+  );
 }
 
 const themedStyles = themed((colors) =>

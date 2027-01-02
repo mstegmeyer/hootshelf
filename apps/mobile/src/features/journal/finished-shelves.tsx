@@ -17,10 +17,8 @@ import { useLocalData } from "../../use-local-data.ts";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { useIsCleared } from "../reading/clear-status.ts";
 import { useSession } from "../session/session.ts";
-import { openBook, rootPath } from "../shell/chosen-book.ts";
 import { TextButton } from "../shell/form-controls.tsx";
 import { pageMargin, readableColumn } from "../shell/layout.ts";
-import { openFromPage } from "../shell/open-from-page.ts";
 import { usePullToRefresh } from "../sync/refresh.ts";
 import { useWaitingIds } from "../sync/waiting-mark.tsx";
 import { CoverRow, type RowBook } from "./cover-row.tsx";
@@ -101,12 +99,7 @@ export function FinishedShelves({
         months
           .slice(0, monthsShown)
           .map((shelf) => (
-            <FinishedShelf
-              key={shelf.key}
-              shelf={shelf}
-              own={own}
-              onOpen={(bookId) => openBook(rootPath.journal, bookId)}
-            />
+            <FinishedShelf key={shelf.key} shelf={shelf} own={own} />
           ))
       )}
       {(months.length > monthsShown || undated) && (
@@ -128,11 +121,11 @@ export function FinishedShelves({
 
 function FinishedShelf({
   shelf: { name, books },
-  onOpen,
+  fromPage,
   own,
 }: {
   shelf: Shelf;
-  onOpen: (bookId: string) => void;
+  fromPage?: boolean;
   /** Whether these are one's own, whose entries can be changed. */
   own: boolean;
 }) {
@@ -155,7 +148,7 @@ function FinishedShelf({
       <CoverRow
         books={books}
         says="day"
-        onOpen={onOpen}
+        fromPage={fromPage}
         onChange={own ? changeEntry : undefined}
       />
     </View>
@@ -185,11 +178,7 @@ export function FinishedScreen() {
         data={undated ? [...months, undated] : months}
         keyExtractor={({ key }) => key}
         renderItem={({ item }) => (
-          <FinishedShelf
-            shelf={item}
-            own={params.userId === myId}
-            onOpen={(id) => openFromPage("journal", id)}
-          />
+          <FinishedShelf shelf={item} own={params.userId === myId} fromPage />
         )}
         initialNumToRender={4}
         maxToRenderPerBatch={4}

@@ -266,6 +266,9 @@ test("reading along with the keyboard", async ({ page, audiobookDir }) => {
   await expect(player.locator("[data-line][tabindex='0']")).toHaveCount(1);
 
   await player.getByRole("button", { name: "Close the transcript" }).focus();
+  // Past the search field and "More".
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(player.locator("[data-line]:focus")).toHaveCount(1);
   const from = await player

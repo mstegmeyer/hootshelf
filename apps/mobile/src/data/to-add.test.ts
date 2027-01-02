@@ -7,9 +7,12 @@ import { localCopy, ok, pullInto, signInAdmin } from "./test/fixture.ts";
 import {
   bookIdForIsbn,
   getToAdd,
+  isStillListed,
   keepToAdd,
   listToAdd,
+  markToAdd,
   removeToAdd,
+  setDestination,
   toAddCount,
 } from "./to-add.ts";
 import { getVersion } from "./version.ts";
@@ -60,6 +63,21 @@ describe("To add list", () => {
     expect(toAddCount(db)).toBe(1);
   });
 
+  test("knows an entry that has gone, also when its number is used again", () => {
+    const { db, second } = listWithTwo();
+    const entry = { seq: second, scannedAt: 2 };
+    expect(isStillListed(db, entry)).toBe(true);
+    removeToAdd(db, second);
+    expect(isStillListed(db, entry)).toBe(false);
+    const again = keepToAdd(db, {
+      isbn13: fox,
+      destination: { kind: "reading-list" },
+      scannedAt: 3,
+    });
+    expect(again).toBe(second);
+    expect(isStillListed(db, entry)).toBe(false);
+  });
+
   test("survives the copy being changed for new local tables", () => {
     const { db } = listWithTwo();
     db.update(meta)
@@ -100,4 +118,49 @@ test("finds the book an ISBN belongs to in the phone's copy, whether owned or no
   expect(bookIdForIsbn(db, fox)).toBe(owned.id);
   expect(bookIdForIsbn(db, hobbit)).toBe(wanted.id);
   expect(bookIdForIsbn(db, "9783257229530")).toBeNull();
+});
+
+test("a new destination reaches the named entries alone", () => {
+  const { db, first, second } = listWithTwo();
+  keepToAdd(db, {
+    isbn13: fox,
+    destination: { kind: "reading-list", had: 1 },
+    scannedAt: 3,
+  });
+  const third = listToAdd(db)[2]?.seq ?? 0;
+
+  setDestination(db, [second, third], {
+    kind: "library",
+    locationId: "attic",
+    format: null,
+  });
+
+  expect(getToAdd(db, first)?.destination).toMatchObject({
+    locationId: "shelf",
+  });
+  expect(getToAdd(db, second)?.destination).toEqual({
+    kind: "library",
+    locationId: "attic",
+    format: null,
+  });
+  // "One more copy" stays said wherever the book goes.
+  expect(getToAdd(db, third)?.destination).toEqual({
+    kind: "library",
+    locationId: "attic",
+    format: null,
+    had: 1,
+  });
+});
+
+test("what the pile says of an entry stays through a new destination", () => {
+  const { db, first } = listWithTwo();
+  markToAdd(db, first, 2);
+
+  setDestination(db, [first], { kind: "reading-list" });
+
+  expect(getToAdd(db, first)?.destination).toEqual({
+    kind: "reading-list",
+    had: 2,
+    pile: true,
+  });
 });

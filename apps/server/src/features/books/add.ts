@@ -116,7 +116,7 @@ export async function addBook(
       );
     } catch (error) {
       // A book created only to hold the file must not stay behind without it.
-      await deleteBookIfUnreferenced(db, paths, bookId);
+      await deleteBookIfUnreferenced(db, paths, clock, bookId);
       throw error;
     }
   }

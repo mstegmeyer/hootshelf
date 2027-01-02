@@ -47,6 +47,13 @@ export const turnTo = (middle: Middle, id: string, at: number): Middle => ({
   changes: middle.changes,
 });
 
+/** A book just started, which may still have to arrive in the row. */
+export const standOn = (middle: Middle, id: string, ids: string[]): Middle => ({
+  id,
+  at: ids.includes(id) ? ids.indexOf(id) : middle.at,
+  changes: middle.changes + 1,
+});
+
 /** For this long a press may still be meant for the book that was there. */
 export const settleMs = 600;
 

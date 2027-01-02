@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
+import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
 import { countRows, type Db } from "../../db/client.ts";
 import { book, contact, copy, loan } from "../../db/schema.ts";
@@ -416,11 +417,16 @@ function assertCopyFree(tx: Pick<Db, "select">, copyId: string | null) {
  * Deletes a loan record; a book that nothing refers to any more goes too.
  * `bookKept` tells whether the book is still there.
  */
-export async function deleteLoan(db: Db, paths: Paths, id: string) {
+export async function deleteLoan(
+  db: Db,
+  paths: Paths,
+  clock: Clock,
+  id: string,
+) {
   const { kept, coverPath } = db.transaction((tx) => {
     const found = findLoan(tx, id);
     tx.delete(loan).where(eq(loan.id, id)).run();
-    return deleteUnreferencedBook(tx, found.bookId);
+    return deleteUnreferencedBook(tx, found.bookId, clock);
   });
   if (coverPath) await deleteCoverFiles(paths, coverPath);
   return { bookKept: kept };

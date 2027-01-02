@@ -12,9 +12,12 @@ export default {
     "Dieser Server hat noch keinen Administrator. Lege das Administratorkonto im Webbrowser an und melde dich dann hier an.",
   openInBrowser: "Im Browser öffnen",
   checkAgain: "Erneut prüfen",
-  scanQr: "QR-Code scannen",
-  scanQrPrompt:
-    "Öffne Hootshelf im Webbrowser und richte die Kamera auf den QR-Code. Er steht in den Einstellungen unter „Geräte“, bei einem älteren Server unter „Apps & E-Reader“ oder „Konto“.",
+  scanTitle: "Scanne den Code in der Web-App",
+  scanWhere:
+    "Er steht in den Einstellungen der Web-App unter „Geräte“, bei einem älteren Server unter „Apps & E-Reader“ oder „Konto“.",
+  openCamera: "Kamera öffnen",
+  typeAddress: "Adresse eintippen",
+  anotherServer: "Anderer Server",
   scanQrCancel: "Abbrechen",
   scanQrDenied:
     "Die Kamera ist nicht erlaubt. Erlaube sie in den Einstellungen oder tippe die Adresse ein.",
@@ -22,8 +25,7 @@ export default {
     "Die Kamera ist nicht erlaubt. Erlaube sie oder tippe die Adresse ein.",
   scanQrAllow: "Kamera erlauben",
   scanQrSettings: "Einstellungen öffnen",
-  invalidLink:
-    "Das ist kein Hootshelf-Verbindungscode. Verwende den QR-Code in den Einstellungen der Web-App unter „Geräte“, bei einem älteren Server unter „Apps & E-Reader“ oder „Konto“.",
+  invalidLink: "Das ist kein Code von Hootshelf.",
   otherServer: {
     title: "Mit einem anderen Server verbinden?",
     text: "Der Link oder Code führt zu {{server}} statt zu {{current}}. Fahre nur fort, wenn du das erwartet hast.",

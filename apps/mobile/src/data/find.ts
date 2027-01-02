@@ -140,3 +140,14 @@ export function foundParts(text: string, q: string) {
     part(end, letters.length, false),
   ].filter((each) => each.text);
 }
+
+/** The ISBN Find offers to keep: the server is away and no book has it. */
+export function keepsIsbn(
+  asked: ReturnType<typeof catalogueAsk>,
+  reachable: boolean,
+  found: number,
+) {
+  return !reachable && found === 0 && asked?.kind === "isbn"
+    ? asked.value
+    : null;
+}

@@ -528,7 +528,7 @@ test("the books in sight can be selected and opened while others are on their wa
   await expect(bar).toContainText("2 selected");
   answer();
   await expect(bar).toContainText("1 selected");
-  await bar.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
 
   const another = await holdLists(page);
   await page.getByRole("searchbox").fill("Dune");
@@ -552,7 +552,7 @@ test("nothing is done to the selected books of the filter before", async ({
   await filterByPlace(page, "Lake house");
   await expect(page).toHaveURL(/location=/);
 
-  for (const name of ["Select all shown", "Move…", "Genre…", "Remove"]) {
+  for (const name of ["All 2 shown", "Move", "Genre", "Remove"]) {
     await expect(press(name)).toHaveAttribute("aria-disabled", "true");
     await press(name).click({ force: true });
   }
@@ -563,7 +563,7 @@ test("nothing is done to the selected books of the filter before", async ({
 
   answer();
   await expect(listed(page)).toHaveText([/Momo/]);
-  await press("Select all shown").click();
+  await press("All 1 shown").click();
   await expect(bar).toContainText("1 selected");
   await press("Remove").click();
   await expect(toasts(page)).toContainText("Momo");
@@ -587,38 +587,36 @@ async function tickDuneAfterMomo(page: Page) {
 /** The list behind an open window, which hides it from the roles. */
 const listedBehind = (page: Page) => page.locator('[aria-label="Books"] li');
 
-test("the genre window keeps its books when Back changes the filter", async ({
+test("the list of genres keeps its books when Back changes the filter", async ({
   page,
 }) => {
   await bookInEachPlace(page);
   await tickDuneAfterMomo(page);
-  await page.getByRole("button", { name: "Genre…" }).click();
-  const genre = page.getByRole("dialog", { name: "Set the genre" });
+  await page.getByRole("button", { name: "Genre", exact: true }).click();
+  const genre = page.getByRole("dialog", { name: "Genre" });
   await expect(genre).toBeVisible();
   await page.goBack();
   await expect(listedBehind(page)).toHaveText([/Momo/]);
-  await choose(genre.getByLabel("Genre"), "Crime");
-  await genre.getByRole("button", { name: "Set genre" }).click();
-  await expect(toasts(page)).toContainText("Set the genre of 1 book.");
+  await pick(page, "Crime");
+  await expect(toasts(page)).toContainText("1 book now has the genre “Crime”.");
   await page.goto("/library?genre=none");
   await expect(listed(page)).toHaveText([/Momo/]);
 });
 
-test("the move window keeps its books and their place when Back changes the filter", async ({
+test("the places to move to keep their books when Back changes the filter", async ({
   page,
 }) => {
   await bookInEachPlace(page);
   await tickDuneAfterMomo(page);
-  await page.getByRole("button", { name: "Move…", exact: true }).click();
-  const move = page.getByRole("dialog", { name: "Move books" });
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  const move = page.getByRole("dialog", { name: "Move to" });
   const from = move.getByText("Moves the copies that are in Home.");
   await expect(from).toBeVisible();
   await page.goBack();
   await expect(listedBehind(page)).toHaveText([/Momo/]);
   await expect(from).toBeVisible();
-  await choose(move.getByLabel("Move to"), "Lake house");
-  await move.getByRole("button", { name: "Move", exact: true }).click();
-  await expect(toasts(page)).toContainText("Moved 1 book.");
+  await pick(page, "Lake house");
+  await expect(toasts(page)).toContainText("Moved 1 book to Lake house.");
 });
 
 test("the library says that it waits for the server without a connection", async ({
@@ -743,6 +741,42 @@ test("the library loads fully with the keyboard", async ({ page }) => {
   await expect(loadMore).toHaveCount(0);
 });
 
+test("Load more has the ring, is pressed once and keeps the focus", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  for (let i = 1; i <= 31; i++) {
+    await createBook(page, { title: `Book ${i}`, copy: {} });
+  }
+  await page.addInitScript(() => {
+    window.IntersectionObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+    } as unknown as typeof IntersectionObserver;
+  });
+  const more = Promise.withResolvers<void>();
+  let asked = 0;
+  await page.route(/\/api\/v1\/books\?.*cursor=/, async (route) => {
+    asked += 1;
+    await more.promise;
+    await route.continue();
+  });
+  await page.goto("/library");
+  const loadMore = page.getByRole("button", { name: "Load more" });
+  await loadMore.press("Enter");
+  await expect(loadMore).toHaveAttribute("aria-busy", "true");
+  await expect(loadMore.locator("svg")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(loadMore).toBeFocused();
+  expect(asked).toBe(1);
+  more.resolve();
+  await expect(listed(page)).toHaveCount(31);
+});
+
 test("several books move to another place and take a genre in one go", async ({
   page,
   isMobile,
@@ -756,15 +790,26 @@ test("several books move to another place and take a genre in one go", async ({
   const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
   await expect(books).toHaveCount(3);
   const select = page.getByRole("button", { name: "Select", exact: true });
+  const done = page.getByRole("button", { name: "Done", exact: true });
   const bar = page.getByRole("region", { name: "Selected books" });
+  const press = (name: string) =>
+    bar.getByRole("button", { name, exact: true });
 
-  await select.click();
+  // WebKit does not focus a button that is clicked.
+  await select.press("Enter");
+  await expect(done).toBeFocused();
   await expect(page.getByRole("checkbox")).toHaveCount(3);
   await page.keyboard.press("Escape");
   await expect(bar).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(select).toBeFocused();
 
   await select.click();
+  for (const name of ["Move", "Genre", "Remove"]) {
+    await press(name).click();
+    await expect(toasts(page)).toContainText("Choose books first");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
   await page.getByRole("checkbox", { name: "Dune" }).check();
   // The whole card toggles its book.
   await books.filter({ hasText: "Emma" }).click();
@@ -780,36 +825,277 @@ test("several books move to another place and take a genre in one go", async ({
     );
   }
 
-  await bar.getByRole("button", { name: "Move…", exact: true }).click();
-  const move = page.getByRole("dialog", { name: "Move books" });
-  await choose(move.getByLabel("Move to"), "Study");
-  await move.getByRole("button", { name: "Move", exact: true }).click();
-  await expect(toasts(page)).toContainText("Moved 2 books.");
-  await expect(bar).toHaveCount(0);
-
-  await filterByPlace(page, "Study");
-  await expect(books).toHaveCount(2);
-  await expect(books).toContainText(["Emma", "Dune"]);
-
-  await select.click();
-  await bar.getByRole("button", { name: "Select all shown" }).click();
+  await press("Move").click();
+  await pick(page, "Study");
+  await expect(toasts(page)).toContainText("Moved 2 books to Study.");
+  // The selection stays, for the genre to follow.
   await expect(bar).toContainText("2 selected");
-  await bar.getByRole("button", { name: "Genre…" }).click();
-  const genre = page.getByRole("dialog", { name: "Set the genre" });
-  await choose(genre.getByLabel("Genre"), "Crime");
-  await genre.getByRole("button", { name: "Set genre" }).click();
-  await expect(toasts(page)).toContainText("Set the genre of 2 books.");
+  await expect(press("Move")).toBeFocused();
+
+  await press("Genre").click();
+  await pick(page, "Crime");
+  await expect(toasts(page)).toContainText(
+    "2 books now have the genre “Crime”.",
+  );
+  await expect(bar).toContainText("2 selected");
+  await done.click();
+  await expect(bar).toHaveCount(0);
 
   await page.goto("/library?genre=none");
   await expect(books).toHaveCount(1);
   await expect(books).toContainText(["Ulysses"]);
   await filterByGenre(page, "Crime");
   await expect(books).toHaveCount(2);
+
+  await select.click();
+  await press("All 2 shown").click();
+  await press("Genre").click();
+  await pick(page, "No genre");
+  await expect(toasts(page)).toContainText("2 books have no genre now.");
+  await expect(books).toHaveCount(0);
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
   await expect(books).toContainText(["Emma", "Dune"]);
+});
+
+test("a move is taken back, but not for a book moved on since", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  const lake = await createLocation(page, "Lake house");
+  const attic = await createLocation(page, "Attic");
+  const dune = await createBook(page, {
+    title: "Dune",
+    copy: { locationId: attic.id },
+  });
+  await createBook(page, { title: "Emma", copy: { locationId: lake.id } });
+  await page.goto("/library");
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await bar.getByRole("button", { name: "All 2 shown" }).click();
+  await bar.getByRole("button", { name: "Move", exact: true }).click();
+  await pick(page, "Study");
+  await expect(toasts(page)).toContainText("Moved 2 books to Study.");
+
+  await page.request.patch(
+    `/api/v1/books/${dune.id}/copies/${dune.copies[0]?.id}`,
+    { data: { locationId: lake.id } },
+  );
+  // A first try that fails keeps the button.
+  const back = "**/api/v1/books/move-copies/back";
+  await page.route(back, (route) => route.abort());
+  const undo = toasts(page).getByRole("button", { name: "Undo" });
+  await undo.click();
+  await expect(toasts(page)).toContainText("That could not be taken back.");
+  await page.unroute(back);
+  let sent = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/move-copies/back")) sent += 1;
+  });
+  // Twice before the message has gone.
+  await undo.evaluate((button: HTMLElement) => {
+    button.click();
+    button.click();
+  });
+  await expect(toasts(page)).toContainText(
+    "1 copy went on since and stayed where it is.",
+  );
+  expect(sent).toBe(1);
+  await expect(listedIn(page, "Emma")).toContainText("Lake house");
+  await expect(listedIn(page, "Dune")).toContainText("Lake house");
+});
+
+test("an Undo whose answer was lost can be pressed again", async ({ page }) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  const lake = await createLocation(page, "Lake house");
+  await createBook(page, { title: "Emma", copy: { locationId: lake.id } });
+  await page.goto("/library");
+  await moveAll(page, 1, "Study");
+  await expect(toasts(page)).toContainText("Moved 1 book to Study.");
+
+  const back = "**/api/v1/books/move-copies/back";
+  await page.route(back, async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  const undo = toasts(page).getByRole("button", { name: "Undo" });
+  await undo.click();
+  await expect(toasts(page)).toContainText("That could not be taken back.");
+  await page.unroute(back);
+  const answered = page.waitForResponse(back);
+  await undo.click();
+  expect(await (await answered).json()).toEqual({ moved: 1, skipped: 0 });
+  await expect(listedIn(page, "Emma")).toContainText("Lake house");
+  await expect(toasts(page)).not.toContainText("went on since");
+});
+
+test("a move is said and can be taken back when the places cannot be loaded again", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  await createBook(page, { title: "Emma", copy: {} });
+  await page.goto("/library");
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await bar.getByRole("button", { name: "All 1 shown" }).click();
+  await bar.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Move to" })).toContainText(
+    "Study",
+  );
+  await page.route("**/api/v1/locations", (route) =>
+    route.fulfill({ status: 400, json: {} }),
+  );
+  await pick(page, "Study");
+  await expect(toasts(page)).toContainText("Moved 1 book to Study.");
+  await expect(
+    toasts(page).getByRole("button", { name: "Undo" }),
+  ).toBeVisible();
+});
+
+test("Done forgets where a Shift range starts, and Shift on a card takes one", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  for (const title of ["Ada", "Beowulf", "Candide"]) {
+    await createBook(page, { title, copy: {} });
+  }
+  await page.goto("/library?sort=title");
+  const select = page.getByRole("button", { name: "Select", exact: true });
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await select.click();
+  await listedIn(page, "Ada").click();
+  await listedIn(page, "Candide").click({ modifiers: ["Shift"] });
+  await expect(bar).toContainText("3 selected");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await select.click();
+  await listedIn(page, "Ada").click({ modifiers: ["Shift"] });
+  await expect(bar).toContainText("1 selected");
+});
+
+/** Selects all `count` books shown and moves them to `place`. */
+async function moveAll(page: Page, count: number, place: string) {
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await bar.getByRole("button", { name: `All ${count} shown` }).click();
+  await bar.getByRole("button", { name: "Move", exact: true }).click();
+  await pick(page, place);
+}
+
+test("the lists of the bar close with Escape before the selection ends", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, { title: "Dune", copy: {} });
+  await page.goto("/library");
+  const select = page.getByRole("button", { name: "Select", exact: true });
+  await select.press("Enter");
+  await page.getByRole("checkbox", { name: "Dune" }).check();
+  const bar = page.getByRole("region", { name: "Selected books" });
+  for (const [name, list] of [
+    ["Move", "Move to"],
+    ["Genre", "Genre"],
+  ] as const) {
+    const open = bar.getByRole("button", { name, exact: true });
+    await open.press("Enter");
+    const dialog = page.getByRole("dialog", { name: list });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(open).toBeFocused();
+    await expect(bar).toContainText("1 selected");
+  }
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+  await expect(select).toBeFocused();
+});
+
+for (const view of ["covers", "list"]) {
+  test(`selecting moves no picture in the ${view}, and Shift takes a range`, async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    for (const title of ["Ada", "Beowulf", "Candide", "Dune"]) {
+      await createBook(page, { title, copy: {} });
+    }
+    await page.goto(`/library?view=${view}&sort=title`);
+    await expect(listed(page)).toHaveCount(4);
+    const pictures = () =>
+      listed(page).evaluateAll((items) =>
+        items.map((item) => {
+          const picture = item.querySelector("[data-travels]");
+          if (!picture) throw new Error("no cover");
+          const { x, y, width, height } = picture.getBoundingClientRect();
+          // Pressing "Select" may scroll the page.
+          return [x, y + scrollY, width, height].map(Math.round);
+        }),
+      );
+    const before = await pictures();
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await expect(page.getByRole("checkbox")).toHaveCount(4);
+    expect(await pictures()).toEqual(before);
+
+    await page.getByRole("checkbox", { name: "Ada" }).check();
+    await page
+      .getByRole("checkbox", { name: "Candide" })
+      .click({ modifiers: ["Shift"] });
+    await expect(
+      page.getByRole("region", { name: "Selected books" }),
+    ).toContainText("3 selected");
+  });
+}
+
+test("a lent book stays when the selection is removed", async ({ page }) => {
+  await setupAdmin(page);
+  await createBook(page, { title: "Dune", copy: {} });
+  const emma = await createBook(page, { title: "Emma", copy: {} });
+  await lendCopy(page, emma.copies[0]?.id ?? "", { name: "Lena" });
+  await page.goto("/library");
+  await removeSelected(page, "Dune", "Emma");
+  await expect(toasts(page)).toContainText("The lent one stays.");
+  await expect(listed(page)).toHaveText([/Emma/]);
+});
+
+test("the bar of selected books fits a phone in German with large text", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await setupAdmin(page);
+  await setLanguage(page, "de");
+  await createBook(page, { title: "Dune", copy: {} });
+  await page.goto("/library");
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  await page.getByRole("button", { name: "Auswählen", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Dune" }).check();
+  const bar = page.getByRole("region", { name: "Ausgewählte Bücher" });
+  await expect(bar.getByRole("button")).toHaveCount(4);
+  for (const button of await bar.getByRole("button").all()) {
+    const box = await button.boundingBox();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+  }
+});
+
+test("a book with one of its copies lent stays when the selection is removed", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  await createCopy(page, dune.id);
+  await createBook(page, { title: "Emma", copy: {} });
+  await lendCopy(page, dune.copies[0]?.id ?? "", { name: "Lena" });
+  await page.goto("/library");
+  await removeSelected(page, "Dune", "Emma");
+  await expect(toasts(page)).toContainText("The lent one stays.");
+  await expect(listed(page)).toHaveText([/Dune/]);
 });
 
 const listed = (page: Page) =>
   page.getByRole("list", { name: "Books" }).getByRole("listitem");
+
+const listedIn = (page: Page, title: string) =>
+  listed(page).filter({ hasText: title });
 
 /** Removes the selected books, none of which has a file to ask about. */
 async function removeSelected(page: Page, ...titles: string[]) {
@@ -821,26 +1107,6 @@ async function removeSelected(page: Page, ...titles: string[]) {
   await bar.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(bar).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-}
-
-for (const how of ["mouse", "keyboard"]) {
-  test(`a window with a focused field gives the focus back, by ${how}`, async ({
-    page,
-  }) => {
-    await setupAdmin(page);
-    await createBook(page, { title: "Dune", copy: {} });
-    await page.goto("/library");
-    await page.getByRole("button", { name: "Select", exact: true }).click();
-    await page.getByRole("checkbox", { name: "Dune" }).check();
-    const open = page.getByRole("button", { name: "Move…", exact: true });
-    const move = page.getByRole("dialog", { name: "Move books" });
-    if (how === "mouse") await open.click();
-    else await open.press("Enter");
-    await expect(move.getByLabel("Move to")).toBeFocused();
-    await move.getByRole("button", { name: "Cancel" }).click();
-    await expect(move).toBeHidden();
-    await expect(open).toBeFocused();
-  });
 }
 
 test("a copy added since the list was loaded keeps its book when the selection is removed", async ({
@@ -1117,7 +1383,8 @@ test("the rest of a long library loads when all the books shown are removed", as
   await expect(listed(page)).toHaveCount(30);
   await page.getByRole("button", { name: "Select", exact: true }).click();
   const bar = page.getByRole("region", { name: "Selected books" });
-  await bar.getByRole("button", { name: "Select all shown" }).click();
+  await bar.getByRole("button", { name: "All 30 shown" }).click();
+  await expect(bar).toContainText("30 selected");
   await bar.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(listed(page)).toHaveCount(0);
   await expect(page.getByText("Your library is empty.")).toHaveCount(0);
@@ -1155,7 +1422,7 @@ test("a removed book is not suggested, lent or wanted any more", async ({
 
   await page.getByRole("link", { name: "Loans", exact: true }).click();
   await page.getByRole("button", { name: "Lend a book" }).click();
-  const dialog = page.getByRole("dialog", { name: "Lend a book" });
+  const dialog = page.getByRole("dialog", { name: "Which book?" });
   await dialog.getByRole("searchbox").fill("harry");
   await expect(dialog.getByText("No book on the shelf matches.")).toBeVisible();
 });

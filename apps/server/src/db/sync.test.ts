@@ -101,7 +101,7 @@ describe("multi-statement write transactions", () => {
     `);
 
     await expect(
-      removeUser(db, paths, admin.id, member.id, false),
+      removeUser(db, paths, clock, admin.id, member.id, false),
     ).rejects.toThrow(/boom/);
     expect(countRows(db, user, eq(user.id, member.id))).toBe(1);
     expect(countRows(db, reading, eq(reading.userId, member.id))).toBe(1);
@@ -137,9 +137,9 @@ describe("multi-statement write transactions", () => {
       begin select raise(abort, 'boom'); end;
     `);
 
-    await expect(removeCopy(db, paths, bookId, copyRow.id)).rejects.toThrow(
-      /boom/,
-    );
+    await expect(
+      removeCopy(db, paths, clock, bookId, copyRow.id),
+    ).rejects.toThrow(/boom/);
     expect(countRows(db, copy, eq(copy.id, copyRow.id))).toBe(1);
     expect(countRows(db, book, eq(book.id, bookId))).toBe(1);
   });
@@ -163,7 +163,7 @@ describe("multi-statement write transactions", () => {
       begin select raise(abort, 'boom'); end;
     `);
 
-    await expect(deleteLoan(db, paths, loanId)).rejects.toThrow(/boom/);
+    await expect(deleteLoan(db, paths, clock, loanId)).rejects.toThrow(/boom/);
     expect(countRows(db, loan, eq(loan.id, loanId))).toBe(1);
     expect(countRows(db, book, eq(book.id, bookId))).toBe(1);
   });
@@ -184,9 +184,9 @@ describe("multi-statement write transactions", () => {
       begin select raise(abort, 'boom'); end;
     `);
 
-    await expect(clearStatus(db, paths, admin.id, bookId)).rejects.toThrow(
-      /boom/,
-    );
+    await expect(
+      clearStatus(db, paths, clock, admin.id, bookId),
+    ).rejects.toThrow(/boom/);
     expect(countRows(db, reading, eq(reading.bookId, bookId))).toBe(1);
     expect(countRows(db, book, eq(book.id, bookId))).toBe(1);
   });

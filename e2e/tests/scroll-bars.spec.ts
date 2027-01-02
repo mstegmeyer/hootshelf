@@ -77,11 +77,11 @@ for (const width of [1280, 600]) {
       player,
       main,
       bar.getByText("1 selected"),
-      bar.getByRole("button", { name: "Cancel" }),
+      bar.getByRole("button", { name: /shown$/ }),
       toasts(page).getByRole("listitem"),
     );
     const beforeDialog = await withDialog();
-    await bar.getByRole("button", { name: "Move…" }).click();
+    await bar.getByRole("button", { name: "Move", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect.poll(barWidth).toBe(0);
     expect(await withDialog()).toEqual(beforeDialog);

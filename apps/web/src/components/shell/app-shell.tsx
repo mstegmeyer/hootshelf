@@ -12,10 +12,11 @@ import { ActivityAnnouncer } from "../../features/activity/activity-pill";
 import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
 import { AddBookDialog } from "../../features/books/add-book-dialog";
+import { FinishProvider } from "../../features/finish/finish-provider";
 import { dropImports } from "../../features/imports/run-store";
-import { FormatQuestionProvider } from "../../features/reading/format-question";
-import { ReviewProvider } from "../../features/reading/review";
 import { TranscriberProvider } from "../../features/transcripts/transcriber-provider";
+import { UploadEffects } from "../../features/uploads/upload-effects";
+import { dropUploads } from "../../features/uploads/upload-runs";
 import { createHeldDeletions, HeldContext } from "../../lib/held";
 import { useFrame } from "../../lib/room";
 import { ToastProvider, ToastViewport } from "../ui/toast";
@@ -30,6 +31,7 @@ export function AppShell() {
     () => () => {
       // What runs or has ended is not for the next person who signs in.
       dropImports();
+      dropUploads();
       for (const { id } of activities.get()) activities.remove(id);
     },
     [],
@@ -39,12 +41,11 @@ export function AppShell() {
       <ToastProvider>
         <HeldProvider>
           <ActivityAnnouncer />
+          <UploadEffects />
           <TranscriberProvider>
-            <ReviewProvider>
-              <FormatQuestionProvider>
-                <Shell />
-              </FormatQuestionProvider>
-            </ReviewProvider>
+            <FinishProvider>
+              <Shell />
+            </FinishProvider>
           </TranscriberProvider>
         </HeldProvider>
       </ToastProvider>

@@ -40,14 +40,12 @@ export default {
   },
   format: {
     question: "¿Cómo lo has leído?",
-    skip: "Omitir",
     readAs: "Formato de lectura",
   },
   review: {
     title: "Valoración, nota, formato y fechas",
     rating: "Tu valoración",
     stars: "{{rating}} de 5 estrellas",
-    clearRating: "Quitar valoración",
     note: "Nota",
     noteAndDates: "Nota, formato y fechas",
     dateUnknown: "Fecha desconocida",
@@ -155,9 +153,7 @@ export default {
     unknown: "No recuerdo la fecha",
   },
   finishDate: {
-    title: "¿Cuándo terminaste?",
     date: "Terminado el",
-    unknown: "No recuerdo la fecha",
   },
   refused: {
     notReading: "Ya no estás leyendo este libro.",

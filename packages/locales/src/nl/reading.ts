@@ -39,14 +39,12 @@ export default {
   },
   format: {
     question: "Hoe heb je het gelezen?",
-    skip: "Overslaan",
     readAs: "Gelezen als",
   },
   review: {
     title: "Beoordeling, notitie, uitvoering en datums",
     rating: "Jouw beoordeling",
     stars: "{{rating}} van 5 sterren",
-    clearRating: "Beoordeling wissen",
     note: "Notitie",
     noteAndDates: "Notitie, uitvoering en datums",
     dateUnknown: "Datum onbekend",
@@ -156,9 +154,7 @@ export default {
     unknown: "Ik weet de datum niet meer",
   },
   finishDate: {
-    title: "Wanneer had je het uit?",
     date: "Uitgelezen op",
-    unknown: "Ik weet de datum niet meer",
   },
   refused: {
     notReading: "Je leest dit boek niet meer.",

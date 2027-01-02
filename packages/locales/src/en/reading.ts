@@ -37,14 +37,12 @@ const reading = {
   },
   format: {
     question: "How did you read it?",
-    skip: "Skip",
     readAs: "Read as",
   },
   review: {
     title: "Rating, note, format and dates",
     rating: "Your rating",
     stars: "{{rating}} of 5 stars",
-    clearRating: "Clear rating",
     note: "Note",
     noteAndDates: "Note, format and dates",
     dateUnknown: "Date not known",
@@ -151,9 +149,7 @@ const reading = {
     unknown: "I do not remember the date",
   },
   finishDate: {
-    title: "When did you finish?",
     date: "Finished on",
-    unknown: "I do not remember the date",
   },
   refused: {
     notReading: "You are not reading this book any more.",

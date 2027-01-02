@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -15,6 +15,8 @@ import {
 } from "../audiobooks/audiobook-section";
 import { audiobookOf } from "../audiobooks/queries";
 import { BookLoans } from "../loans/book-loans";
+import { UploadRow } from "../uploads/upload-row";
+import { useUploadRuns } from "../uploads/upload-runs";
 import { AddCopyDialog } from "./copy-dialogs";
 import { CopyRow } from "./copy-row";
 import { EbookRow, ebookFilesOf, useEbookUpload } from "./ebook-section";
@@ -25,7 +27,10 @@ import { sectionTitle } from "./section-title";
 /** The book's copies and files in one list, with "Add" for more of them. */
 export function CopiesAndFiles({ book }: { book: BookDetail }) {
   const { t } = useTranslation(["books", "audiobooks"]);
-  const ebookUpload = useEbookUpload(book);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const focusAdd = () => addButton.current?.focus();
+  const ebookUpload = useEbookUpload(book, () => addButton.current);
+  const uploads = useUploadRuns().filter((run) => run.bookId === book.id);
   const isGoing = useLastToGo(book) !== undefined;
   const [dialog, setDialog] = useState<"copy" | "audiobook">();
   const close = () => setDialog(undefined);
@@ -44,6 +49,7 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
+              ref={addButton}
               variant="secondary"
               size="small"
               className={cn(isGoing && "invisible")}
@@ -63,7 +69,12 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
               {ebookUpload.pending ? t("ebook.uploading") : t("ebook.add")}
             </DropdownMenuItem>
             {!audiobook && (
-              <DropdownMenuItem onSelect={() => setDialog("audiobook")}>
+              <DropdownMenuItem
+                disabled={uploads.some(
+                  (run) => run.kind === "audiobook" && run.state === "running",
+                )}
+                onSelect={() => setDialog("audiobook")}
+              >
                 {t("audiobooks:section.add")}
               </DropdownMenuItem>
             )}
@@ -71,7 +82,7 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
         </DropdownMenu>
       </div>
       {ebookUpload.panel}
-      {(book.copies.length > 0 || book.files.length > 0) && (
+      {book.copies.length + book.files.length + uploads.length > 0 && (
         <ul className="rounded-xl border border-border bg-surface">
           {book.copies.map((copy) => (
             <CopyRow key={copy.id} book={book} copy={copy} />
@@ -88,12 +99,19 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
           {audiobook && (
             <AudiobookRow key={audiobook.id} book={book} file={audiobook} />
           )}
+          {uploads.map((run) => (
+            <UploadRow key={run.id} run={run} onGone={focusAdd} />
+          ))}
         </ul>
       )}
       <BookLoans bookId={book.id} />
       {dialog === "copy" && <AddCopyDialog book={book} onClose={close} />}
       {dialog === "audiobook" && (
-        <AddAudiobookDialog book={book} onClose={close} />
+        <AddAudiobookDialog
+          book={book}
+          closeFocus={() => addButton.current}
+          onClose={close}
+        />
       )}
     </section>
   );

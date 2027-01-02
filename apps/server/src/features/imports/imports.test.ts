@@ -636,7 +636,8 @@ describe("a long import", () => {
     const send = () =>
       call(`/imports/reading/${body.id}/apply`, "POST", createAll(body.rows));
     const answers = await Promise.all([send(), send()]);
-    expect(answers.map(({ status }) => status)).toEqual([200, 404]);
+    // Either of the two can be the first to arrive.
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 404]);
     expect(db.select().from(book).all()).toHaveLength(2);
   });
 });

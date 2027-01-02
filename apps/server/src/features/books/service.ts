@@ -1,5 +1,5 @@
 import { guessSortKey } from "@hootshelf/core";
-import { and, eq, inArray, max, ne, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, max, ne, or, type SQL, sql } from "drizzle-orm";
 import {
   ApiError,
   sqliteErrorCode,
@@ -23,7 +23,11 @@ import {
   type readingStatuses,
 } from "../../db/schema.ts";
 import { assertGenreExists } from "../genres/service.ts";
-import { assertSeriesExists, findOrCreateSeries } from "../series/service.ts";
+import {
+  assertSeriesExists,
+  findOrCreateSeries,
+  removeEmptySeries,
+} from "../series/service.ts";
 import { deleteCoverFiles } from "./covers.ts";
 import { bookNotFound } from "./find.ts";
 import { withFolded } from "./fold.ts";
@@ -304,6 +308,10 @@ export function updateBook(
       if (Object.values(fields).some((value) => value !== undefined)) {
         tx.update(book).set(fields).where(eq(book.id, id)).run();
       }
+      // Only `editBook` changes a series, and it passes its clock.
+      if (clock && current.seriesId && nextSeriesId !== current.seriesId) {
+        removeEmptySeries(tx, clock, current.seriesId);
+      }
       if (isbns) {
         tx.delete(bookIdentifier).where(eq(bookIdentifier.bookId, id)).run();
         for (const isbn13 of isbns) {
@@ -353,6 +361,7 @@ export function fillNarrators(db: Db, bookId: string, narrators: string[]) {
 export function deleteUnreferencedBook(
   tx: Pick<DbOrTx, "select" | "delete">,
   bookId: string,
+  clock: Clock,
 ) {
   const referenced = (
     table:
@@ -375,8 +384,9 @@ export function deleteUnreferencedBook(
     const deleted = tx
       .delete(book)
       .where(eq(book.id, bookId))
-      .returning({ coverPath: book.coverPath })
+      .returning({ coverPath: book.coverPath, seriesId: book.seriesId })
       .get();
+    removeEmptySeries(tx, clock, deleted?.seriesId ?? null);
     return {
       kept: false as const,
       inLibrary,
@@ -399,10 +409,11 @@ export function deleteUnreferencedBook(
 export async function deleteBookIfUnreferenced(
   db: Db,
   paths: Paths,
+  clock: Clock,
   bookId: string,
 ) {
   const { kept, inLibrary, coverPath } = db.transaction((tx) =>
-    deleteUnreferencedBook(tx, bookId),
+    deleteUnreferencedBook(tx, bookId, clock),
   );
   if (coverPath) await deleteCoverFiles(paths, coverPath);
   return { kept, inLibrary };
@@ -437,17 +448,58 @@ export function setGenre(
         .get();
       if (!found) throw new ApiError(404, "not_found", "Genre not found");
     }
-    const changed = tx
-      .update(book)
-      .set({ genreId: input.genreId })
-      .where(
-        and(
-          inArray(book.id, bookIds),
-          sql`${book.genreId} is not ${input.genreId}`,
-        ),
-      )
-      .returning({ id: book.id })
+    const changing = and(
+      inArray(book.id, bookIds),
+      sql`${book.genreId} is not ${input.genreId}`,
+    );
+    const before = tx
+      .select({ bookId: book.id, genreId: book.genreId })
+      .from(book)
+      .where(changing)
       .all();
-    return { changed: changed.length };
+    tx.update(book).set({ genreId: input.genreId }).where(changing).run();
+    return { changed: before.length, before };
+  });
+}
+
+/**
+ * Takes a change of genre back: each book that still has the genre `from`
+ * gets its former one. One that has it already counts as changed, as in
+ * `moveCopiesBack`. One changed since, gone or whose former genre is gone
+ * stays.
+ */
+export function setGenreBack(
+  db: Db,
+  input: {
+    items: { bookId: string; genreId: string | null }[];
+    from: string | null;
+  },
+) {
+  return db.transaction((tx) => {
+    const genres = new Set<string | null>(
+      tx
+        .select({ id: genre.id })
+        .from(genre)
+        .all()
+        .map(({ id }) => id),
+    ).add(null);
+    let changed = 0;
+    for (const { bookId, genreId } of input.items) {
+      if (!genres.has(genreId)) continue;
+      changed += tx
+        .update(book)
+        .set({ genreId })
+        .where(
+          and(
+            eq(book.id, bookId),
+            or(
+              sql`${book.genreId} is ${input.from}`,
+              sql`${book.genreId} is ${genreId}`,
+            ),
+          ),
+        )
+        .run().changes;
+    }
+    return { changed, skipped: input.items.length - changed };
   });
 }

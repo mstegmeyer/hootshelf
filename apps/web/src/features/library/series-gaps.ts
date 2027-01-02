@@ -62,3 +62,28 @@ export function withSeriesGaps(items: LibraryItem[]): SeriesEntry[] {
   }
   return entries;
 }
+
+/**
+ * What the series's heading says one has: the numbered volumes `of` those up to
+ * the last one where the gaps are known, otherwise just the books.
+ */
+export function seriesTally(
+  items: LibraryItem[],
+  withGaps: boolean,
+): { owned: number; of?: number; read: number } {
+  const isRead = (item: LibraryItem) => item.reading?.status === "read";
+  const all = { owned: items.length, read: items.filter(isRead).length };
+  if (!withGaps) return all;
+
+  const volume = (item: LibraryItem) => item.series?.position ?? 0;
+  const numbered = items.filter(
+    (item) => Number.isInteger(volume(item)) && volume(item) >= 1,
+  );
+  const owned = new Set(numbered.map(volume)).size;
+  const gaps = withSeriesGaps(items).filter(({ kind }) => kind === "gap");
+  const of = owned + gaps.length;
+  const last = Math.max(0, ...items.map((item) => Math.floor(volume(item))));
+  // Too many missing volumes are not listed, so they are not counted either.
+  if (owned === 0 || of !== last) return all;
+  return { owned, of, read: new Set(numbered.filter(isRead).map(volume)).size };
+}

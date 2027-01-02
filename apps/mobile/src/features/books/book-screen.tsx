@@ -215,15 +215,13 @@ function Page({
   const about = (
     <>
       <BookMarks book={book} />
-      <View
+      <WhatOthersThink
+        book={book}
         ref={others}
-        style={styles.part}
         onLayout={({ nativeEvent }) => {
           offsets.current.others = nativeEvent.layout.y;
         }}
-      >
-        <WhatOthersThink book={book} />
-      </View>
+      />
       <NextInSeries book={book} />
       <Details book={book} />
       <RemovedBook book={book} />
@@ -247,6 +245,9 @@ function Page({
               headerLargeTitle: false,
               headerTransparent: true,
               headerTintColor: isPast ? colors.accent : lightColors.white,
+              // iOS draws the way back on glass in its own colour, whatever
+              // the tint: white only on dark glass.
+              headerUserInterfaceStyle: isPast ? undefined : "dark",
               headerStyle: {
                 backgroundColor: isPast ? colors.surface : "transparent",
               },

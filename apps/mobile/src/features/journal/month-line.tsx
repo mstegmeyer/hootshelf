@@ -1,12 +1,12 @@
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import type { Statistics } from "../../data/statistics.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { FormatSymbol } from "../books/format-symbol.tsx";
 import { useAnnounce } from "../shell/announce.tsx";
-import { openBook, rootPath } from "../shell/chosen-book.ts";
+import { CoverLink } from "../shell/cover-link.tsx";
 import { TextButton } from "../shell/form-controls.tsx";
 import type { FinishedRead } from "./year-shelf.tsx";
 import { kindOf, type ReadKind, readsOfMonth } from "./year-shelf-layout.ts";
@@ -150,8 +150,9 @@ function MonthBook({
   const { t } = useTranslation(["statistics", "library"]);
   const { book, format, user } = read;
   return (
-    <Pressable
-      accessibilityRole="button"
+    <CoverLink
+      tab="journal"
+      bookId={book.id}
       accessibilityLabel={[
         book.title,
         format && t(`library:format.${format}`),
@@ -160,26 +161,29 @@ function MonthBook({
         .filter(Boolean)
         .join(", ")}
       hitSlop={4}
-      onPress={() => openBook(rootPath.journal, book.id)}
-      style={({ pressed }) => [
-        pressed && styles.pressed,
-        faded && styles.faded,
-      ]}
+      style={faded && styles.faded}
+      pressedStyle={styles.pressed}
     >
-      <BookCover
-        id={book.id}
-        title={book.title}
-        authors={book.authors}
-        thumbnailUrl={book.thumbnailUrl}
-        size="spine"
-        width={44}
-      />
-      {(format === "ebook" || format === "audiobook") && (
-        <View style={styles.badge}>
-          <FormatSymbol format={format} size={13} color={colors.onInk} />
-        </View>
+      {(source) => (
+        <>
+          {source(
+            <BookCover
+              id={book.id}
+              title={book.title}
+              authors={book.authors}
+              thumbnailUrl={book.thumbnailUrl}
+              size="spine"
+              width={44}
+            />,
+          )}
+          {(format === "ebook" || format === "audiobook") && (
+            <View style={styles.badge}>
+              <FormatSymbol format={format} size={13} color={colors.onInk} />
+            </View>
+          )}
+        </>
       )}
-    </Pressable>
+    </CoverLink>
   );
 }
 

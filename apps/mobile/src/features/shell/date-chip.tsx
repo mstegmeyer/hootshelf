@@ -6,8 +6,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { RefusalCode } from "../../data/queue.ts";
-import type { Colors } from "../../theme.ts";
-import { useColors } from "../../use-colors.ts";
+import { type Colors, calendarTint } from "../../theme.ts";
+import { useColors, useIsDark } from "../../use-colors.ts";
 import { useToday } from "../../use-today.ts";
 import { showActionMenu } from "./action-menu";
 
@@ -25,6 +25,8 @@ export function DateChip({
   disabled = false,
   save,
   onOpenChange,
+  days: offered,
+  atStart = false,
   about,
   colors: given,
 }: {
@@ -38,12 +40,17 @@ export function DateChip({
   save: (day: string | null) => RefusalCode | null | Promise<void>;
   /** Told when the calendar of iOS unfolds and closes; Android has a dialog. */
   onOpenChange?: (isOpen: boolean) => void;
+  /** The days to pick from at once, in place of today and yesterday. */
+  days?: { label: string; day: string }[];
+  /** For a chip at the left of its line, which it keeps with the calendar open. */
+  atStart?: boolean;
   /** What the day is of, for a screen reader where there are several. */
   about?: string;
   /** For a chip on a ground that is not the app's, such as a book's room. */
   colors?: Colors;
 }) {
   const appColors = useColors();
+  const isDark = useIsDark();
   const colors = given ?? appColors;
   const { t, i18n } = useTranslation("common");
   const today = useToday();
@@ -60,6 +67,8 @@ export function DateChip({
     maximumDate: max ? fromIsoDate(max) : undefined,
     onValueChange: (_: unknown, date: Date) => {
       save(toIsoDate(date));
+      // Saved first: whoever hears that it closed has the day by then.
+      if (process.env.EXPO_OS !== "android") show(false);
     },
   };
   const show = (open: boolean) => {
@@ -71,13 +80,13 @@ export function DateChip({
     else show(true);
   };
   const choose = (day: string | null) => {
-    setOpen(false);
     save(day);
+    if (isOpen) show(false);
   };
 
   const press = () => {
     if (isOpen) return show(false);
-    const days = [
+    const days = offered ?? [
       { label: t("dayMenu.today"), day: today },
       { label: t("dayMenu.yesterday"), day: toIsoDate(dayBefore) },
     ];
@@ -104,7 +113,9 @@ export function DateChip({
 
   return (
     // The calendar needs a whole line, also where the chip stands beside others.
-    <View style={[styles.box, isOpen && styles.open]}>
+    <View
+      style={[styles.box, isOpen && styles.open, atStart && styles.atStart]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={about && `${label}, ${about}`}
@@ -125,7 +136,7 @@ export function DateChip({
           display="inline"
           locale={i18n.resolvedLanguage}
           themeVariant={given ? "dark" : undefined}
-          accentColor={given ? "#ffc766" : colors.accent}
+          accentColor={calendarTint(given !== undefined || isDark)}
           style={styles.calendar}
         />
       )}
@@ -136,6 +147,7 @@ export function DateChip({
 const styles = StyleSheet.create({
   box: { alignSelf: "stretch", alignItems: "center", gap: 8 },
   open: { width: "100%" },
+  atStart: { alignItems: "flex-start" },
   chip: {
     minHeight: 44,
     justifyContent: "center",
@@ -146,5 +158,6 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.5 },
   label: { fontSize: 15, lineHeight: 20, fontWeight: "600" },
-  calendar: { alignSelf: "stretch" },
+  // Only as wide as the calendar is, and so in the middle.
+  calendar: { alignSelf: "center" },
 });

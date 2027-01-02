@@ -28,11 +28,10 @@ makes way for **Finish**.
 
 The sleep timer stops the book after 15, 30 or 45 minutes, at the end of the
 chapter, or after any time up to two hours that you set yourself: type the
-minutes or change them by five. In the browser, the running timer shows the time
-left, which you can change in the same way, and turns the timer off. On the
-phone, the button itself counts down, and you can add five minutes or turn it
-off. There the sound also fades out over the last ten seconds, and next to the
-speed you see how long the rest of the book takes.
+minutes or change them by five. While the timer runs, its button counts down,
+and you can add five minutes or turn it off. Next to the speed you see how long
+the rest of the book takes. On the phone, the sound also fades out over the last
+ten seconds.
 
 Your place is kept across the browser and your devices: Play on a device you
 had paused goes on where you last listened, also when that was on another one.
@@ -74,9 +73,9 @@ were" returns you.
 ## Search and read along
 
 When an audiobook has a [transcript](Transcripts.md), the player also has
-**Search in audiobook**, which [finds a line](Transcripts.md#searching-for-a-line)
-and plays from there, and **Transcript**, which
-[shows the text](Transcripts.md#reading-along) while you listen.
+**Transcript**, which [shows the text](Transcripts.md#reading-along) while you
+listen, with a field on top that
+[finds a line](Transcripts.md#searching-for-a-line) and plays from there.
 
 ## In the car
 

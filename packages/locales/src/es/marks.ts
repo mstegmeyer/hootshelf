@@ -19,6 +19,7 @@ export default {
   empty: "Todavía no hay marcadores",
   emptyReading:
     "Toca el icono del marcador mientras lees para guardar una página.",
+  emptyBoth: "Aquí aparecen tus marcadores y subrayados.",
   emptyListening:
     "Toca el icono del marcador mientras escuchas para guardar un momento.",
   failed: "No se pudo guardar el marcador.",

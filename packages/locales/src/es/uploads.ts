@@ -9,6 +9,26 @@ export default {
   incomplete: "La subida no está completa.",
   beyondEnd:
     "El audiolibro es más corto que el tiempo de escucha ya registrado. Primero quita o corrige ese progreso.",
+  waiting: "Esperando para subir",
+  cancelled: "Subida cancelada",
+  again: "Subir de nuevo",
+  retry: "Reintentar",
+  ready: "{{name}} ya está aquí",
+  whichBook: "¿Qué libro es?",
+  openIt: "Abrirlo",
+  replace: {
+    ebook: "¿Sustituir el archivo {{format}} de {{title}}?",
+    audiobook: "¿Sustituir el audiolibro de {{title}}?",
+    keep: "Conservar el anterior",
+  },
+  hasOne: {
+    ebook: "{{title}} ya tiene un archivo {{format}}.",
+    audiobook: "{{title}} ya tiene un audiolibro.",
+  },
+  done: {
+    ebook: "{{title}} ya tiene su libro electrónico",
+    audiobook: "{{title}} ya tiene su audiolibro",
+  },
   ebook: {
     stopped:
       "La subida se interrumpió. Elige de nuevo el mismo archivo para continuar.",

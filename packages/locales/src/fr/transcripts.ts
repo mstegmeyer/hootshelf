@@ -4,8 +4,6 @@ export default {
   add: "Ajouter une transcription",
   manage: "Gérer la transcription",
   title: "Transcription",
-  intro:
-    "Avec une transcription, vous pouvez chercher une phrase dans ce livre audio, écouter à partir de là et suivre le texte pendant l’écoute.",
   format:
     "Envoyez un fichier WebVTT (.vtt), tel que l’écrivent whisper.cpp et la plupart des outils : un pour tout le livre audio, ou un pour chacun de ses fichiers.",
   upload: "Envoyer une transcription",
@@ -45,7 +43,6 @@ export default {
   },
   replaceAudiobook:
     "S’il a une transcription, elle sera aussi supprimée, sauf si les nouveaux fichiers en apportent une.",
-  search: "Rechercher dans le livre audio",
   searchField: "Une phrase dont vous vous souvenez",
   searchLine: "Chercher une phrase",
   searchAll: "Rechercher dans les livres audio",
@@ -64,8 +61,17 @@ export default {
     back: "Revenir à la ligne en cours",
     end: "Transcrit jusqu’ici",
   },
+  pitch:
+    "Cherchez une phrase dans ce livre et lisez en écoutant. L’audio reste chez vous.",
+  options: "Options",
+  haveOne: "Vous avez déjà une transcription ?",
+  uploadIt: "L’importer",
   transcribe: {
-    action: "Transcrire dans ce navigateur",
+    asInBook: "{{language}}, comme dans le livre",
+    goOn: "Continuer",
+    upToShort: "Transcrit jusqu’à {{time}}",
+    chooseFirst: "Choisissez d’abord la langue",
+    action: "Créer une transcription",
     continue: "Continuer ({{done}} sur {{total}} déjà fait)",
     language: "Langue parlée",
     chooseLanguage: "Choisissez une langue",
@@ -89,7 +95,6 @@ export default {
     mobileData: "De préférence pas avec les données mobiles.",
     loadingModel: "Chargement du modèle vocal : {{loaded}} sur {{total}}",
     running: "Transcription en cours",
-    progress: "{{done}} sur {{total}}",
     left: "encore environ {{time}}",
     keepOpen:
       "Gardez cet onglet ouvert et l’ordinateur éveillé. Vous pouvez continuer à utiliser Hootshelf.",
@@ -108,7 +113,7 @@ export default {
       "Créée dans le navigateur le {{date}} avec {{model}} · {{formatted}} ligne",
     made_other:
       "Créée dans le navigateur le {{date}} avec {{model}} · {{formatted}} lignes",
-    again: "Transcrire à nouveau",
+    again: "La refaire",
     startOver: "Recommencer",
     otherDevice:
       "Cette transcription a été commencée avec {{model}}, qui ne fonctionne pas ici. Continuez-la sur un ordinateur ou recommencez ici. Ce qui est déjà fait sera remplacé.",

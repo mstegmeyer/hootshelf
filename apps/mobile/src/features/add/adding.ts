@@ -163,6 +163,22 @@ export function withMade<C extends Looked & { matches: BookMatch[] }>(
   return { ...found, matches: [match, ...others] };
 }
 
+/**
+ * The books a scanned one may be, with those a shelf check still misses first:
+ * `same` are the ones it may stand in for.
+ */
+export function sameFirst<M extends { book: { id: string } }>(
+  choices: M[],
+  matches: M[],
+  missing: string[],
+) {
+  const same = matches.filter(({ book }) => missing.includes(book.id));
+  return {
+    same,
+    choices: [...same, ...choices.filter((match) => !same.includes(match))],
+  };
+}
+
 type Held = Parameters<typeof whereItStands>[0];
 
 /** What the card says of where the household has it, or null. */

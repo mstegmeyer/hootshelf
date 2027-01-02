@@ -59,9 +59,9 @@ export function toOwnership(destination: ToAddDestination): Ownership {
   }
 }
 
-/** "In our library · Living room › Shelf A · Paperback" and the like. */
+/** "It is ours · Living room › Shelf A · Paperback" and the like. */
 export function useDescribeDestination() {
-  const { t } = useTranslation(["scan", "books"]);
+  const { t } = useTranslation(["scan", "books", "add"]);
   const format = useFormat();
   const locations = useLocalData(listLocations);
   const contacts = useLocalData(listContacts);
@@ -70,8 +70,8 @@ export function useDescribeDestination() {
       case "library": {
         const place = locations.find((l) => l.id === destination.locationId);
         return [
-          t("books:add.inLibrary"),
-          place ? formatPath(place.path) : t("books:add.noLocation"),
+          t("add:whose.ours"),
+          place ? formatPath(place.path) : t("add:whose.without"),
           destination.format && t(`books:copies.formats.${destination.format}`),
         ]
           .filter(Boolean)
@@ -88,7 +88,7 @@ export function useDescribeDestination() {
         });
       }
       case "reading-list":
-        return t("books:add.readingList");
+        return t("add:whose.wishlist");
     }
   };
 }

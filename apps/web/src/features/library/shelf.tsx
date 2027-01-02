@@ -25,7 +25,7 @@ import {
 import { cn } from "../../lib/cn";
 import { useToday } from "../../lib/use-today";
 import { Spine } from "../books/spine";
-import { BookLink, type BookSelection } from "./book-views";
+import { BookLink, type BookSelection, shiftHeld } from "./book-views";
 import type { Shelf, ShelfSpine } from "./shelves";
 
 /** What a shelf in sight draws at once, and again near the end of it. */
@@ -393,8 +393,9 @@ function SpineTarget({
   const checked = selection.selected.has(book.id);
   return (
     <label
+      title={name}
       className={cn(
-        "group/book relative flex cursor-pointer has-focus-visible:outline-[2.5px] has-focus-visible:outline-accent has-focus-visible:outline-offset-3",
+        "group/book relative flex cursor-pointer select-none has-focus-visible:outline-[2.5px] has-focus-visible:outline-accent has-focus-visible:outline-offset-3",
         checked &&
           "-translate-y-3 rounded-sm outline-[3px] outline-accent outline-offset-1",
       )}
@@ -404,9 +405,11 @@ function SpineTarget({
         type="checkbox"
         aria-label={name}
         checked={checked}
-        onChange={() => selection.onToggle(book.id)}
-        {...common}
-        className="absolute inset-0 cursor-pointer opacity-0"
+        onChange={(event) => selection.onToggle(book.id, shiftHeld(event))}
+        data-at={at}
+        tabIndex={tabIndex}
+        onFocus={onFocus}
+        className="absolute bottom-1.5 left-1/2 size-4 -translate-x-1/2 cursor-pointer accent-accent"
       />
     </label>
   );

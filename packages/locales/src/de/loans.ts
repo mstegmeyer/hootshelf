@@ -62,10 +62,6 @@ export default {
     undo: "Rückgängig",
   },
   lend: {
-    title: "Dieses Buch verleihen",
-    to: "Verleihen an",
-    copy: "Exemplar",
-    lentOn: "Verliehen am",
     dueOn: "Zurück bis (optional)",
     noDueOn: "Kein Datum",
     removeDueOn: "Datum entfernen",
@@ -73,7 +69,6 @@ export default {
     submit: "Verleihen",
     submitTo: "An {{name}} verleihen",
     copyLent: "Dieses Exemplar ist bereits verliehen.",
-    lentTo: "An {{name}} verliehen",
     titleOf: "{{title}} verleihen",
     placeKept: "Der Platz in {{place}} bleibt frei",
     who: "Wer bekommt es?",
@@ -105,7 +100,6 @@ export default {
     },
   },
   pick: {
-    title: "Buch verleihen",
     search: "Bibliothek durchsuchen",
     placeholder: "Titel, Autor oder ISBN",
     noMatches: "Kein Buch im Regal passt dazu.",

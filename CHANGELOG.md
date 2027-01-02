@@ -17,17 +17,21 @@ Older versions are described on the
 - **People**, in place of Loans: who has which book, one press when it is back, and a page for everyone at home and everyone you lend to.
 - **Shelves** in the phone apps' library: see your books where they stand, drag one to another shelf, and add, rename and move places there.
 - **Library:** all filters are in one place, and the books that stay move instead of the page going empty.
+- **Several books at once:** in the web app, moving them and giving them a genre each take one choice, with Undo.
+- **Lending** in the web app is a face to press and a day to give the book back, with Undo.
 - **Undo** in place of questions: for ten seconds you can bring back what you deleted. Revoking an app password or an API key asks first.
 - **What you want to read** goes into your own order, by dragging.
 - **The page you have reached** is changed by dragging the bar or typing the number.
 - **Settings** are in tabs on one page and save by themselves.
 - **Find** in the phone apps says of a book you already have where it stands. Every way to add a book there uses the same short card, with "Undo".
+- **Scan** one book after the other in the phone apps and put the whole pile on a shelf.
 - **Genres** are changed in their list in the phone apps.
 - **A book's details** are changed in the phone apps right where you read them, one by one, and can be compared with the catalogues.
-- **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest takes.
-- **Transcripts** in the phone apps have a search field on top.
+- **Audiobooks:** the sleep timer offers 45 minutes in place of 60. It counts down on its button, and the speed says how long the rest takes.
+- **Transcripts** have a search field on top, and on the web one button makes one.
 - **The player** in the phone apps has a large cover, its controls under your thumb, and room for the whole transcript.
 - **Phone apps:** four places instead of five tabs: Today, Library, Journal and People. One field, **Find**, finds and adds books.
+- **Finishing a book** in the web app opens one window for your stars, a note, the day and what comes next.
 - **Buttons** show when saving takes a moment. In the web app, you also keep your place when you move through the page with the Tab key.
 - **Deleting** asks less: for ten seconds, "Undo" brings back what you deleted.
 - **Marking a book as returned** takes one press, and "Undo" takes it back. Another day is in the "…" menu.
@@ -35,9 +39,11 @@ Older versions are described on the
 - **Web app:** a button shows when saving takes a moment, and you keep your place when you move through the page with the Tab key.
 - **Web app:** deleting asks less: for ten seconds, "Undo" brings back what you deleted.
 - **Web app:** revoking an app password or an API key asks first, because it stops working at once.
+- **Web app:** an import is sorted into what is ready, what needs your decision and what cannot be read, and starts without waiting for the catalogues.
 - **Web app:** on your own page, drag your wishes into order and see your wishlist as others do.
 - **Web app:** one press marks a book as returned, and "Undo" takes it back. Another day is in the "…" menu.
 - **A loan** in the phone apps is changed on its card: due date and note right there, the rest from the "…" menu.
+- **Web app:** a file you add to a book goes on uploading while you look at other pages.
 - "Not finished yet" keeps your rating and your note: both show again once you finish the book.
 - **Web app:** windows and menus open out of the button you pressed and go back into it.
 - **Phone apps:** new colours in light and dark, round buttons, and calmer cards with rounder corners.
@@ -58,9 +64,11 @@ Older versions are described on the
 - **Finishing a book** in the phone apps is a moment of its own: stars, a note, the day and what comes next. Later you change your entry with the same controls.
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 - "Not finished yet" keeps your rating and your note.
+- A series goes by itself with its last book, and on the web you rename it right in the library.
 - **Highlights and bookmarks** of a book are one list in the phone apps, and a note is written right on its entry.
 - **Web app:** rename genres in their list or add one while choosing it, and sort the book catalogues by dragging, also by touch.
 - **Web app:** connecting a phone, an e-reader or an assistant takes three steps, and the page notices when it worked.
+- **Phone apps:** connect your phone by scanning the code in the web app: the app starts with the camera.
 - **Web app:** adding someone who can sign in takes a name and an e-mail address.
 - **Web app:** the library can show your books as spines on their shelves, and you drag a book to where it stands now.
 
@@ -72,9 +80,9 @@ Older versions are described on the
 
 For ten seconds, "Undo" brings back what you deleted, and one press returns a lent book.
 
-Today, Library, Journal and People, and one field to find and add books. The Journal shows your year as a shelf of finished books, with lists and goals. Drag the books you want to read into your own order, also offline.
+Today, Library, Journal and People, and one field to find and add books, stacks too. The Journal shows your year as a shelf of finished books, with lists and goals. Drag what you want to read into your own order, also offline.
 
-People: lend with a face and a day. The library shows your shelves: move books and set up places there.
+People: lend with a face and a day. The library shows your shelves: move books and add places there.
 
 New colours and player, one settings page. Finished? Add stars and a note.
 
@@ -82,7 +90,7 @@ New colours and player, one settings page. Finished? Add stars and a note.
 
 Zehn Sekunden lang holst du Gelöschtes zurück, ein Tipp meldet ein Buch als zurück.
 
-Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen. Das Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
+Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen, auch stapelweise. Das Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
 
 Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 

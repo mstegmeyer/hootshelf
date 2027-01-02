@@ -20,18 +20,23 @@ from Google Books if you set an API key (see
   [wishlist](Wishlist.md).
 - In the phone app, every book is added on the same short card, whether you
   found it, typed it in or took it from a file; the message afterwards has
-  "Undo". With a stack of books, use the scanner there, or "Add and enter next"
-  in the browser.
+  "Undo".
+- With a stack of books, "Add and enter next" in the browser adds the book and
+  goes straight on to the next one. In the phone app, **Scan a stack** reads one
+  barcode after the other: each book lands on a pile, and one button puts the
+  whole pile on a shelf, adds it as borrowed or puts it on your wishlist. Books
+  you have already are not added again.
 - If the cover is not the one on your shelf, tap the pencil on it, right after
   scanning or later on the book's page. "Choose cover" shows what each catalogue
   has for your ISBN and the covers of other editions, or, without an ISBN, what
   a search by title finds; you can also upload an image, or take a photo in the
   phone app. Nothing else of the book changes.
 - On a phone, share a page or link from a browser or a shop's app to Hootshelf.
-  It looks for the book's ISBN or title there and offers to add the book, to
-  "Want to read" unless you choose otherwise.
-- An unknown ISBN scanned offline waits under "Scans to add" in the phone app
-  until the server can be reached.
+  It looks for the book's ISBN or title there and shows the book's card, to put
+  it on your wishlist unless you choose otherwise. Where a title could mean
+  several books, you pick yours first.
+- Books scanned while the server is out of reach wait on the phone's pile and
+  under "Scans to add" until you add them, one by one or all at once.
 - To add an e-book or audiobook (the latter on the web), choose its file first.
   If the file does not say which book it is, search for it or enter it; it is
   added with the file. See

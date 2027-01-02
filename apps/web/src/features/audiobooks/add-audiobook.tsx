@@ -39,12 +39,15 @@ function audiobook(staged: Staged): StagedAudiobook {
 export function AddAudiobook({
   onStaged,
   onChoose,
+  onFiles,
   onOpenBook,
   children,
 }: {
   onStaged: (staged: StagedAudiobook) => void;
   /** Files or an import entry were picked: the one before is cleared. */
   onChoose?: () => void;
+  /** Takes the chosen files, in place of uploading them here. */
+  onFiles?: (files: File[]) => void;
   onOpenBook?: () => void;
   /**
    * Stands above the import folder's list, which loads late: below it, it
@@ -73,7 +76,8 @@ export function AddAudiobook({
     input.value = "";
     if (files.length === 0) return;
     onChoose?.();
-    upload.mutate(files);
+    if (onFiles) onFiles(files);
+    else upload.mutate(files);
   };
   const busy = stage.isPending || upload.isPending;
   const error = upload.error ?? stage.error;

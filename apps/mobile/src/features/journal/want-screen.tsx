@@ -1,13 +1,7 @@
 import { Stack } from "expo-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { moveWanted } from "../../data/queue.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
@@ -15,10 +9,10 @@ import { openFind } from "../find/open-find.ts";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { useStartReadThrough } from "../reading/start-bar.tsx";
 import { showActionMenu } from "../shell/action-menu";
+import { CoverLink } from "../shell/cover-link.tsx";
 import { TextButton } from "../shell/form-controls.tsx";
 import { pageMargin, readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
-import { openFromPage } from "../shell/open-from-page.ts";
 import { ReorderList, type RowMoves } from "../shell/reorder-list.tsx";
 import { ReorderScroll } from "../shell/reorder-scroll.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
@@ -117,8 +111,10 @@ function WantedRow({
   };
   return (
     <View style={styles.row}>
-      <Pressable
-        accessibilityRole="button"
+      <CoverLink
+        tab="journal"
+        bookId={book.id}
+        fromPage
         accessibilityLabel={[
           book.title,
           authors,
@@ -128,38 +124,48 @@ function WantedRow({
           .filter(Boolean)
           .join(", ")}
         {...moves.accessibility}
-        onPress={() => openFromPage("journal", book.id)}
-        style={({ pressed }) => [styles.book, pressed && styles.pressed]}
+        style={styles.book}
+        pressedStyle={styles.pressed}
       >
-        <BookCover
-          id={book.id}
-          title={book.title}
-          authors={book.authors}
-          thumbnailUrl={book.thumbnailUrl}
-          size="small"
-          width={40}
-        >
-          {waiting && <WaitingMark iconOnly />}
-        </BookCover>
-        <View style={styles.texts}>
-          <Text style={styles.title} numberOfLines={2}>
-            {book.title}
-          </Text>
-          <View style={!placeBelow && styles.about}>
-            {authors !== "" && (
-              <Text style={[styles.text, styles.authors]} numberOfLines={1}>
-                {authors}
-              </Text>
+        {(source) => (
+          <>
+            {source(
+              <BookCover
+                id={book.id}
+                title={book.title}
+                authors={book.authors}
+                thumbnailUrl={book.thumbnailUrl}
+                size="small"
+                width={40}
+              >
+                {waiting && <WaitingMark iconOnly />}
+              </BookCover>,
             )}
-            <Text
-              style={[styles.text, styles.place, !placeBelow && styles.beside]}
-              numberOfLines={placeBelow ? 2 : 1}
-            >
-              {place}
-            </Text>
-          </View>
-        </View>
-      </Pressable>
+            <View style={styles.texts}>
+              <Text style={styles.title} numberOfLines={2}>
+                {book.title}
+              </Text>
+              <View style={!placeBelow && styles.about}>
+                {authors !== "" && (
+                  <Text style={[styles.text, styles.authors]} numberOfLines={1}>
+                    {authors}
+                  </Text>
+                )}
+                <Text
+                  style={[
+                    styles.text,
+                    styles.place,
+                    !placeBelow && styles.beside,
+                  ]}
+                  numberOfLines={placeBelow ? 2 : 1}
+                >
+                  {place}
+                </Text>
+              </View>
+            </View>
+          </>
+        )}
+      </CoverLink>
       <MoreButton
         label={t("reading:want.menu", { title: book.title })}
         onPress={() =>

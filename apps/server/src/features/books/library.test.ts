@@ -200,6 +200,20 @@ describe("books", () => {
     expect(
       items.find((b: { title: string }) => b.title === "Both"),
     ).toMatchObject({ availability: "shelf", lentTo: null, copyCount: 2 });
+    expect(
+      Object.fromEntries(
+        items.map((b: { title: string; hasLentCopy: boolean }) => [
+          b.title,
+          b.hasLentCopy,
+        ]),
+      ),
+    ).toEqual({
+      Both: true,
+      "File only": false,
+      Lent: true,
+      Returned: false,
+      Shelved: false,
+    });
   });
 
   it("counts each filter's values with the other filters applied", async () => {

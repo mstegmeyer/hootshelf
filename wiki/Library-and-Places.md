@@ -61,8 +61,11 @@ choose a book's genre: type its name. A book has one genre or none.
 
 ## Several books at once
 
-In the browser, choose **Select** on the Library page, pick the books, and move
-them to another place, set their genre or remove them from the library.
+In the browser, choose **Select** on the Library page and tick the books; with
+Shift you tick all between two. Then move them to another place, give them a
+genre or remove them from the library. A move and a change of genre can be taken
+back with **Undo** for a moment, removing for ten seconds. A book that is lent
+out stays.
 
 ## In the phone apps
 

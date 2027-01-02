@@ -16,7 +16,7 @@ import {
   takeBack,
 } from "./take-back.ts";
 
-const server: TakeBackServer = {
+export const takeBackServer: TakeBackServer = {
   refresh: () => refresh(),
   remove: (input) => queueChange((db, actor) => removeBooks(db, actor, input)),
   async deleteLoan(id) {
@@ -36,7 +36,8 @@ async function undo(userId: string, added: Added) {
       message: t("remove.stays", { ns: "books", title: added.title }),
     });
   try {
-    if ((await takeBack(localDb, userId, added, server)) === "kept") stays();
+    if ((await takeBack(localDb, userId, added, takeBackServer)) === "kept")
+      stays();
   } catch (error) {
     if (errorCode(error as Error) === "reading_changed") return stays();
     showSnackbar({

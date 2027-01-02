@@ -10,11 +10,8 @@ export default {
     "Einige dieser E-Books liegen in _import im Hörbuchordner. Ab Version 2 wird dort nicht mehr nachgesehen: Kopiere E-Books künftig nach _import im E-Book-Ordner.",
   checkAgain: "Noch einmal nachsehen",
   reading: "Der Importordner wird gelesen …",
-  actionLabel: "Was mit {{title}} geschehen soll",
   actions: {
-    new: "Neues Buch",
     attach: "Zu „{{title}}“",
-    skip: "Überspringen",
   },
   series: "Band {{position}} von {{name}}",
   calibre: "Calibre",
@@ -33,16 +30,10 @@ export default {
     unsure: "Die Kataloge finden das Buch nicht eindeutig.",
     choose: "Buch wählen",
     which: "Welches Buch ist es?",
-    pending_one:
-      "{{count}} neues Buch hat noch keine Angaben aus den Katalogen.",
-    pending_other:
-      "{{count}} neue Bücher haben noch keine Angaben aus den Katalogen.",
-    start: "Angaben holen",
-    running:
-      "Angaben werden aus den Katalogen geholt ({{done}} von {{total}}) …",
-    stop: "Anhalten",
   },
   problems: {
+    edition_unanswered:
+      "Für die gewählte Ausgabe haben die Kataloge nicht geantwortet",
     duplicate_file: "Schon in der Bibliothek",
     format_exists: "Das passende Buch hat schon eine Datei in diesem Format",
     unsupported_file: "Kein EPUB oder PDF",
@@ -55,18 +46,45 @@ export default {
   openBook: "Buch öffnen",
   start_one: "{{count}} Buch importieren",
   start_other: "{{count}} Bücher importieren",
-  nothingChosen: "Nichts zum Importieren ausgewählt",
   progress: "{{done}} von {{count}} importiert",
   stop: "Anhalten",
   stopped:
     "Angehalten. Was nicht importiert wurde, liegt weiter im Importordner.",
-  done_one: "{{count}} Buch importiert.",
-  done_other: "{{count}} Bücher importiert.",
+  groups: {
+    ready_one: "{{formatted}} bereit.",
+    ready_other: "{{formatted}} bereit.",
+    decision_one: "{{formatted}} braucht eine Entscheidung.",
+    decision_other: "{{formatted}} brauchen eine Entscheidung.",
+    problem_one: "{{formatted}} lässt sich nicht lesen.",
+    problem_other: "{{formatted}} lassen sich nicht lesen.",
+    here_one: "{{formatted}} ist schon in der Bibliothek.",
+    here_other: "{{formatted}} sind schon in der Bibliothek.",
+  },
+  nothingToDo: "Nichts zu tun.",
+  yourTurn: "Du bist dran.",
+  showList: "Liste zeigen",
+  hideList: "Liste ausblenden",
+  leaveOut: "Weglassen",
+  putBack: "Wieder dazunehmen",
+  leftOut: "Weggelassen",
+  itsNew: "Es ist ein neues Buch",
+  addTo: "Zum Buch in {{place}} hinzufügen",
+  addToIt: "Zu deinem Buch hinzufügen",
+  lookFor: "Selbst suchen",
+  oneMore: "Eins mehr ist bereit",
+  couldBe: "{{title}} könnte eines davon sein:",
+  hereAlready: "{{title}}: Das Buch hat schon eine Datei in diesem Format.",
+  replaceFile: "Datei auf der Seite von {{title}} ersetzen",
+  lookAtThem: "Ansehen",
+  backToRest: "Zurück zum Rest",
+  importMore_one: "Noch {{count}} importieren",
+  importMore_other: "Noch {{count}} importieren",
+  arrived_one: "{{formatted}} neues Buch in deiner Bibliothek",
+  arrived_other: "{{formatted}} neue Bücher in deiner Bibliothek",
   failed_one:
-    "{{count}} konnte nicht importiert werden und bleibt im Importordner:",
+    "{{count}} ließ sich nicht importieren und bleibt im Importordner.",
   failed_other:
-    "{{count}} konnten nicht importiert werden und bleiben im Importordner:",
-  toLibrary: "Zur Bibliothek",
+    "{{count}} ließen sich nicht importieren und bleiben im Importordner.",
   audiobooks: {
     title: "Hörbücher importieren",
     subtitle:
@@ -82,10 +100,6 @@ export default {
       publishedYear: "Jahr",
       cover: "Cover",
     },
-    pending_one:
-      "{{count}} neuem Buch fehlen Details, die die Kataloge vielleicht kennen.",
-    pending_other:
-      "{{count}} neuen Büchern fehlen Details, die die Kataloge vielleicht kennen.",
     problems: {
       unreadable_file:
         "Eine Datei konnte nicht gelesen werden. Wird sie noch kopiert?",

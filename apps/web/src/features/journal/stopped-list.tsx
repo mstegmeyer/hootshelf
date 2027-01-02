@@ -22,7 +22,7 @@ import { travelTo } from "../books/travelling-cover";
 import { useDropClearing, useIsCleared } from "../reading/clear-status";
 import { awaitMoves } from "../reading/open-moves";
 import { abandonedQuery, refreshReading } from "../reading/queries";
-import { Stars } from "../reading/review";
+import { Stars } from "../reading/stars";
 
 /** Why a book was not started, for a message about it. */
 export function useStartRefusal() {

@@ -7,7 +7,7 @@ import {
   unknownIsbn,
   unreachableIsbn,
 } from "../metadata-stub.ts";
-import { choose, pick } from "../pick.ts";
+import { choose } from "../pick.ts";
 import { toasts } from "../toast.ts";
 
 // The metadata stub answers with recorded catalogue data: 9780140328721 is
@@ -366,11 +366,7 @@ test("a book borrowed from a new person is a loan, not in the library", async ({
   const dialog = await openDialog(page);
   await lookUp(dialog, "9780140328721");
   await borrowedChoice(dialog).check();
-  await dialog.getByRole("button", { name: "New person" }).click();
-  await page
-    .getByRole("combobox", { name: "Find or add a person" })
-    .fill("Lena");
-  await pick(page, "New person “Lena”");
+  await dialog.getByLabel("Find or add a person").fill("Lena");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Your library is empty.")).toBeVisible();

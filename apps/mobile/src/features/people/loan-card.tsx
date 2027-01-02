@@ -27,12 +27,11 @@ import { useLoanRefusal } from "../loans/refusal.ts";
 import { useReturnLoan } from "../loans/return-button.tsx";
 import { ActionButton, ActionReason } from "../shell/action-button.tsx";
 import { useCard } from "../shell/card.ts";
-import { openBook, rootPath } from "../shell/chosen-book.ts";
+import { CoverLink } from "../shell/cover-link.tsx";
 import { RowButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { largeTextScale, ordinaryTextScale } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
-import { openFromPage } from "../shell/open-from-page.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { WaitingMark } from "../sync/waiting-mark.tsx";
 import { takeBackMoreTime, useGivenTime } from "../today/more-time.ts";
@@ -42,12 +41,6 @@ import { type CardBox, keptLoans, useKeptLoans } from "./open-loans.ts";
 
 const avatarSize = 62;
 const coverWidth = 56;
-
-const openFrom: Record<CardBox, (bookId: string) => void> = {
-  people: (id) => openBook(rootPath.people, id),
-  person: (id) => openFromPage("people", id),
-  today: (id) => openBook(rootPath.today, id),
-};
 
 /** What a card says under "Lena has Dune", and after the book is back. */
 function useWords(
@@ -262,106 +255,112 @@ export function LoanCard({
                   onPress={() => openMenu(loan, box, daysLate)}
                 />
               </View>
-              <View style={styles.beside}>
-                {!textBelow && text}
-                {!textBelow && !isLate && !isToday && (
-                  <View pointerEvents={takesPresses} style={styles.button}>
-                    {button}
-                  </View>
-                )}
-              </View>
-              <Pressable
-                accessibilityRole="button"
+              <View style={styles.beside}>{!textBelow && text}</View>
+              <CoverLink
+                tab={box === "today" ? "today" : "people"}
+                bookId={loan.book.id}
+                fromPage={box === "person"}
+                // Only on Today does the cover travel.
+                zoom={box === "today"}
                 accessibilityLabel={loan.book.title}
-                onPress={() => openFrom[box](loan.book.id)}
-                style={({ pressed }) => pressed && styles.pressed}
+                pressedStyle={styles.pressed}
               >
-                <BookCover
-                  id={loan.book.id}
-                  title={loan.book.title}
-                  authors={loan.book.authors}
-                  thumbnailUrl={loan.book.thumbnailUrl}
-                  size="small"
-                  width={coverWidth}
-                />
-              </Pressable>
+                {(source) =>
+                  source(
+                    <BookCover
+                      id={loan.book.id}
+                      title={loan.book.title}
+                      authors={loan.book.authors}
+                      thumbnailUrl={loan.book.thumbnailUrl}
+                      size="small"
+                      width={coverWidth}
+                    />,
+                  )
+                }
+              </CoverLink>
             </View>
             {textBelow && text}
-            {!isBack && (
-              <View
-                pointerEvents={takesPresses}
-                style={[styles.fields, isStacked && styles.fieldsStacked]}
-              >
-                {/* With "Undo" on offer the card says the day itself. */}
-                {given === undefined && <DueChip loan={loan} box={box} />}
-                <LoanNote loan={loan} box={box} />
-              </View>
-            )}
-            {(isLate || textBelow || isToday) && (
-              <View
-                pointerEvents={takesPresses}
-                style={[styles.buttons, isStacked && styles.stacked]}
-              >
-                {given === undefined ? (
-                  button
-                ) : (
+            {/* Given back they keep their room unseen, so that "Undo" stays
+                where the button was pressed. */}
+            <View
+              accessibilityElementsHidden={isBack}
+              importantForAccessibility={
+                isBack ? "no-hide-descendants" : "auto"
+              }
+              pointerEvents={isBack ? "none" : takesPresses}
+              style={[
+                styles.fields,
+                isStacked && styles.fieldsStacked,
+                isBack && styles.unseen,
+              ]}
+            >
+              {/* With "Undo" on offer the card says the day itself. */}
+              {given === undefined && <DueChip loan={loan} box={box} />}
+              <LoanNote loan={loan} box={box} />
+            </View>
+            <View
+              pointerEvents={takesPresses}
+              style={[styles.buttons, isStacked && styles.stacked]}
+            >
+              {given === undefined ? (
+                button
+              ) : (
+                <RowButton
+                  label={t("common:action.undo")}
+                  accessibilityLabel={`${t("common:action.undo")}, ${loan.book.title}`}
+                  onPress={() => {
+                    const refused = takeBackMoreTime(loan);
+                    if (refused) {
+                      const message = refusalMessage(refused);
+                      showSnackbar({ message, tone: "error" });
+                    }
+                  }}
+                />
+              )}
+              {isToday && given === undefined && (
+                <View
+                  accessibilityElementsHidden={isBack}
+                  importantForAccessibility={
+                    isBack ? "no-hide-descendants" : "auto"
+                  }
+                  pointerEvents={isBack ? "none" : "auto"}
+                  style={isBack && styles.unseen}
+                >
                   <RowButton
-                    label={t("common:action.undo")}
-                    accessibilityLabel={`${t("common:action.undo")}, ${loan.book.title}`}
-                    onPress={() => {
-                      const refused = takeBackMoreTime(loan);
-                      if (refused) {
-                        const message = refusalMessage(refused);
-                        showSnackbar({ message, tone: "error" });
-                      }
-                    }}
+                    label={t("today:needs.moreTime")}
+                    accessibilityLabel={`${t("today:needs.moreTime")}, ${loan.book.title}`}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/more-time",
+                        params: { loanId: loan.id },
+                      })
+                    }
                   />
-                )}
-                {isToday && given === undefined && (
-                  <View
-                    accessibilityElementsHidden={isBack}
-                    importantForAccessibility={
-                      isBack ? "no-hide-descendants" : "auto"
-                    }
-                    pointerEvents={isBack ? "none" : "auto"}
-                    style={isBack && styles.unseen}
-                  >
-                    <RowButton
-                      label={t("today:needs.moreTime")}
-                      accessibilityLabel={`${t("today:needs.moreTime")}, ${loan.book.title}`}
-                      onPress={() =>
-                        router.push({
-                          pathname: "/more-time",
-                          params: { loanId: loan.id },
-                        })
-                      }
-                    />
-                  </View>
-                )}
-                {!isToday && isLate && isLent && (
-                  // Unseen it keeps its room, so that the button beside it stays
-                  // as wide.
-                  <View
-                    accessibilityElementsHidden={isBack}
-                    importantForAccessibility={
-                      isBack ? "no-hide-descendants" : "auto"
-                    }
-                    pointerEvents={isBack ? "none" : "auto"}
-                    style={[half, isBack && styles.unseen]}
-                  >
-                    <RowButton
-                      label={t("phone-people:card.remind", {
-                        name: loan.contact.name,
-                      })}
-                      accessibilityLabel={`${t("phone-people:card.remind", {
-                        name: loan.contact.name,
-                      })}, ${loan.book.title}`}
-                      onPress={() => remind(loan)}
-                    />
-                  </View>
-                )}
-              </View>
-            )}
+                </View>
+              )}
+              {!isToday && isLate && isLent && (
+                // Unseen it keeps its room, so that the button beside it stays
+                // as wide.
+                <View
+                  accessibilityElementsHidden={isBack}
+                  importantForAccessibility={
+                    isBack ? "no-hide-descendants" : "auto"
+                  }
+                  pointerEvents={isBack ? "none" : "auto"}
+                  style={[half, isBack && styles.unseen]}
+                >
+                  <RowButton
+                    label={t("phone-people:card.remind", {
+                      name: loan.contact.name,
+                    })}
+                    accessibilityLabel={`${t("phone-people:card.remind", {
+                      name: loan.contact.name,
+                    })}, ${loan.book.title}`}
+                    onPress={() => remind(loan)}
+                  />
+                </View>
+              )}
+            </View>
             {!isBack && open !== null && open !== "note" && (
               <View
                 pointerEvents={takesPresses}
@@ -407,7 +406,6 @@ const themedStyles = themed((colors) =>
     },
     line: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
     late: { fontWeight: "600", color: colors.danger },
-    button: { alignItems: "flex-start" },
     buttons: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     half: { flexGrow: 1, flexBasis: 130, minWidth: 130 },
     stacked: { flexDirection: "column", flexWrap: "nowrap" },

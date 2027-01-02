@@ -269,3 +269,12 @@ it("the phone's own texts say place, not location", () => {
     expect(JSON.stringify(Object.values(english[ns]))).not.toContain("ocation");
   }
 });
+
+it.each(Object.keys(resources) as (keyof typeof resources)[])(
+  "%s asks about several books in the plural",
+  (language) => {
+    const { whose } = resources[language].add;
+    expect(whose.is_other).not.toBe(whose.is_one);
+    expect(whose.where_other).not.toBe(whose.where_one);
+  },
+);

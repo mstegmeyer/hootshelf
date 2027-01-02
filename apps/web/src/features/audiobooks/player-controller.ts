@@ -1,4 +1,5 @@
 import {
+  addSleep,
   type Timeline as CoreTimeline,
   chapterAt,
   markLeadMs,
@@ -48,6 +49,8 @@ export type PlayerState = {
   failed: boolean;
   /** The sleep timer that will pause the audio, if one runs. */
   sleep: SleepTimer;
+  /** The milliseconds a timer by the clock was set to, which its ring runs down. */
+  sleepSpan: number;
   /** Where the person was before a jump to a bookmark, until the next move. */
   backTo: number | null;
   /** How often the person has moved to another place. */
@@ -124,6 +127,7 @@ export function createPlayer({
     rate: settings.get().rate,
     failed: false,
     sleep: null,
+    sleepSpan: 0,
     backTo: null,
     moves: 0,
   });
@@ -442,25 +446,28 @@ export function createPlayer({
     return flushed;
   };
 
-  /** `autoplay: false` opens it paused, as when it comes back after a reload. */
+  /**
+   * `autoplay: false` opens it paused, as when it comes back after a reload.
+   * False when something else was opened or closed before this one was there.
+   */
   const open = async (
     book: PlayerBook,
     fileId: string,
     options?: { autoplay?: boolean },
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     const seq = ++openSeq;
     const autoplay = options?.autoplay !== false;
     const before = state.get();
     if (before.loaded?.fileId === fileId) {
       if (autoplay && !before.isPlaying) play();
-      return;
+      return true;
     }
     const [detail, position, reading] = await Promise.all([
       calls.audiobook(fileId),
       calls.place(fileId),
       calls.reading(book.id),
     ]);
-    if (openSeq !== seq) return;
+    if (openSeq !== seq) return false;
     const line: Timeline = {
       duration: detail.duration,
       tracks: detail.tracks,
@@ -493,6 +500,7 @@ export function createPlayer({
     const { index, offset } = trackAt(line, from);
     goTo(index, offset, autoplay);
     setPlaying(autoplay);
+    return true;
   };
 
   /** Opens the audiobook if it is not open and plays from `leadMs` before `at`. */
@@ -537,8 +545,8 @@ export function createPlayer({
     }
   };
 
-  const followRate = () => {
-    const { rate } = settings.get();
+  /** Plays at a speed without keeping it, as while a slider is dragged. */
+  const previewRate = (rate: number) => {
     if (rate === state.get().rate) return;
     update({ rate });
     applyRate();
@@ -546,10 +554,20 @@ export function createPlayer({
     if (loaded) showPosition(loaded.line.duration, time.get(), rate);
   };
 
+  const followRate = () => previewRate(settings.get().rate);
+
   const setSleep = (choice: SleepChoice) => {
     const { loaded } = state.get();
     if (!loaded) return;
+    update({ sleepSpan: typeof choice === "number" ? choice * 60_000 : 0 });
     setSleepTimer(sleepFor(choice, now(), loaded.line, time.get()));
+  };
+
+  const addSleepMinutes = (minutes: number) => {
+    const { sleep, sleepSpan } = state.get();
+    if (sleep?.kind !== "time") return;
+    update({ sleepSpan: sleepSpan + minutes * 60_000 });
+    setSleepTimer(addSleep(sleep, minutes, now()));
   };
 
   /** Pauses when the timer has run out; whether it did. */
@@ -683,6 +701,8 @@ export function createPlayer({
     jumpToChapter: (index: number) =>
       seek(state.get().loaded?.line.chapters[index]?.start ?? 0),
     setSleep,
+    addSleepMinutes,
+    previewRate,
   };
 }
 

@@ -107,11 +107,11 @@ export default {
     messageUnsent_other:
       "Dadurch werden die Bibliothek und die geladenen E-Books von diesem Gerät entfernt, zusammen mit {{count}} Änderungen, die noch nicht gesendet wurden. Sie gehen verloren.",
     messageToAdd_one:
-      "Dadurch werden die Bibliothek und die geladenen E-Books von diesem Gerät entfernt, zusammen mit {{count}} Buch auf der Liste „Hinzuzufügen“. Es geht verloren.",
+      "Dadurch werden die Bibliothek und die geladenen E-Books von diesem Gerät entfernt, zusammen mit {{count}} Buch auf der Liste „Scans zum Hinzufügen“. Es geht verloren.",
     messageToAdd_other:
-      "Dadurch werden die Bibliothek und die geladenen E-Books von diesem Gerät entfernt, zusammen mit {{count}} Büchern auf der Liste „Hinzuzufügen“. Sie gehen verloren.",
+      "Dadurch werden die Bibliothek und die geladenen E-Books von diesem Gerät entfernt, zusammen mit {{count}} Büchern auf der Liste „Scans zum Hinzufügen“. Sie gehen verloren.",
     messageUnsentAndToAdd:
-      "Dadurch werden die Bibliothek und die geladenen E-Books von diesem Gerät entfernt, zusammen mit Änderungen, die noch nicht gesendet wurden ({{changes}}), und Büchern auf der Liste „Hinzuzufügen“ ({{toAdd}}). Sie gehen verloren.",
+      "Dadurch werden die Bibliothek und die geladenen E-Books von diesem Gerät entfernt, zusammen mit Änderungen, die noch nicht gesendet wurden ({{changes}}), und Büchern auf der Liste „Scans zum Hinzufügen“ ({{toAdd}}). Sie gehen verloren.",
     checks_one: "Die offene Prüfung wird ebenfalls gelöscht.",
     checks_other: "Die offenen Prüfungen werden ebenfalls gelöscht.",
   },

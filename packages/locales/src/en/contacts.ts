@@ -22,11 +22,7 @@ const contacts = {
   picker: {
     find: "Find or add a person",
     someoneElse: "Someone else…",
-    add: "New person “{{name}}”",
-    recent: "Latest loans",
-    everyone: "Everyone",
     label: "Person",
-    newPerson: "New person",
   },
 };
 

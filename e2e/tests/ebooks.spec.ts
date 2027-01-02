@@ -224,12 +224,172 @@ test("attaching a PDF to a book on its page", async ({ page }) => {
   await rowAction(page, section, "Upload a new version");
   await (await again).setFiles(pdf("second"));
   const replace = page.getByRole("dialog", {
-    name: "This book already has a PDF file",
+    name: "Replace the PDF file of Middlemarch?",
   });
-  await replace.getByRole("button", { name: "Replace the file" }).click();
+  await replace.getByRole("button", { name: "Replace" }).click();
   await expect(replace).toBeHidden();
   await expect(section).toHaveCount(1);
   await expect(toasts(page)).toContainText("Replaced the PDF file");
+});
+
+/** Holds the pieces of uploads back until it is released. */
+async function holdPieces(page: Page) {
+  const arrive = Promise.withResolvers<void>();
+  await page.route(/\/uploads\/[^/]+\/files/, async (route) => {
+    await arrive.promise;
+    await route.continue();
+  });
+  return () => arrive.resolve();
+}
+
+async function chooseEbook(page: Page, file: ReturnType<typeof epub>) {
+  const choosing = page.waitForEvent("filechooser");
+  await addToBook(page, "Add e-book");
+  await (await choosing).setFiles(file);
+}
+
+test("an upload goes on while other pages are open", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const release = await holdPieces(page);
+  await page.goto(`/books/${book.id}`);
+  await chooseEbook(page, pdf());
+  const row = bookContents(page).getByRole("progressbar", { name: "book.pdf" });
+  await expect(row).toBeVisible();
+
+  await page.getByRole("link", { name: "Library" }).first().click();
+  await expect(page).toHaveURL(/\/library/);
+  await expect(page.getByRole("button", { name: /^Uploading/ })).toBeVisible();
+  await page.goBack();
+  await expect(row).toBeVisible();
+
+  release();
+  await expect(contentsRow(page, "E-book · PDF")).toBeVisible();
+  await expect(row).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: /^Dune has its e-book/ }),
+  ).toBeVisible();
+});
+
+test("a cancelled upload goes, and can be started again", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const release = await holdPieces(page);
+  await page.goto(`/books/${book.id}`);
+  await chooseEbook(page, pdf());
+  const row = bookContents(page).getByRole("progressbar");
+  // By keyboard: WebKit gives a clicked button no focus to pass on.
+  await bookContents(page)
+    .getByRole("button", { name: "Cancel" })
+    .press("Enter");
+  await expect(row).toBeHidden();
+  await expect(
+    bookContents(page).getByRole("button", { name: "Add", exact: true }),
+  ).toBeFocused();
+  await expect(toasts(page)).toContainText("Upload cancelled");
+
+  await toasts(page).getByRole("button", { name: "Upload again" }).click();
+  await expect(row).toBeVisible();
+  release();
+  await expect(contentsRow(page, "E-book · PDF")).toBeVisible();
+});
+
+test("a book that got such a file meanwhile asks before it is replaced", async ({
+  page,
+  ebookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const release = await holdPieces(page);
+  await page.goto(`/books/${book.id}`);
+  await chooseEbook(page, pdf("mine"));
+  await expect(bookContents(page).getByRole("progressbar")).toBeVisible();
+  const { files } = await addFile(page, book.id, pdf("theirs"));
+  release();
+
+  await expect(
+    bookContents(page).getByText("Dune has a PDF file by now."),
+  ).toBeVisible();
+  const stored = () => readFile(join(ebookDir, files[0]?.path ?? ""), "latin1");
+  expect(await stored()).toContain("theirs");
+  await expect(
+    page.getByRole("button", {
+      name: /^Upload stopped.*Dune has a PDF file by now/,
+    }),
+  ).toBeVisible();
+  await expect(bookContents(page).getByRole("alert")).toHaveCount(0);
+  await bookContents(page)
+    .getByRole("button", { name: "Replace" })
+    .press("Enter");
+  await expect(toasts(page)).toContainText("Replaced the PDF file");
+  await expect(bookContents(page).getByRole("progressbar")).toBeHidden();
+  await expect(
+    bookContents(page).getByRole("button", { name: "Add", exact: true }),
+  ).toBeFocused();
+  expect(await stored()).toContain("mine");
+});
+
+/** Refuses the first piece of an upload, as the server would. */
+async function refusePiece(page: Page, status: number, code: string) {
+  await page.route(
+    /\/uploads\/[^/]+\/files/,
+    (route) =>
+      route.fulfill({ status, json: { error: { code, message: code } } }),
+    { times: 1 },
+  );
+}
+
+test("the focus stays in the row of an upload that is tried again", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const release = await holdPieces(page);
+  await refusePiece(page, 503, "storage_unavailable");
+  await page.goto(`/books/${book.id}`);
+  await chooseEbook(page, pdf());
+  await bookContents(page)
+    .getByRole("button", { name: "Try again" })
+    .press("Enter");
+  await expect(
+    bookContents(page).getByRole("button", { name: "Cancel" }),
+  ).toBeFocused();
+  release();
+  await expect(contentsRow(page, "E-book · PDF")).toBeVisible();
+  await expect(
+    bookContents(page).getByRole("button", { name: "Add", exact: true }),
+  ).toBeFocused();
+});
+
+test("a file another book has leads to it, and is only put away", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const other = await createBook(page, { title: "Emma", copy: {} });
+  await addFile(page, other.id, pdf("same"));
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await chooseEbook(page, pdf("same"));
+
+  const contents = bookContents(page);
+  await expect(
+    contents.getByRole("link", { name: "Open that book" }),
+  ).toHaveAttribute("href", `/books/${other.id}`);
+  await expect(contents.getByRole("button", { name: "Try again" })).toHaveCount(
+    0,
+  );
+  await contents.getByRole("button", { name: "Dismiss" }).click();
+  await expect(contents.getByText("already in the library")).toBeHidden();
+  await expect(toasts(page).getByText("Upload cancelled")).toHaveCount(0);
+});
+
+test("an upload of an ended session leads to signing in", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await refusePiece(page, 401, "unauthorized");
+  await page.goto(`/books/${book.id}`);
+  await chooseEbook(page, pdf());
+  await expect(page).toHaveURL(/\/login/);
 });
 
 test("an EPUB with the ISBN of a wishlist book moves it into the library", async ({

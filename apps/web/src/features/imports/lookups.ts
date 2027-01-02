@@ -248,16 +248,17 @@ const maxUnreached = 3;
 
 /**
  * Fetches one after another, as the catalogues refuse many requests at once.
- * `fetchOne` tells whether they answered.
+ * `fetchOne` tells whether they answered. Returns whether it gave up.
  */
 export async function fetchEach<T>(
-  items: readonly T[],
+  items: Iterable<T>,
   fetchOne: (item: T) => Promise<boolean>,
   stopped: () => boolean,
 ) {
   let unreached = 0;
   for (const item of items) {
-    if (stopped() || unreached === maxUnreached) return;
+    if (stopped() || unreached === maxUnreached) break;
     unreached = (await fetchOne(item)) ? 0 : unreached + 1;
   }
+  return unreached === maxUnreached;
 }

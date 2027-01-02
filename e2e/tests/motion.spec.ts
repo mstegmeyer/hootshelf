@@ -503,13 +503,16 @@ test("a window leaves with what it showed last", async ({ page }) => {
   await createBook(page, { title: "Stoner", copy: {} });
   await page.goto("/loans");
   await page.getByRole("button", { name: "Lend a book" }).click();
-  const window = page.getByRole("dialog", { name: "Lend a book" });
+  const window = page.getByRole("dialog", { name: "Which book?" });
   await window.getByRole("searchbox").fill("Stoner");
   await window.getByRole("button", { name: /Stoner/ }).click();
-  await expect(window.getByLabel("Note (optional)")).toBeVisible();
+  const chosen = page.getByRole("dialog", { name: "Lend Stoner" });
+  await expect(
+    chosen.getByRole("button", { name: "Add a note" }),
+  ).toBeVisible();
   const leaving = await holdLeaving(page);
   await page.keyboard.press("Escape");
-  await expect(leaving.last()).toContainText("Note (optional)");
+  await expect(leaving.last()).toContainText("Add a note");
 });
 
 test("the question before input is lost leaves together with its window", async ({

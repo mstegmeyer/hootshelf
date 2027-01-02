@@ -15,6 +15,7 @@ import {
   takeAsSame,
   toggleRow,
   undoMoves,
+  unscannedBooks,
 } from "./shelf-check.ts";
 import { sync } from "./sync.ts";
 import { addCover, ok, pullInto } from "./test/fixture.ts";
@@ -234,6 +235,17 @@ describe("a row", () => {
     expect(rowsOf(h, room)["Jane Eyre"]).toBeUndefined();
     toggleRow(h.db, room, eyre);
     expect(rowsOf(h, room)["Jane Eyre"]).toBe("here");
+  });
+
+  test("still missed is known with where it was recorded", async () => {
+    const { h, room, emma } = await withShelf();
+    startCheck(h.db, { locationId: room, inside: true }, 1);
+    const missed = unscannedBooks(h.db, room);
+    expect(missed.find(({ bookId }) => bookId === emma.id)).toEqual({
+      bookId: emma.id,
+      locationId: h.db.select().from(copy).where(eq(copy.id, emma.copyId)).get()
+        ?.locationId,
+    });
   });
 
   test("of an unknown ISBN becomes the book the person names", async () => {

@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { CircleAlert } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,7 +22,7 @@ export function ActivityPill({ variant }: { variant: "rail" | "bar" }) {
   const all = useActivities();
   const shown = all.find(({ state }) => state !== "running") ?? all[0];
   if (!shown) return null;
-  const { id, kind, title, share, state, reason, open } = shown;
+  const { id, title, covers, share, state, stays, reason, open } = shown;
   const more = all.reduce((sum, { waiting }) => sum + waiting, all.length - 1);
   const percent =
     state === "running" && share !== null && format.percent(share);
@@ -38,7 +39,7 @@ export function ActivityPill({ variant }: { variant: "rail" | "bar" }) {
           variant === "bar" && "flex-row flex-wrap items-baseline gap-x-2",
         )}
       >
-        <span className="max-w-full shrink-0">{t(`${state}.${kind}`)}</span>
+        <span className="max-w-full shrink-0">{wordsOf(shown, t)}</span>
         <small
           className={cn(
             "flex min-w-0 font-medium text-[13px] opacity-86",
@@ -63,6 +64,18 @@ export function ActivityPill({ variant }: { variant: "rail" | "bar" }) {
           </small>
         )}
       </span>
+      {covers && covers.length > 0 && (
+        <span aria-hidden className="flex shrink-0 -space-x-2">
+          {covers.map((url) => (
+            <img
+              key={url}
+              src={url}
+              alt=""
+              className="h-7 w-5 rounded-[2px] object-cover"
+            />
+          ))}
+        </span>
+      )}
       {more > 0 && (
         <span className="shrink-0 tabular-nums">
           <span aria-hidden>+{format.number(more)}</span>
@@ -79,7 +92,7 @@ export function ActivityPill({ variant }: { variant: "rail" | "bar" }) {
       type="button"
       onClick={() => {
         open();
-        if (state !== "running") activities.remove(id);
+        if (state !== "running" && !stays) activities.remove(id);
       }}
       className={cn(
         className,
@@ -91,6 +104,9 @@ export function ActivityPill({ variant }: { variant: "rail" | "bar" }) {
     </button>
   );
 }
+
+const wordsOf = ({ kind, state, text }: Activity, t: TFunction<"activity">) =>
+  text && state !== "failed" ? text[state] : t(`${state}.${kind}`);
 
 function ActivityRing({ state, share }: Pick<Activity, "state" | "share">) {
   if (state === "failed") {
@@ -141,13 +157,17 @@ export function ActivityAnnouncer() {
   const { announce } = useHeldDeletions();
   const said = useRef(new Map<string, Activity["state"]>());
   useEffect(() => {
-    const news = all.filter(({ id, state }) => said.current.get(id) !== state);
+    const news = all.filter(
+      ({ id, state, quiet }) => !quiet && said.current.get(id) !== state,
+    );
     said.current = new Map(all.map(({ id, state }) => [id, state]));
     if (news.length === 0) return;
     announce(
       news
-        .map(({ kind, state, title, reason }) =>
-          [t(`${state}.${kind}`), title, reason].filter(Boolean).join(", "),
+        .map((activity) =>
+          [wordsOf(activity, t), activity.title, activity.reason]
+            .filter(Boolean)
+            .join(", "),
         )
         .join(". "),
     );

@@ -5,11 +5,19 @@ export type Activity = {
   id: string;
   kind: "transcript" | "import" | "upload";
   title: string;
+  /** What arrived, once it has ended. */
+  covers?: string[];
   /** From 0 to 1, or null while nobody knows. */
   share: number | null;
   /** How many more wait for it to end. */
   waiting: number;
   state: "running" | "done" | "failed";
+  /** Says it in words of its own, in place of the kind's. */
+  text?: { running: string; done: string };
+  /** Stays when it is done, until what it asks for has happened. */
+  stays?: boolean;
+  /** Its end is said otherwise, and is not read out a second time. */
+  quiet?: boolean;
   /** Why it failed. */
   reason?: string;
   /** Leads to it. */
@@ -43,7 +51,8 @@ export function createActivities() {
     set(activity: Activity) {
       const { id, state } = activity;
       forgetTimer(id);
-      if (state === "done") timers.set(id, setTimeout(remove, doneForMs, id));
+      if (state === "done" && !activity.stays)
+        timers.set(id, setTimeout(remove, doneForMs, id));
       change(
         all.some((other) => other.id === id)
           ? all.map((other) => (other.id === id ? activity : other))

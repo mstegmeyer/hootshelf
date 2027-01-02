@@ -66,7 +66,7 @@ export function NoteField({
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     field: {
-      alignSelf: "stretch",
+      width: "100%",
       minHeight: 44,
       maxHeight: 120,
       paddingHorizontal: 14,

@@ -315,7 +315,7 @@ export default {
   head: {
     status: "Status: {{status}}",
     stands: "Steht in {{place}}. Verschiebt das Buch.",
-    standsNowhere: "Ohne Platz. Verschiebt das Buch.",
+    standsNowhere: "Ohne Ort. Verschiebt das Buch.",
     has: "{{name}} hat es",
     lentBy: "Geliehen von {{name}}",
     nextIn: "Weiter in {{series}}",
@@ -325,9 +325,9 @@ export default {
     stars: "{{name}}, {{rating}} von 5 Sternen",
     moveTitle: "Wo steht es?",
     moved: "Nach {{place}} verschoben",
-    movedNone: "Jetzt ohne Platz",
+    movedNone: "Jetzt ohne Ort",
     placeGone:
-      "Diesen Platz gibt es nicht mehr. Das Buch bleibt hier: {{place}}.",
+      "Diesen Ort gibt es nicht mehr. Das Buch bleibt hier: {{place}}.",
     oldPlaceGone: "{{place}} gibt es nicht mehr, das Buch bleibt, wo es ist.",
   },
   house: {

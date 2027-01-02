@@ -16,7 +16,7 @@ import {
   householdActivityQuery,
   householdCurrentQuery,
 } from "./queries";
-import { Stars } from "./review";
+import { Stars } from "./stars";
 
 const sectionTitle =
   "font-serif text-section max-md:font-semibold max-md:font-sans max-md:text-ink-muted max-md:text-xs max-md:uppercase max-md:leading-[18px] max-md:tracking-[0.06em]";

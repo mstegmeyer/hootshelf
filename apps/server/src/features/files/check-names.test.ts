@@ -581,7 +581,7 @@ describe("bringing all books in line", () => {
       .all()
       .findLast((row) => !row.path.includes("Saga"))?.bookId;
     expect(ids).toContain(waiting);
-    await removeBooks(app.db, app.paths, [waiting as string]);
+    await removeBooks(app.db, app.paths, app.clock, [waiting as string]);
     await nameCheckSettled(app.db);
 
     expect(nameCheckStatus(app.db)).toEqual({ moving: null, notMoved: 0 });

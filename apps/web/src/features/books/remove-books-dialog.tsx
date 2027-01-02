@@ -31,11 +31,14 @@ export function RemoveBooksDialog({
   open,
   onOpenChange,
   books,
+  note,
   onRemoved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   books: Removable[];
+  /** Follows what the message says once they are gone. */
+  note?: string;
   /** Runs once the books are gone, before the queries are refreshed. */
   onRemoved: () => void | Promise<void>;
 }) {
@@ -63,6 +66,7 @@ export function RemoveBooksDialog({
       const message = [
         removed > 0 && t("remove.done", { count: removed }),
         texts.staying(staying),
+        note,
       ].filter(Boolean);
       toast({ message: message.join(" ") });
       await invalidate(queryClient, "booksRemoved");

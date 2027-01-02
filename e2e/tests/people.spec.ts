@@ -155,11 +155,12 @@ test("a due date is set when lending and changed or removed later", async ({
   await createBook(page, { title: "Dune", copy: {} });
   await page.goto("/people");
   await button(page, "Lend a book").click();
-  const dialog = page.getByRole("dialog", { name: "Lend a book" });
+  const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Search the library").fill("Dune");
   await dialog.getByRole("button", { name: /Dune/ }).click();
   await button(dialog, "Lena K.").click();
-  await dialog.getByLabel("Back by (optional)").fill("2026-12-29");
+  await button(dialog, "Pick a day").click();
+  await dialog.getByLabel("Back by").fill("2026-12-29");
   await button(dialog, "Lend to Lena K.").click();
   await expect(dialog).toBeHidden();
   const lenas = block(page, "Lena K.");
@@ -253,14 +254,13 @@ test("lending a book from the People page", async ({ page }) => {
   await expect(others.getByRole("link")).toHaveText(["Tobias"]);
 
   await button(page, "Lend a book").click();
-  const dialog = page.getByRole("dialog", { name: "Lend a book" });
+  const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Search the library").fill("i");
   const result = dialog.getByRole("button", { name: /Invisible Cities/ });
   await expect(result).toBeVisible();
   await expect(dialog.getByRole("button", { name: /Stoner/ })).toHaveCount(0);
   await result.click();
   await button(dialog, "Tobias").click();
-  await dialog.getByLabel("Lent on").fill("2026-11-02");
   await button(dialog, "Lend to Tobias").click();
   await expect(dialog).toBeHidden();
   await expect(
@@ -374,11 +374,12 @@ test("the people stay in their order when somebody's late book comes back", asyn
 
   // Somebody new comes where they belong, and nobody else moves.
   await button(page, "Lend a book").click();
-  const dialog = page.getByRole("dialog", { name: "Lend a book" });
+  const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Search the library").fill("Momo");
   await dialog.getByRole("button", { name: /Momo/ }).click();
   await button(dialog, "Someone else…").click();
-  await page.getByRole("option", { name: "Tobias" }).click();
+  await dialog.getByLabel("Find or add a person").fill("Tob");
+  await button(dialog, "Tobias").first().click();
   await button(dialog, "Lend to Tobias").click();
   await expect(dialog).toBeHidden();
   await expect(namesAway(page)).toHaveText([
@@ -1213,7 +1214,7 @@ test("returned loans are on the person's page, in one list and on the book's pag
   await button(page, "Load more").click();
   await expect(rows).toHaveCount(45);
   await button(page, "Lend Lena a book").click();
-  const dialog = page.getByRole("dialog", { name: "Lend a book" });
+  const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Search the library").fill("Dune");
   await dialog.getByRole("button", { name: /Dune/ }).click();
   await expect(button(dialog, "Lend to Lena")).toBeVisible();

@@ -62,10 +62,6 @@ export default {
     undo: "Deshacer",
   },
   lend: {
-    title: "Prestar este libro",
-    to: "Prestar a",
-    copy: "Ejemplar",
-    lentOn: "Prestado el",
     dueOn: "Fecha límite (opcional)",
     noDueOn: "Sin fecha",
     removeDueOn: "Quitar fecha",
@@ -73,7 +69,6 @@ export default {
     submit: "Prestar",
     submitTo: "Prestar a {{name}}",
     copyLent: "Este ejemplar ya está prestado.",
-    lentTo: "Prestado a {{name}}",
     titleOf: "Prestar {{title}}",
     placeKept: "Se le guarda el sitio en {{place}}",
     who: "¿Quién se lo lleva?",
@@ -104,7 +99,6 @@ export default {
     },
   },
   pick: {
-    title: "Prestar un libro",
     search: "Buscar en la biblioteca",
     placeholder: "Título, autor o ISBN",
     noMatches: "Ningún libro disponible coincide.",

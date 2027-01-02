@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { markList } from "./mark-list.ts";
+import { markList, startingWho } from "./mark-list.ts";
 
 const own = (id: string, progression: number, chapter: string, more = {}) => ({
   id,
@@ -79,4 +79,10 @@ describe("markList", () => {
     });
     expect(list.at(-1)).toMatchObject({ earlier: true, entry: { id: "old" } });
   });
+});
+
+it("starts with your own marks, and with those of others without any", () => {
+  const ben = [{ id: "ben" }];
+  expect(startingWho(2, ben)).toEqual(["me"]);
+  expect(startingWho(0, ben)).toEqual(["ben"]);
 });

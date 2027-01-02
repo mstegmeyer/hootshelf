@@ -4,8 +4,6 @@ export default {
   add: "Transcript toevoegen",
   manage: "Transcript beheren",
   title: "Transcript",
-  intro:
-    "Met een transcript kun je in dit luisterboek een zin zoeken, vanaf daar luisteren en meelezen tijdens het luisteren.",
   format:
     "Upload een WebVTT-bestand (.vtt), zoals whisper.cpp en de meeste programma’s het maken: één voor het hele luisterboek, of één voor elk bestand ervan.",
   upload: "Transcript uploaden",
@@ -45,7 +43,6 @@ export default {
   },
   replaceAudiobook:
     "Als er een transcript is, wordt dat ook verwijderd, tenzij de nieuwe bestanden er een meebrengen.",
-  search: "In luisterboek zoeken",
   searchField: "Een zin die je nog weet",
   searchLine: "Zoek een zin",
   searchAll: "In luisterboeken zoeken",
@@ -64,8 +61,16 @@ export default {
     back: "Terug naar de huidige regel",
     end: "Tot hier getranscribeerd",
   },
+  pitch: "Zoek een regel in dit boek en lees mee. De audio blijft thuis.",
+  options: "Opties",
+  haveOne: "Heb je al een transcript?",
+  uploadIt: "Uploaden",
   transcribe: {
-    action: "In deze browser transcriberen",
+    asInBook: "{{language}}, zoals in het boek",
+    goOn: "Doorgaan",
+    upToShort: "Getranscribeerd tot {{time}}",
+    chooseFirst: "Kies eerst de taal",
+    action: "Transcript maken",
     continue: "Doorgaan ({{done}} van {{total}} klaar)",
     language: "Gesproken taal",
     chooseLanguage: "Kies een taal",
@@ -89,7 +94,6 @@ export default {
     mobileData: "Liever niet via mobiele data.",
     loadingModel: "Spraakmodel laden: {{loaded}} van {{total}}",
     running: "Bezig met transcriberen",
-    progress: "{{done}} van {{total}}",
     left: "nog ongeveer {{time}}",
     keepOpen:
       "Houd dit tabblad open en de computer wakker. Je kunt Hootshelf gewoon blijven gebruiken.",
@@ -108,7 +112,7 @@ export default {
       "In de browser gemaakt op {{date}} met {{model}} · {{formatted}} regel",
     made_other:
       "In de browser gemaakt op {{date}} met {{model}} · {{formatted}} regels",
-    again: "Opnieuw transcriberen",
+    again: "Opnieuw maken",
     startOver: "Opnieuw beginnen",
     otherDevice:
       "Dit transcript is begonnen met {{model}}, dat hier niet werkt. Ga ermee verder op een computer of begin hier opnieuw. Dat vervangt wat al klaar is.",

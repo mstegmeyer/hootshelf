@@ -1,6 +1,13 @@
 import { firstLine } from "@hootshelf/core";
+import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, View } from "react-native";
+import {
+  StyleSheet,
+  Text,
+  View,
+  type ViewInstance,
+  type ViewProps,
+} from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { householdReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
@@ -13,7 +20,12 @@ import { sectionTitleStyle } from "./section.tsx";
 import { StatusLine } from "./status-line.tsx";
 
 /** The other household members' status for the book; hidden when none. */
-export function WhatOthersThink({ book }: { book: BookDetail }) {
+export function WhatOthersThink({
+  book,
+  ...box
+}: { book: BookDetail } & Pick<ViewProps, "onLayout"> & {
+    ref: Ref<ViewInstance>;
+  }) {
   const sectionTitle = useThemed(sectionTitleStyle);
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
@@ -46,7 +58,7 @@ export function WhatOthersThink({ book }: { book: BookDetail }) {
   };
 
   return (
-    <View style={styles.household}>
+    <View {...box} style={styles.household}>
       <Text style={sectionTitle} accessibilityRole="header">
         {t("household.title")}
       </Text>

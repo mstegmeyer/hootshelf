@@ -128,6 +128,13 @@ export const darkColors: Colors = {
   onSegmentSelected: "#ffffff",
 };
 
+/**
+ * The colour of the chosen day in a calendar of iOS, which writes it in white
+ * and takes no other text colour: the accent, where that is dark enough.
+ */
+export const calendarTint = (isDark: boolean) =>
+  isDark ? darkColors.chartRead : lightColors.accent;
+
 /** How round things are. */
 export const corners = {
   card: process.env.EXPO_OS === "android" ? 24 : 20,

@@ -1,13 +1,14 @@
 import { usePathname } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { nextBooks } from "../../data/reading.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
-import { openBook } from "../shell/chosen-book.ts";
+import { tabOfPath } from "../shell/chosen-book.ts";
+import { CoverLink } from "../shell/cover-link.tsx";
 import { BookCover } from "./book-cover.tsx";
 import { Section } from "./section.tsx";
 
@@ -30,26 +31,34 @@ export function NextInSeries({ book }: { book: BookDetail }) {
 
   return (
     <Section title={t("head.nextIn", { series: book.series.name })}>
-      <Pressable
-        accessibilityRole="link"
-        onPress={() => openBook(pathname, next.bookId)}
-        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      <CoverLink
+        tab={tabOfPath(pathname)}
+        bookId={next.bookId}
+        role="link"
+        style={styles.row}
+        pressedStyle={styles.pressed}
       >
-        <BookCover
-          id={next.bookId}
-          title={next.title}
-          authors={next.authors}
-          thumbnailUrl={next.thumbnailUrl}
-          coverUrl={next.coverUrl}
-          size="grid"
-          width={44}
-        />
-        <View style={styles.text}>
-          <Text style={styles.title}>{next.title}</Text>
-          {details !== "" && <Text style={styles.detail}>{details}</Text>}
-        </View>
-        <Chevron direction="right" />
-      </Pressable>
+        {(source) => (
+          <>
+            {source(
+              <BookCover
+                id={next.bookId}
+                title={next.title}
+                authors={next.authors}
+                thumbnailUrl={next.thumbnailUrl}
+                coverUrl={next.coverUrl}
+                size="grid"
+                width={44}
+              />,
+            )}
+            <View style={styles.text}>
+              <Text style={styles.title}>{next.title}</Text>
+              {details !== "" && <Text style={styles.detail}>{details}</Text>}
+            </View>
+            <Chevron direction="right" />
+          </>
+        )}
+      </CoverLink>
     </Section>
   );
 }

@@ -27,7 +27,7 @@ import { playerSettingsQuery } from "./queries";
 
 type Player = Pick<
   PlayerState,
-  "isPlaying" | "rate" | "failed" | "sleep" | "backTo" | "moves"
+  "isPlaying" | "rate" | "failed" | "sleep" | "sleepSpan" | "backTo" | "moves"
 > &
   Pick<
     PlayerController,
@@ -43,6 +43,8 @@ type Player = Pick<
     | "skipForward"
     | "jumpToChapter"
     | "setSleep"
+    | "addSleepMinutes"
+    | "previewRate"
   > & {
     /** What is open, `null` while there is no bar. */
     playing: { bookId: string; fileId: string } | null;
@@ -104,6 +106,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   );
   const state = useSyncExternalStore(player.state.subscribe, player.state.get);
   const { loaded, isPlaying, rate, failed, sleep, backTo, moves } = state;
+  const { sleepSpan } = state;
 
   const values = useSyncExternalStore(settings.subscribe, settings.get);
   const { data: server } = useQuery(playerSettingsQuery);
@@ -161,10 +164,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       rate,
       failed,
       sleep,
+      sleepSpan,
       backTo,
       moves,
     }),
-    [player, loaded, isPlaying, rate, failed, sleep, backTo, moves],
+    [player, loaded, isPlaying, rate, failed, sleep, sleepSpan, backTo, moves],
   );
 
   return (

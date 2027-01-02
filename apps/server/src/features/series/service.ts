@@ -1,5 +1,5 @@
 import { fold } from "@hootshelf/core";
-import { and, asc, count, eq, ne } from "drizzle-orm";
+import { and, asc, count, eq, lt, ne, notExists, or } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import { countRows, type Db, type DbOrTx } from "../../db/client.ts";
@@ -124,6 +124,40 @@ export function renameSeries(db: Db, id: string, name: string) {
     .where(eq(series.id, id))
     .run();
   return getSeries(db, id);
+}
+
+/**
+ * How long a series without books is kept for an older app, which makes the
+ * series first and puts the book into it with a second request.
+ */
+const keptEmpty = 60 * 60 * 1000;
+
+/**
+ * Call it in the transaction that takes a book out of a series or deletes a
+ * book: removes `leftId`, the series the book was in, if that was its last
+ * one, and every other series without books that is not new.
+ */
+export function removeEmptySeries(
+  db: Pick<DbOrTx, "select" | "delete">,
+  clock: Clock,
+  leftId: string | null,
+) {
+  db.delete(series)
+    .where(
+      and(
+        notExists(
+          db
+            .select({ id: book.id })
+            .from(book)
+            .where(eq(book.seriesId, series.id)),
+        ),
+        or(
+          leftId ? eq(series.id, leftId) : undefined,
+          lt(series.createdAt, clock.now() - keptEmpty),
+        ),
+      ),
+    )
+    .run();
 }
 
 export const bookIdsIn = (db: Db, seriesId: string) =>

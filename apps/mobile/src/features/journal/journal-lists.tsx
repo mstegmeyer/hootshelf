@@ -13,7 +13,7 @@ import { BookCover } from "../books/book-cover.tsx";
 import { useTints } from "../marks/swatches.tsx";
 import { useIsCleared } from "../reading/clear-status.ts";
 import { useStartReadThrough } from "../reading/start-bar.tsx";
-import { openBook, rootPath } from "../shell/chosen-book.ts";
+import { CoverLink } from "../shell/cover-link.tsx";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { useSyncState } from "../sync/refresh.ts";
@@ -171,29 +171,36 @@ function StoppedRow({
 
   return (
     <View style={[styles.row, !isFirst && styles.line]}>
-      <Pressable
-        accessibilityRole="button"
+      <CoverLink
+        tab="journal"
+        bookId={book.id}
         accessibilityLabel={[book.title, ...lines].join(", ")}
-        onPress={() => openBook(rootPath.journal, book.id)}
-        style={({ pressed }) => [styles.book, pressed && styles.pressed]}
+        style={styles.book}
+        pressedStyle={styles.pressed}
       >
-        <BookCover
-          id={book.id}
-          title={book.title}
-          authors={book.authors}
-          thumbnailUrl={book.thumbnailUrl}
-          size="spine"
-          width={48}
-        />
-        <View style={styles.texts}>
-          <Text style={styles.title}>{book.title}</Text>
-          {lines.map((line) => (
-            <Text key={line} style={styles.text}>
-              {line}
-            </Text>
-          ))}
-        </View>
-      </Pressable>
+        {(source) => (
+          <>
+            {source(
+              <BookCover
+                id={book.id}
+                title={book.title}
+                authors={book.authors}
+                thumbnailUrl={book.thumbnailUrl}
+                size="spine"
+                width={48}
+              />,
+            )}
+            <View style={styles.texts}>
+              <Text style={styles.title}>{book.title}</Text>
+              {lines.map((line) => (
+                <Text key={line} style={styles.text}>
+                  {line}
+                </Text>
+              ))}
+            </View>
+          </>
+        )}
+      </CoverLink>
       {waiting && <WaitingMark />}
       {isSelf && (
         <View style={styles.action}>

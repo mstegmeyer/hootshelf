@@ -20,7 +20,6 @@ export type HeldKind =
   | "status"
   | "entry"
   | "genre"
-  | "series"
   | "transcript"
   | "wishlistLink"
   | "goal";

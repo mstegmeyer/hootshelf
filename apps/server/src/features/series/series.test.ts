@@ -22,7 +22,8 @@ type Series = {
 
 async function setup() {
   const at = Date.parse("2026-12-14T10:00:00Z");
-  const app = createTestApp(undefined, { clock: testClock(at) });
+  const clock = testClock(at);
+  const app = createTestApp(undefined, { clock });
   const adminToken = await app.setupAdmin();
   await app.request("/api/v1/users", {
     method: "POST",
@@ -39,8 +40,10 @@ async function setup() {
     };
   };
   const allSeries = async () => (await call("/series")).body.items as Series[];
-  return { ...app, at, call, allSeries };
+  return { ...app, at, clock, call, allSeries };
 }
+
+const hour = 60 * 60 * 1000;
 
 describe("series", () => {
   it("lists, creates, renames and deletes series", async () => {
@@ -162,9 +165,9 @@ describe("series", () => {
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ error: { code: "series_not_empty" } });
 
-    // Clearing the book's series lets the series be deleted.
+    // Clearing the book's series takes the series with it.
     await call(`/books/${book.id}`, "PATCH", { seriesId: null });
-    expect((await call(`/series/${s.id}`, "DELETE")).status).toBe(204);
+    expect((await call(`/series/${s.id}`, "DELETE")).status).toBe(404);
   });
 });
 
@@ -360,5 +363,86 @@ describe("books in a series", () => {
     await call(`/series/${s.id}`, "PATCH", { name: "Dune" });
     expect(await titles("arger")).toEqual([]);
     expect(await titles("dune")).toEqual(["Atlas"]);
+  });
+});
+
+describe("a series goes with its last book", () => {
+  async function library() {
+    const context = await setup();
+    const { call, allSeries } = context;
+    const add = async (title: string, seriesName?: string) =>
+      (await call("/books", "POST", { title, seriesName, copy: {} })).body as {
+        id: string;
+        series: { id: string } | null;
+        copies: { id: string }[];
+      };
+    const names = async () => (await allSeries()).map((found) => found.name);
+    return { ...context, add, names };
+  }
+
+  it("goes when its last book leaves it, not with one of two", async () => {
+    const { add, call, names } = await library();
+    const first = await add("Dune", "Dune");
+    const second = await add("Dune Messiah", "Dune");
+
+    await call(`/books/${first.id}`, "PATCH", { seriesId: null });
+    expect(await names()).toEqual(["Dune"]);
+    await call(`/books/${second.id}`, "PATCH", { seriesPosition: 2 });
+    expect(await names()).toEqual(["Dune"]);
+    await call(`/books/${second.id}`, "PATCH", { seriesId: null });
+    expect(await names()).toEqual([]);
+  });
+
+  it("goes when its last book is deleted, also for a phone that had it", async () => {
+    const { add, call, names } = await library();
+    const dune = await add("Dune", "Dune");
+    const pulled = async () =>
+      (await call("/sync/pull", "POST", { format: 11 })).body.tables.series;
+    expect((await pulled()).rows).toHaveLength(1);
+
+    await call(`/books/${dune.id}/copies/${dune.copies[0]?.id}`, "DELETE");
+    expect(await names()).toEqual([]);
+    expect((await pulled()).rows).toEqual([]);
+  });
+
+  it("leaves a book that moves to a new series by name with that one only", async () => {
+    const { add, call, names } = await library();
+    const dune = await add("Dune", "Dune");
+    const moved = await call(`/books/${dune.id}`, "PATCH", {
+      seriesName: "Foundation",
+    });
+    expect(moved.body.series.name).toBe("Foundation");
+    expect(await names()).toEqual(["Foundation"]);
+  });
+
+  it("comes back under its name and with the position when that is sent again", async () => {
+    const { add, call, names } = await library();
+    const dune = await add("Dune", "Dune");
+    await call(`/books/${dune.id}`, "PATCH", { seriesPosition: 2 });
+    await call(`/books/${dune.id}`, "PATCH", { seriesId: null });
+
+    const back = await call(`/books/${dune.id}`, "PATCH", {
+      seriesName: "Dune",
+      seriesPosition: 2,
+    });
+
+    expect(back.body.series).toMatchObject({ name: "Dune", position: 2 });
+    expect(await names()).toEqual(["Dune"]);
+  });
+
+  it("takes an old empty series with the next change, and keeps a new one for an hour", async () => {
+    const { add, call, clock, names } = await library();
+    await call("/series", "POST", { name: "From before" });
+    const dune = await add("Dune", "Dune");
+    const emma = await add("Emma");
+
+    clock.advance(hour - 1);
+    await call(`/books/${dune.id}`, "PATCH", { seriesId: null });
+    expect(await names()).toEqual(["From before"]);
+
+    clock.advance(hour);
+    await call("/series", "POST", { name: "Just made" });
+    await call(`/books/${emma.id}/copies/${emma.copies[0]?.id}`, "DELETE");
+    expect(await names()).toEqual(["Just made"]);
   });
 });

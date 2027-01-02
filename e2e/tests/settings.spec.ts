@@ -407,7 +407,7 @@ test("no settings page scrolls sideways", async ({ page, ebookDir }) => {
       ["/genres", page.getByRole("button", { name: /^Krimi/ })],
       ["/catalogues", page.getByText("Open Library").first()],
       ["/files", page.getByRole("radio").first()],
-      ["/import-ebooks", page.getByRole("combobox").nth(2)],
+      ["/import-ebooks", page.getByRole("heading", { level: 3 }).first()],
       ["/reading-import", page.getByText("CSV-Datei wählen")],
       ["/about", page.getByText(/^Version/)],
       ["/open-source", page.getByText("hono", { exact: true }).first()],
@@ -572,7 +572,9 @@ test("an emptied name stays, with its reason", async ({ page }) => {
 
   // Left like that, the message of the whole app says so.
   await settingsTabs(page).filter({ hasText: "About" }).click();
-  await expect(page.getByText("Name: Enter a name.").first()).toBeVisible();
+  await expect(
+    page.getByText("Name: Enter a name.", { exact: true }),
+  ).toBeVisible();
 });
 
 test("changing the password", async ({ page }) => {

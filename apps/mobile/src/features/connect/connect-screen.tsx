@@ -13,6 +13,7 @@ import {
   Image,
   Linking,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   type TextInputInstance,
@@ -25,6 +26,7 @@ import {
   replacesServer,
 } from "../../data/connect-link.ts";
 import { themed, useThemed } from "../../use-colors.ts";
+import { useCameraAccess } from "../camera/use-camera-access.ts";
 import { DemoAccounts } from "../demo/demo-accounts.tsx";
 import { useConfirmSignOut } from "../session/confirm-sign-out.ts";
 import { getSession, useSession } from "../session/session.ts";
@@ -33,9 +35,12 @@ import {
   Field,
   PrimaryButton,
   SecondaryButton,
+  TextButton,
 } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { useScreenReader } from "../shell/screen-reader.ts";
 import { titleFont } from "../shell/title-font.ts";
+import { type Camera, firstStep } from "./connect-step.ts";
 import { PlainHttpNote } from "./plain-http-note.tsx";
 import { ScanConnectCode } from "./scan-connect-code.tsx";
 import {
@@ -69,14 +74,23 @@ async function startCheck(
 
 export function ConnectScreen() {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["connect", "common", "sync"]);
+  const { t } = useTranslation(["connect", "common", "sync", "scan"]);
   const insets = useSafeAreaInsets();
   const { token, user } = useSession();
   const [storedServer] = useState(() => getSession().server ?? "");
   const [address, setAddress] = useState(storedServer);
   const [check, setCheck] = useState<Check>();
   const firstField = useRef<TextInputInstance>(null);
+  const page = useRef<ScrollViewInstance>(null);
   const [scanning, setScanning] = useState(false);
+  const [typing, setTyping] = useState(false);
+  /** The server a link or a code led to. */
+  const [arrived, setArrived] = useState<string>();
+  /** "Another server" was pressed: what the phone knew does not count. */
+  const [left, setLeft] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const access = useCameraAccess({ ask: false });
+  const screenReader = useScreenReader();
   const [email, setEmail] = useState("");
 
   // A connect link opened from the phone's camera app arrives as parameters.
@@ -88,6 +102,7 @@ export function ConnectScreen() {
   const [openingLink] = useState(() => link);
 
   const applyDetails = (details: ConnectDetails) => {
+    setArrived(details.server);
     setEmail(details.email);
     setAddress(details.server);
     startCheck(details.server, setCheck, setAddress);
@@ -133,6 +148,31 @@ export function ConnectScreen() {
 
   const signInServer = found?.setupRequired ? undefined : found;
 
+  const denied =
+    access.step === "denied-retry" || access.step === "denied-settings";
+  const camera: Camera = missing ? "missing" : denied ? "refused" : "available";
+  const step = firstStep({
+    link: arrived ?? (left ? undefined : linkServer),
+    server: left ? "" : storedServer,
+    camera,
+  });
+  // A screen reader finds the field without having to unfold it.
+  const showAddress =
+    step !== "camera" || typing || (screenReader && !scanning);
+  const openCamera = () => {
+    if (access.step === "ask") access.request();
+    setScanning(true);
+  };
+  const anotherServer = () => {
+    page.current?.scrollTo({ y: 0, animated: false });
+    setLeft(true);
+    setArrived(undefined);
+    setAddress("");
+    setEmail("");
+    setCheck(undefined);
+    setTyping(false);
+  };
+
   const connect = () => {
     if (signInServer) firstField.current?.focus();
     else startCheck(address, setCheck, setAddress);
@@ -142,6 +182,7 @@ export function ConnectScreen() {
     // Padded rather than inset, so that nothing scrolls under the status bar.
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView
+        ref={page}
         contentContainerStyle={[
           styles.content,
           { paddingBottom: insets.bottom + 34 },
@@ -159,63 +200,117 @@ export function ConnectScreen() {
         </View>
         <View style={styles.heading}>
           <Text style={styles.title} accessibilityRole="header">
-            {t("title")}
+            {step === "camera" ? t("scanTitle") : t("title")}
           </Text>
-          <Text style={styles.intro}>{t("intro")}</Text>
+          <Text style={styles.intro}>
+            {step === "camera" ? t("scanWhere") : t("intro")}
+          </Text>
           {user !== null && token === null && address === storedServer && (
             <Text style={styles.expired}>{t("sync:expired")}</Text>
           )}
         </View>
-        <View style={styles.addressGroup}>
-          <Field
-            label={t("address")}
-            value={address}
-            onChangeText={setAddress}
-            placeholder={t("addressPlaceholder")}
-            keyboardType="url"
-            textContentType="URL"
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType={found ? "next" : "go"}
-            submitBehavior={found ? "submit" : "blurAndSubmit"}
-            onSubmitEditing={connect}
-          />
-          <Status check={current} />
-          {found && <PlainHttpNote origin={found.origin} />}
-        </View>
-        {scanning ? (
+        {step === "camera" && (
           <ScanConnectCode
+            open={scanning && access.step === "granted"}
+            onOpen={openCamera}
             onFound={applyOrAsk}
             onCancel={() => setScanning(false)}
-          />
-        ) : found === undefined ? (
-          <PrimaryButton
-            label={unreachable ? t("tryAgain") : t("connect")}
-            busy={current === "checking"}
-            disabled={address.trim() === ""}
-            onPress={connect}
-          />
-        ) : found.setupRequired ? (
-          <SetupInBrowser
-            server={found}
-            onCheckAgain={() => startCheck(address, setCheck, setAddress)}
-          />
-        ) : null}
-        {!scanning && !found?.setupRequired && (
-          <SignInForm
-            server={signInServer}
-            firstField={firstField}
-            email={email}
-            onEmailChange={setEmail}
+            onMissing={() => setMissing(true)}
           />
         )}
-        {!scanning && found === undefined && (
-          <SecondaryButton
-            label={t("scanQr")}
-            onPress={() => setScanning(true)}
+        {step === "address" && <NoCamera camera={camera} access={access} />}
+        {!showAddress && (
+          <TextButton
+            label={t("typeAddress")}
+            onPress={() => {
+              setScanning(false);
+              setTyping(true);
+            }}
           />
+        )}
+        {showAddress && (
+          <>
+            <View style={styles.addressGroup}>
+              <Field
+                label={t("address")}
+                value={address}
+                onChangeText={setAddress}
+                placeholder={t("addressPlaceholder")}
+                keyboardType="url"
+                textContentType="URL"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoFocus={typing}
+                returnKeyType={found ? "next" : "go"}
+                submitBehavior={found ? "submit" : "blurAndSubmit"}
+                onSubmitEditing={connect}
+              />
+              <Status check={current} />
+              {found && <PlainHttpNote origin={found.origin} />}
+            </View>
+            {found === undefined ? (
+              <PrimaryButton
+                label={unreachable ? t("tryAgain") : t("connect")}
+                busy={current === "checking"}
+                disabled={address.trim() === ""}
+                onPress={connect}
+              />
+            ) : found.setupRequired ? (
+              <SetupInBrowser
+                server={found}
+                onCheckAgain={() => startCheck(address, setCheck, setAddress)}
+              />
+            ) : null}
+            {!found?.setupRequired && (
+              <SignInForm
+                server={signInServer}
+                firstField={firstField}
+                email={email}
+                onEmailChange={setEmail}
+              />
+            )}
+          </>
+        )}
+        {step === "signIn" && (
+          <TextButton label={t("anotherServer")} onPress={anotherServer} />
         )}
       </ScrollView>
+    </View>
+  );
+}
+
+/** Why there is no camera to scan with, and the way to allow it. */
+function NoCamera({
+  camera,
+  access,
+}: {
+  camera: Camera;
+  access: ReturnType<typeof useCameraAccess>;
+}) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation(["connect", "scan"]);
+  if (camera === "missing") {
+    return (
+      <AlertText style={styles.problem}>{t("scan:unavailable")}</AlertText>
+    );
+  }
+  return (
+    <View style={styles.addressGroup}>
+      <AlertText style={styles.problem}>
+        {t(
+          process.env.EXPO_OS === "android"
+            ? "scanQrDeniedAndroid"
+            : "scanQrDenied",
+        )}
+      </AlertText>
+      {access.step === "denied-retry" ? (
+        <SecondaryButton label={t("scanQrAllow")} onPress={access.request} />
+      ) : (
+        <SecondaryButton
+          label={t("scanQrSettings")}
+          onPress={access.openSettings}
+        />
+      )}
     </View>
   );
 }

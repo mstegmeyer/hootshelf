@@ -366,7 +366,7 @@ test("the last copy stays while an e-book is on its way to the book", async ({
 
   await rowAction(page, rows.first(), "Remove this copy");
   await expect(removedCopy(page)).toBeVisible();
-  const more = rows.last().getByRole("button", { name: /^More for / });
+  const more = rows.nth(1).getByRole("button", { name: /^More for / });
   const removeCopy = page.getByRole("menuitem", { name: "Remove this copy" });
   await more.click();
   await expect(removeCopy).toBeDisabled();

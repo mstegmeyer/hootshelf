@@ -111,11 +111,11 @@ export default {
     messageUnsent_other:
       "Hiermee verwijder je de bibliotheek en de gedownloade e-books van dit apparaat, samen met {{count}} wijzigingen die nog niet zijn verzonden. Die gaan verloren.",
     messageToAdd_one:
-      "Hiermee verwijder je de bibliotheek en de gedownloade e-books van dit apparaat, samen met {{count}} boek op de lijst “Toe te voegen”. Dat gaat verloren.",
+      "Hiermee verwijder je de bibliotheek en de gedownloade e-books van dit apparaat, samen met {{count}} boek op de lijst “Scans om toe te voegen”. Dat gaat verloren.",
     messageToAdd_other:
-      "Hiermee verwijder je de bibliotheek en de gedownloade e-books van dit apparaat, samen met {{count}} boeken op de lijst “Toe te voegen”. Die gaan verloren.",
+      "Hiermee verwijder je de bibliotheek en de gedownloade e-books van dit apparaat, samen met {{count}} boeken op de lijst “Scans om toe te voegen”. Die gaan verloren.",
     messageUnsentAndToAdd:
-      "Hiermee verwijder je de bibliotheek en de gedownloade e-books van dit apparaat, samen met wijzigingen die nog niet zijn verzonden ({{changes}}) en boeken op de lijst “Toe te voegen” ({{toAdd}}). Die gaan verloren.",
+      "Hiermee verwijder je de bibliotheek en de gedownloade e-books van dit apparaat, samen met wijzigingen die nog niet zijn verzonden ({{changes}}) en boeken op de lijst “Scans om toe te voegen” ({{toAdd}}). Die gaan verloren.",
     checks_one: "De lopende controle wordt ook gewist.",
     checks_other: "De lopende controles worden ook gewist.",
   },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LibraryItem } from "./queries";
-import { withSeriesGaps } from "./series-gaps";
+import { seriesTally, withSeriesGaps } from "./series-gaps";
 
 const book = (id: string, position: number | null): LibraryItem => ({
   id,
@@ -20,6 +20,7 @@ const book = (id: string, position: number | null): LibraryItem => ({
   genre: null,
   series: { id: "s1", name: "Harry Potter", position },
   availability: "shelf",
+  hasLentCopy: false,
   locationPath: [],
   lentTo: null,
   reading: null,
@@ -58,5 +59,36 @@ describe("withSeriesGaps", () => {
     expect(withSeriesGaps([book("far", 500)])).toEqual([
       { kind: "book", item: expect.objectContaining({ id: "far" }) },
     ]);
+  });
+});
+
+describe("seriesTally", () => {
+  const read = (item: LibraryItem): LibraryItem => ({
+    ...item,
+    reading: { status: "read", progress: null },
+  });
+
+  it("counts the numbered volumes out of those known, each once", () => {
+    const items = [
+      read(book("a", 1)),
+      read(book("a2", 1)),
+      book("c", 3),
+      read(book("half", 3.5)),
+      read(book("loose", null)),
+    ];
+    expect(seriesTally(items, true)).toEqual({ owned: 2, of: 3, read: 1 });
+  });
+
+  it("counts books where the gaps are not known", () => {
+    const items = [read(book("a", 1)), book("c", 3)];
+    expect(seriesTally(items, false)).toEqual({ owned: 2, read: 1 });
+    expect(seriesTally([book("loose", null)], true)).toEqual({
+      owned: 1,
+      read: 0,
+    });
+    expect(seriesTally([book("far", 2000)], true)).toEqual({
+      owned: 1,
+      read: 0,
+    });
   });
 });

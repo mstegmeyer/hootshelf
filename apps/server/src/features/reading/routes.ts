@@ -455,7 +455,14 @@ export const readingRoutes = createRouter()
       const { bookId } = c.req.valid("param");
       const { db, paths, user } = c.var;
       return c.json(
-        await clearStatus(db, paths, user.id, bookId, c.req.valid("query")),
+        await clearStatus(
+          db,
+          paths,
+          c.var.clock,
+          user.id,
+          bookId,
+          c.req.valid("query"),
+        ),
         200,
       );
     },

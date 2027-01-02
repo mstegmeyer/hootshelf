@@ -8,7 +8,6 @@ import {
   test,
 } from "../fixtures.ts";
 import { createContact, daysAgo, lendCopy, returnLoan } from "../loans.ts";
-import { pick } from "../pick.ts";
 import { addProgress, setStatus, signIn, today } from "../reading.ts";
 import { toasts } from "../toast.ts";
 
@@ -70,27 +69,18 @@ test("lending a copy from the book page shows it as lent in the library", async 
 
   const copies = page.getByRole("region", { name: "Copies and files" });
   await copies.getByRole("button", { name: "Lend", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Lend this book" });
-  await expect(dialog).toContainText("Dune · Paperback");
-  // Not among the pills: found, or added, through the search.
-  await dialog.getByRole("button", { name: "Someone else…" }).click();
-  const search = page.getByRole("combobox", { name: "Find or add a person" });
-  await search.fill("sop");
-  await expect(page.getByRole("option")).toHaveText([
-    "Sophie",
-    "New person “sop”",
-  ]);
-  await search.fill("sophie");
-  await expect(page.getByRole("option")).toHaveText(["Sophie"]);
-  await search.fill("Lena K.");
-  await pick(page, "New person “Lena K.”");
-  await expect(
-    dialog.getByRole("button", { name: "Lena K.", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  const dialog = page.getByRole("dialog", { name: /^Lend / });
+  // Not among the faces: found, or added, through the field.
+  await button(dialog, "Someone else…").click();
+  const name = dialog.getByLabel("Find or add a person");
+  await name.fill("sop");
+  await expect(button(dialog, "Sophie")).toHaveCount(2);
+  await name.fill("Lena K.");
+  await button(dialog, "Add a note").click();
   await dialog.getByLabel("Note (optional)").fill("Take care");
-  await dialog.getByRole("button", { name: "Lend to Lena K." }).click();
+  await button(dialog, "Lend to Lena K.").click();
   await expect(dialog).toBeHidden();
-  await expect(toasts(page)).toContainText("Lent to Lena K.");
+  await expect(button(copies, "Undo")).toBeFocused();
   await expect(
     copies
       .getByRole("img", { name: /Lent to Lena K\. since/ })
@@ -130,7 +120,7 @@ test("the lend dialog tells who is reading or wants the book", async ({
     .getByRole("region", { name: "Copies and files" })
     .getByRole("button", { name: "Lend", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Lend this book" });
+  const dialog = page.getByRole("dialog", { name: /^Lend / });
   await expect(
     dialog.getByText("You're reading this (page 450). Ben wants to read this."),
   ).toBeVisible();
@@ -140,7 +130,7 @@ test("the lend dialog tells who is reading or wants the book", async ({
     .getByRole("region", { name: "Copies and files" })
     .getByRole("button", { name: "Lend", exact: true })
     .click();
-  const quiet = page.getByRole("dialog", { name: "Lend this book" });
+  const quiet = page.getByRole("dialog", { name: /^Lend / });
   await expect(quiet).toContainText("Momo");
   await expect(quiet.getByText(/reading this|wants to read/)).toHaveCount(0);
 });
@@ -341,7 +331,9 @@ test("an undo tells when the copy was removed meanwhile", async ({ page }) => {
   await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena K." });
   await page.goto(`/books/${book.id}`);
   const copies = page.getByRole("region", { name: "Copies and files" });
-  const row = copies.getByRole("listitem").filter({ hasText: "Undo" });
+  const row = copies
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: /: Dune$/ }) });
   await button(copies, "Mark returned: Dune").click();
   await row.getByRole("button", { name: /^More for/ }).click();
   await page.getByRole("menuitem", { name: "Remove this copy" }).click();
@@ -379,7 +371,7 @@ test("a failed return is forgotten once the book is back", async ({ page }) => {
   await button(copies, "Lend").click();
   await button(dialog, "Lena K.").click();
   await button(dialog, "Lend to Lena K.").click();
-  await expect(button(copies, "Mark returned: Dune")).toBeVisible();
+  await expect(button(copies, "Undo")).toBeVisible();
   await expect(copies.getByRole("alert")).toHaveCount(0);
 });
 
@@ -702,13 +694,10 @@ test("a due date is set when lending and changed or removed later", async ({
 
   const copies = page.getByRole("region", { name: "Copies and files" });
   await copies.getByRole("button", { name: "Lend", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Lend this book" });
-  await dialog.getByRole("button", { name: "New person" }).click();
-  await page
-    .getByRole("combobox", { name: "Find or add a person" })
-    .fill("Lena K.");
-  await pick(page, "New person “Lena K.”");
-  await dialog.getByLabel("Back by (optional)").fill(await daysAgo(page, -14));
+  const dialog = page.getByRole("dialog", { name: /^Lend / });
+  await dialog.getByLabel("Find or add a person").fill("Lena K.");
+  await button(dialog, "Pick a day").click();
+  await dialog.getByLabel("Back by").fill(await daysAgo(page, -14));
   await dialog.getByRole("button", { name: "Lend to Lena K." }).click();
   await expect(dialog).toBeHidden();
 
@@ -856,14 +845,13 @@ test("lending a book from the loans page", async ({ page }) => {
   await page.goto("/loans");
 
   await page.getByRole("button", { name: "Lend a book" }).click();
-  const dialog = page.getByRole("dialog", { name: "Lend a book" });
+  const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Search the library").fill("i");
   const result = dialog.getByRole("button", { name: /Invisible Cities/ });
   await expect(result).toBeVisible();
   await expect(dialog.getByRole("button", { name: /Stoner/ })).toHaveCount(0);
   await result.click();
   await dialog.getByRole("button", { name: "Tobias" }).click();
-  await dialog.getByLabel("Lent on").fill("2026-11-02");
   await dialog.getByRole("button", { name: "Lend to Tobias" }).click();
   await expect(dialog).toBeHidden();
 
@@ -1017,16 +1005,14 @@ test("somebody who is being deleted is not offered", async ({ page }) => {
   await expect(button(people, "Undo: Tobias deleted")).toBeVisible();
 
   await button(page, "Lend a book").click();
-  const dialog = page.getByRole("dialog", { name: "Lend a book" });
+  const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Search the library").fill("Momo");
   await dialog.getByRole("button", { name: /Momo/ }).click();
   await expect(button(dialog, "Lena K.")).toBeVisible();
   await expect(button(dialog, "Tobias")).toHaveCount(0);
   await button(dialog, "Someone else…").click();
-  await page
-    .getByRole("combobox", { name: "Find or add a person" })
-    .fill("Tob");
-  await expect(page.getByRole("option", { name: "Tobias" })).toHaveCount(0);
+  await dialog.getByLabel("Find or add a person").fill("Tob");
+  await expect(button(dialog, "Tobias")).toHaveCount(0);
 });
 
 test("somebody with loans, also returned ones, is not deleted", async ({
@@ -1274,4 +1260,349 @@ test("loan actions are never clipped or scrolled out of view", async ({
       expect(await clippedActions(page), `${language} at ${width} px`).toBe(0);
     }
   }
+});
+
+const lentCopies = async (page: Page) => {
+  const res = await page.request.get("/api/v1/loans/lent");
+  expect(res.status()).toBe(200);
+  return (await res.json()).items;
+};
+
+test("two presses lend a book for four weeks, and Undo takes it back", async ({
+  page,
+}) => {
+  const now = await stopClock(page);
+  await setupAdmin(page);
+  await createContact(page, "Lena K.");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const copies = page.getByRole("region", { name: "Copies and files" });
+  await button(copies, "Lend").click();
+  const dialog = page.getByRole("dialog", { name: "Lend Dune" });
+  // Not blocked without a face: it says what is missing and goes there.
+  await button(dialog, "Lend it").click();
+  await expect(button(dialog, "Lena K.")).toBeFocused();
+  await expect(button(dialog, "Choose who gets it")).toBeVisible();
+  await button(dialog, "Lena K.").click();
+  await button(dialog, "Lend to Lena K.").click();
+  await expect(dialog).toBeHidden();
+  const [loan] = await lentCopies(page);
+  const due = new Date(now);
+  due.setDate(due.getDate() + 28);
+  expect(loan.startedOn).toBe(today(now));
+  expect(loan.dueOn).toBe(today(due));
+
+  await expect(button(copies, "Undo")).toBeFocused();
+  await button(copies, "Undo").press("Enter");
+  await expect.poll(() => lentCopies(page)).toEqual([]);
+  await expect(button(copies, "Lend")).toBeFocused();
+});
+
+test("Undo leaves a loan that somebody has changed since", async ({ page }) => {
+  await setupAdmin(page);
+  await createContact(page, "Lena K.");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const copies = page.getByRole("region", { name: "Copies and files" });
+  await button(copies, "Lend").click();
+  const dialog = page.getByRole("dialog", { name: "Lend Dune" });
+  await button(dialog, "Lena K.").click();
+  await button(dialog, "Lend to Lena K.").click();
+  await expect(button(copies, "Undo")).toBeVisible();
+  const [loan] = await lentCopies(page);
+  const res = await page.request.patch(`/api/v1/loans/${loan.id}`, {
+    data: { note: "For the holidays" },
+  });
+  expect(res.status()).toBe(200);
+  await button(copies, "Undo").click();
+  await expect(toasts(page)).toContainText("changed");
+  expect(await lentCopies(page)).toHaveLength(1);
+});
+
+test("the copy that is chosen is lent", async ({ page }) => {
+  await setupAdmin(page);
+  await createContact(page, "Lena K.");
+  const study = await createLocation(page, "Study");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const added = await page.request.post(`/api/v1/books/${book.id}/copies`, {
+    data: { locationId: study.id },
+  });
+  expect(added.status()).toBe(201);
+  await page.goto(`/books/${book.id}`);
+  await page
+    .getByRole("region", { name: "Copies and files" })
+    .getByRole("button", { name: "Lend", exact: true })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Lend Dune" });
+  await dialog.getByRole("button", { name: /Study/ }).click();
+  await expect(dialog).toContainText("Its place on Study is kept");
+  await button(dialog, "Lena K.").click();
+  await button(dialog, "Lend to Lena K.").click();
+  await expect(dialog).toBeHidden();
+  const [loan] = await lentCopies(page);
+  const lentBook = await page.request.get(`/api/v1/books/${book.id}`);
+  const { copies } = await lentBook.json();
+  const lent = copies.find((copy: { loan: unknown }) => copy.loan);
+  expect(lent.location.id).toBe(study.id);
+  expect(loan.book.id).toBe(book.id);
+});
+
+test("a book lent a moment ago is refused and the window stays", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createContact(page, "Lena K.");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await page
+    .getByRole("region", { name: "Copies and files" })
+    .getByRole("button", { name: "Lend", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Lend Dune" });
+  await button(dialog, "Lena K.").click();
+  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Jay" });
+  await button(dialog, "Lend to Lena K.").click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "It was lent to Jay a moment ago.",
+  );
+  await expect(button(dialog, "Lena K.")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+test("another book leads back with what was searched", async ({ page }) => {
+  await setupAdmin(page);
+  await createContact(page, "Lena K.");
+  await createBook(page, { title: "Dune", copy: {} });
+  await page.goto("/loans");
+  await button(page, "Lend a book").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Which book?");
+  await dialog.getByLabel("Search the library").fill("Du");
+  await dialog.getByRole("button", { name: /Dune/ }).click();
+  await button(dialog, "Choose another book").click();
+  await expect(dialog.getByLabel("Search the library")).toHaveValue("Du");
+});
+
+async function addCopy(page: Page, bookId: string, locationId?: string) {
+  const res = await page.request.post(`/api/v1/books/${bookId}/copies`, {
+    data: { locationId },
+  });
+  expect(res.status()).toBe(201);
+}
+
+/** Opens the window for `title` from the loans page and chooses Lena K. */
+async function chooseFromLoans(page: Page, title: string) {
+  await button(page, "Lend a book").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: title }).click();
+  await button(dialog, "Lena K.").click();
+  return dialog;
+}
+
+async function openToLend(page: Page) {
+  await setupAdmin(page);
+  await createContact(page, "Lena K.");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto("/loans");
+  return book;
+}
+
+test("the window keeps to its copy once the book is lent", async ({ page }) => {
+  await openToLend(page);
+  const dialog = await chooseFromLoans(page, "Dune");
+  await button(dialog, "Lend to Lena K.").click();
+  await expect(button(dialog, "Lena K. has it")).toBeVisible();
+  await expect
+    .poll(() => dialog.getByText("This book has no copy to lend.").count(), {
+      timeout: 1000,
+    })
+    .toBe(0);
+  await expect(button(dialog, "Lena K. has it")).toBeVisible();
+});
+
+test("a copy lent elsewhere meanwhile is said, not swapped", async ({
+  page,
+}) => {
+  await stopClock(page);
+  const book = await openToLend(page);
+  await addCopy(page, book.id, (await createLocation(page, "Study")).id);
+  const dialog = await chooseFromLoans(page, "Dune");
+  await expect(
+    dialog.getByRole("button", { name: "Copy", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Jay" });
+  await page.clock.fastForward("10:00");
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(
+    dialog.getByText("It was lent to Jay a moment ago."),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Copy", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a chosen copy that is gone is dropped and asked for again", async ({
+  page,
+}) => {
+  const book = await openToLend(page);
+  await addCopy(page, book.id, (await createLocation(page, "Study")).id);
+  const dialog = await chooseFromLoans(page, "Dune");
+  await page.request.delete(
+    `/api/v1/books/${book.id}/copies/${book.copies[0]?.id}`,
+  );
+  await button(dialog, "Lend to Lena K.").click();
+  const other = dialog.getByRole("button", { name: /Study/ });
+  await expect(other).toHaveAttribute("aria-pressed", "false");
+  await expect(button(dialog, "Try again")).toHaveCount(0);
+  await other.click();
+  await button(dialog, "Try again").click();
+  await expect(dialog).toBeHidden();
+});
+
+test("a lend whose answer was lost is not told as somebody else's", async ({
+  page,
+}) => {
+  await openToLend(page);
+  const dialog = await chooseFromLoans(page, "Dune");
+  await page.route(
+    "**/api/v1/loans/lent",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await button(dialog, "Lend to Lena K.").click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "The server cannot be reached.",
+  );
+  await button(dialog, "Try again").click();
+  await expect(dialog).toBeHidden();
+  expect(await lentCopies(page)).toHaveLength(1);
+});
+
+test("the focus goes on when Undo runs out on the book page", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  await createContact(page, "Lena K.");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const copies = page.getByRole("region", { name: "Copies and files" });
+  await button(copies, "Lend").click();
+  const dialog = page.getByRole("dialog", { name: "Lend Dune" });
+  await button(dialog, "Lena K.").click();
+  await button(dialog, "Lend to Lena K.").click();
+  await page.clock.fastForward(checkMark);
+  await expect(button(copies, "Undo")).toBeFocused();
+  await page.clock.fastForward(undoTime);
+  await expect(button(copies, "Mark returned: Dune")).toBeFocused();
+});
+
+test("a lend that ends on another page is told there, with Undo", async ({
+  page,
+}) => {
+  await openToLend(page);
+  const dialog = await chooseFromLoans(page, "Dune");
+  const held = Promise.withResolvers<void>();
+  await page.route("**/api/v1/loans/lent", async (route) => {
+    if (route.request().method() === "POST") await held.promise;
+    await route.continue();
+  });
+  await button(dialog, "Lend to Lena K.").click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  held.resolve();
+  await expect(toasts(page)).toContainText("Lena K. has Dune");
+  await button(toasts(page), "Undo").click();
+  await expect.poll(() => lentCopies(page)).toEqual([]);
+});
+
+test("Enter in a name's field takes the suggestion and sends nothing", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createContact(page, "Lena K.");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Tobias" });
+  await page.goto("/loans");
+  await button(page, "More for Dune").click();
+  await page.getByRole("menuitem", { name: "Edit loan" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit loan" });
+  await button(edit, "Someone else…").click();
+  const name = edit.getByLabel("Find or add a person");
+  await name.fill("Len");
+  await name.press("Enter");
+  await expect(button(edit, "Lena K.")).toBeFocused();
+  await expect(button(edit, "Lena K.")).toHaveAttribute("aria-pressed", "true");
+  await expect(edit).toBeVisible();
+  // Nobody to take: the field stays and the form is not sent.
+  await button(edit, "Someone else…").click();
+  await name.fill("Zora");
+  await name.press("Enter");
+  await expect(edit).toBeVisible();
+  await expect(name).toHaveValue("Zora");
+});
+
+test("Pick a day without a day lends nothing and says so", async ({ page }) => {
+  await openToLend(page);
+  const dialog = await chooseFromLoans(page, "Dune");
+  await button(dialog, "Pick a day").click();
+  const day = dialog.getByLabel("Back by");
+  await day.fill("");
+  await button(dialog, "Lend to Lena K.").click();
+  await expect(day).toBeFocused();
+  await expect(button(dialog, "Pick a day")).toHaveCount(2);
+  expect(await lentCopies(page)).toEqual([]);
+});
+
+/** Whether any two of them lie over each other. */
+const overlap = (elements: Locator) =>
+  elements.evaluateAll((all) => {
+    const boxes = all.map((element) => element.getBoundingClientRect());
+    return boxes.some((a, i) =>
+      boxes
+        .slice(i + 1)
+        .some(
+          (b) =>
+            a.left < b.right - 1 &&
+            b.left < a.right - 1 &&
+            a.top < b.bottom - 1 &&
+            b.top < a.bottom - 1,
+        ),
+    );
+  });
+
+test("covers and faces keep apart with text twice as large", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openToLend(page);
+  for (const name of ["Jonas", "Aylin", "Tobias"]) {
+    await createContact(page, name);
+  }
+  for (const title of ["Momo", "Emma", "Walden"]) {
+    await createBook(page, { title, copy: {} });
+  }
+  await page.goto("/loans");
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await button(page, "Lend a book").click();
+  const dialog = page.getByRole("dialog");
+  const covers = dialog.getByRole("listitem").getByRole("button");
+  await expect(covers).toHaveCount(4);
+  expect(await overlap(covers)).toBe(false);
+  await dialog.getByRole("button", { name: "Dune" }).click();
+  await expect(button(dialog, "Jonas")).toBeVisible();
+  const faces = dialog
+    .getByRole("group", { name: "Who gets it?" })
+    .locator("button > span:first-child");
+  expect(await overlap(faces)).toBe(false);
 });

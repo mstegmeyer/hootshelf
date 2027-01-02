@@ -25,6 +25,20 @@ export function directChildCount(
 }
 
 /**
+ * Whether a deleted place's contents may be left without a place. The places
+ * inside a room of the home would then stand on top beside it.
+ */
+export function mayGoNowhere(
+  places: readonly { id: string; parentId: string | null }[],
+  id: string,
+) {
+  const home = homeOf(places);
+  const inHome =
+    !!home && places.find((place) => place.id === id)?.parentId === home.id;
+  return !inHome || !places.some((place) => place.parentId === id);
+}
+
+/**
  * Where "to the top" takes a place. With a home that is into the home, as a
  * second place on top would end its being one; null where it is a room of it
  * already, or where leaving its room would end the home too.

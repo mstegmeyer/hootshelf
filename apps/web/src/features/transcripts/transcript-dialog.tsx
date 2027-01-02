@@ -5,8 +5,8 @@ import {
   trackOfUnknownLength,
 } from "@hootshelf/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Download, RefreshCw, Trash2, Upload } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { Download, Ellipsis, RefreshCw, Trash2, Upload } from "lucide-react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import {
@@ -33,6 +33,7 @@ import {
   useTranscript,
 } from "./queries";
 import { type TranscribedBook, TranscribeSection } from "./transcribe-section";
+import { useKeepFocus } from "./use-keep-focus";
 import { useTranscriber } from "./use-transcriber";
 
 const actionRow =
@@ -44,18 +45,19 @@ function ActionItem({ children }: { children: ReactNode }) {
   );
 }
 
-/** Shows, makes, uploads and removes an audiobook's transcript. */
-export function TranscriptDialog({
+/** Makes, uploads and removes an audiobook's transcript. */
+export function TranscriptBody({
   book,
-  closeFocus,
-  onClose,
+  onDone,
+  actionsOpen = false,
 }: {
   book: TranscribedBook;
-  /** What opened the dialog is a menu's item, which is gone by then. */
-  closeFocus: () => HTMLElement | null;
-  onClose: () => void;
+  /** Once a transcript has been made or saved, and that has been read. */
+  onDone: () => void;
+  /** Whether what can be done with a stored transcript shows at once. */
+  actionsOpen?: boolean;
 }) {
-  const { t } = useTranslation(["transcripts", "common"]);
+  const { t } = useTranslation(["transcripts", "reader", "common"]);
   const format = useFormat();
   const errorMessage = useErrorMessage();
   const { fileId } = book;
@@ -72,6 +74,8 @@ export function TranscriptDialog({
   const holdRemoval = useHoldRemoval();
   const input = useRef<HTMLInputElement>(null);
   const [isAgain, setIsAgain] = useState(false);
+  const [isMore, setIsMore] = useState(actionsOpen);
+  const more = useId();
   const read = useMutation({
     // Reading local files needs no connection.
     networkMode: "always",
@@ -229,28 +233,26 @@ export function TranscriptDialog({
         />
       );
     }
+    const upload = !transcript && (
+      <div className="flex flex-col items-start gap-2 border-border border-t pt-3 text-sm">
+        <p>{t("haveOne")}</p>
+        <Button variant="secondary" pending={read.isPending} onClick={pick}>
+          {t("uploadIt")}
+        </Button>
+        <p className="text-[13px] text-ink-muted leading-[18px]">
+          {t("format")}
+        </p>
+      </div>
+    );
     const section = (
       <TranscribeSection
         file={{ ...state, transcript: transcript ?? null }}
         book={book}
+        upload={upload}
       />
     );
     if (isTaken) return section;
 
-    const waysToAdd = (
-      <>
-        <p className="text-sm">{t("intro")}</p>
-        {section}
-        <p className="border-border border-t pt-4 text-ink-muted text-sm">
-          {t("format")}
-        </p>
-        <DialogFooter>
-          <Button variant="secondary" pending={read.isPending} onClick={pick}>
-            {t("upload")}
-          </Button>
-        </DialogFooter>
-      </>
-    );
     const stored = state.transcript;
     const added = stored && {
       date: format.date(stored.createdAt),
@@ -285,7 +287,7 @@ export function TranscriptDialog({
             {about}
           </div>
           <DialogFooter>
-            <Button onClick={onClose}>{t("done")}</Button>
+            <Button onClick={onDone}>{t("done")}</Button>
           </DialogFooter>
         </>
       );
@@ -302,17 +304,21 @@ export function TranscriptDialog({
           >
             {section}
             {about}
-            <ul className="shrink-0 overflow-hidden rounded-xl border border-border">
-              <ActionItem>
-                <a
-                  href={`/api/v1/files/${fileId}/transcript.vtt`}
-                  download
-                  className={actionRow}
-                >
-                  <Download aria-hidden size={18} />
-                  {t("download")}
-                </a>
-              </ActionItem>
+            <Button
+              variant="ghost"
+              aria-expanded={isMore}
+              aria-controls={isMore ? more : undefined}
+              onClick={() => setIsMore(!isMore)}
+              className="gap-1.5 self-start"
+            >
+              <Ellipsis aria-hidden size={18} />
+              {t("reader:more")}
+            </Button>
+            <ul
+              id={more}
+              hidden={!isMore}
+              className="shrink-0 overflow-hidden rounded-xl border border-border"
+            >
               {stored.until === null && (
                 <ActionItem>
                   <button
@@ -336,6 +342,16 @@ export function TranscriptDialog({
                 </PlainButton>
               </ActionItem>
               <ActionItem>
+                <a
+                  href={`/api/v1/files/${fileId}/transcript.vtt`}
+                  download
+                  className={actionRow}
+                >
+                  <Download aria-hidden size={18} />
+                  {t("download")}
+                </a>
+              </ActionItem>
+              <ActionItem>
                 <button
                   type="button"
                   className={cn(actionRow, "text-danger hover:text-danger")}
@@ -348,30 +364,52 @@ export function TranscriptDialog({
             </ul>
           </HeldRow>
         )}
-        {!transcript && waysToAdd}
+        {!transcript && section}
       </>
     );
   };
 
   return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        accept=".vtt,text/vtt"
+        aria-label={t("upload")}
+        hidden
+        onChange={(event) => {
+          const chosen = [...(event.target.files ?? [])];
+          event.target.value = "";
+          if (!state || chosen.length === 0) return;
+          save.reset();
+          read.mutate({ chosen, against: state });
+        }}
+      />
+      {view()}
+    </>
+  );
+}
+
+/** Makes and manages an audiobook's transcript from the book's page. */
+export function TranscriptDialog({
+  book,
+  closeFocus,
+  onClose,
+}: {
+  book: TranscribedBook;
+  /** What opened the dialog is a menu's item, which is gone by then. */
+  closeFocus: () => HTMLElement | null;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("transcripts");
+  const keepFocus = useKeepFocus();
+  return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent title={t("title")} layout="sheet" closeFocus={closeFocus}>
-        <input
-          ref={input}
-          type="file"
-          multiple
-          accept=".vtt,text/vtt"
-          aria-label={t("upload")}
-          hidden
-          onChange={(event) => {
-            const chosen = [...(event.target.files ?? [])];
-            event.target.value = "";
-            if (!state || chosen.length === 0) return;
-            save.reset();
-            read.mutate({ chosen, against: state });
-          }}
-        />
-        {view()}
+        <div ref={keepFocus} className="contents">
+          <TranscriptBody book={book} onDone={onClose} />
+        </div>
       </DialogContent>
     </Dialog>
   );

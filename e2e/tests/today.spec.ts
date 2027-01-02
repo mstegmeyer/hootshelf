@@ -11,8 +11,11 @@ import {
 import { lendCopy } from "../loans.ts";
 import {
   addProgress,
+  closeMoment,
   finishBook,
   holdEdge,
+  moment,
+  notFinished,
   rateBook,
   setStatus,
   signIn,
@@ -96,11 +99,9 @@ test("a double press finishes one book, and it can be undone", async ({
   await page.goto("/today");
 
   const finished = stage(page).getByRole("button", { name: "I finished it" });
-  await finished.click();
+  await finished.dblclick();
+  await closeMoment(page, "Middlemarch");
   await expect(onStage(page, "Emma")).toBeVisible();
-  // The second press of a double press, on what has taken the book's place.
-  await finished.click();
-  await expect(toasts(page)).toContainText("Marked “Middlemarch” as read");
   await page.reload();
   await expect(onStage(page, "Emma")).toBeVisible();
   const current = await page.request.get("/api/v1/reading/current");
@@ -115,10 +116,12 @@ test("finishing the book on the stage can be undone", async ({ page }) => {
   await expect(stage(page)).toContainText("Page 160 of 300");
 
   await stage(page).getByRole("button", { name: "I finished it" }).click();
-  await expect(toasts(page)).toContainText("Marked “Middlemarch” as read");
-  await expect(onStage(page, "No book is open")).toBeVisible();
+  await expect(moment(page, "Middlemarch")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "No book is open", includeHidden: true }),
+  ).toBeAttached();
 
-  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await notFinished(page, "Middlemarch");
   await expect(onStage(page, "Middlemarch")).toBeVisible();
   await expect(stage(page)).toContainText("Page 160 of 300");
 });
@@ -503,7 +506,7 @@ test("a book that comes back to the stage by itself takes no press at once", asy
   await page.goto("/today");
   await stage(page).getByRole("button", { name: "Show Emma" }).click();
   await stage(page).getByRole("button", { name: "I finished it" }).click();
-  await expect(onStage(page, "Middlemarch")).toBeVisible();
+  await expect(moment(page, "Emma")).toBeVisible();
   // Past the moment in which the first change swallows presses.
   await page.waitForTimeout(1600);
 
@@ -511,7 +514,7 @@ test("a book that comes back to the stage by itself takes no press at once", asy
   page.on("request", (request) => {
     if (request.url().endsWith("/finish")) finishes++;
   });
-  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await notFinished(page, "Emma");
   await expect(onStage(page, "Emma")).toBeVisible();
   await stage(page).getByRole("button", { name: "I finished it" }).click();
   await page.waitForTimeout(500);

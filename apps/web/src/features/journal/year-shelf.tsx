@@ -1,4 +1,5 @@
 import { fromIsoDate } from "@hootshelf/core";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Headphones } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -6,7 +7,10 @@ import { useTranslation } from "react-i18next";
 import { leaves } from "../../components/ui/leaves";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
+import { sessionQuery } from "../../lib/session";
 import { Spine } from "../books/spine";
+import { useEditRead } from "../finish/finish-provider";
+import { EditButton } from "../reading/edit-button";
 import { BookRow } from "../statistics/book-row";
 import type { FinishedRead, Journal } from "./queries";
 import { useCounted } from "./use-counted";
@@ -254,6 +258,9 @@ export function YearList({
   year,
 }: Months & { year: number }) {
   const format = useFormat();
+  const { t } = useTranslation("reading");
+  const { data: session } = useQuery(sessionQuery);
+  const { edit, opening } = useEditRead();
   const chosen = kind ? reads.filter((read) => kindOf(read) === kind) : reads;
   return (
     <div className="mt-6 flex flex-col gap-7">
@@ -272,10 +279,26 @@ export function YearList({
               >
                 {reads.map((read) => (
                   <li key={read.readingId}>
-                    <BookRow
-                      item={read}
-                      namesReader={journal?.userId === undefined}
-                    />
+                    <div className="flex items-center gap-1">
+                      <div className="min-w-0 flex-1">
+                        <BookRow
+                          item={read}
+                          namesReader={journal?.userId === undefined}
+                        />
+                      </div>
+                      {read.user.id === session?.user.id && (
+                        <EditButton
+                          label={`${t("review.title")}: ${read.book.title}`}
+                          pending={opening === read.readingId}
+                          onClick={() =>
+                            edit({
+                              book: read.book,
+                              readingId: read.readingId,
+                            })
+                          }
+                        />
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>

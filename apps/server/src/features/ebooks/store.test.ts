@@ -1200,7 +1200,10 @@ describe("replacing a file", () => {
 
     const { db, paths, clock } = app;
     const storing = storeEbook(db, paths, clock, userId, id, staged, true);
-    const removing = removeBooks(db, paths, [id], { copyIds: [], files });
+    const removing = removeBooks(db, paths, clock, [id], {
+      copyIds: [],
+      files,
+    });
     await storing;
     expect(await removing).toEqual({ removed: 0, kept: [id], inLibrary: [id] });
     expect(readFileSync(onDisk(files[0].path), "latin1")).toContain("second");

@@ -205,9 +205,9 @@ test("the e-book section leaves the audiobook alone", async ({
     .getByLabel("Upload e-book")
     .setInputFiles(epub("Two Files, revised"));
   const dialog = page.getByRole("dialog", {
-    name: "This book already has a EPUB file",
+    name: "Replace the EPUB file of Two Files?",
   });
-  await dialog.getByRole("button", { name: "Replace the file" }).click();
+  await dialog.getByRole("button", { name: "Replace" }).click();
   await expect(dialog).toBeHidden();
   await expect(ebooks).toHaveCount(1);
   await expect(audiobook.getByText("2 files")).toBeVisible();
@@ -379,13 +379,75 @@ test("replacing the audiobook asks first", async ({ page, audiobookDir }) => {
   await page.goto(`/books/${book.id}`);
   const section = contentsRow(page, "Audiobook");
   await rowAction(page, section, "Upload a new version");
-  const dialog = page.getByRole("dialog", { name: "Add an audiobook" });
-  await dialog.getByRole("button", { name: /Chaptered/ }).click();
-  await expect(dialog.getByText("Replace the audiobook?")).toBeVisible();
+  await page
+    .getByRole("dialog", { name: "Add an audiobook" })
+    .getByRole("button", { name: /Chaptered/ })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Replace the audiobook of Two Files?",
+  });
   await dialog.getByRole("button", { name: "Replace" }).click();
   await expect(dialog).toBeHidden();
   await expect(section.getByText("1 file")).toBeVisible();
   await expect(toasts(page)).toContainText("Replaced the audiobook");
+});
+
+test("chosen files replace the audiobook only after the question", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, "Chaptered", [
+    "chaptered.mp3",
+  ]);
+  let uploads = 0;
+  page.on("request", (request) => {
+    if (/\/api\/v1\/uploads$/.test(request.url())) uploads += 1;
+  });
+  await page.goto(`/books/${book.id}`);
+  const section = contentsRow(page, "Audiobook");
+  await rowAction(page, section, "Upload a new version");
+  await page.getByLabel("Choose files").setInputFiles(fixturePaths);
+  const question = page.getByRole("dialog", {
+    name: /Replace the audiobook of/,
+  });
+  await question.getByRole("button", { name: "Keep the old one" }).click();
+  await expect(question).toBeHidden();
+  expect(uploads).toBe(0);
+
+  await rowAction(page, section, "Upload a new version");
+  await page.getByLabel("Choose files").setInputFiles(fixturePaths);
+  await question.getByRole("button", { name: "Replace" }).click();
+  await expect(question).toBeHidden();
+  await expect(section.getByText("2 files")).toBeVisible();
+  await expect(toasts(page)).toContainText("Replaced the audiobook");
+});
+
+test("an entry of the import folder shows the ring and is pressed once", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Plain Book", copy: {} });
+  await placeInImport(audiobookDir, "Two Files", twoFiles);
+  let presses = 0;
+  const arrive = Promise.withResolvers<void>();
+  await page.route(/\/api\/v1\/uploads$/, async (route) => {
+    presses += 1;
+    await arrive.promise;
+    await route.continue();
+  });
+  await page.goto(`/books/${book.id}`);
+  await addToBook(page, "Add audiobook");
+  const entry = page
+    .getByRole("dialog", { name: "Add an audiobook" })
+    .getByRole("button", { name: /Two Files/ });
+  await entry.click();
+  await expect(entry).toHaveAttribute("aria-busy", "true");
+  await entry.click({ force: true });
+  arrive.resolve();
+  await expect(contentsRow(page, "Audiobook")).toBeVisible();
+  expect(presses).toBe(1);
 });
 
 test("an empty import folder says what to do", async ({ page }) => {

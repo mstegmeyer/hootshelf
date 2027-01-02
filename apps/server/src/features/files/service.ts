@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { and, asc, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
+import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { audioChapter, audioTrack, book, bookFile } from "../../db/schema.ts";
@@ -132,6 +133,7 @@ export async function syncFiles(db: Db, paths: Paths, bookId: string) {
 export async function removeFile(
   db: Db,
   paths: Paths,
+  clock: Clock,
   bookId: string,
   fileId: string,
   expected?: Expected,
@@ -142,7 +144,9 @@ export async function removeFile(
     file.format === "audio"
       ? await removeAudiobook(db, audiobookDir, bookId, fileId, expected)
       : await removeEbook(db, ebookDir, bookId, fileId, expected);
-  const { kept, inLibrary, coverPath } = deleteUnreferencedBook(db, bookId);
+  const { kept, inLibrary, coverPath } = db.transaction((tx) =>
+    deleteUnreferencedBook(tx, bookId, clock),
+  );
   if (coverPath) await deleteCoverFiles(paths, coverPath);
   return { removed, bookKept: kept, bookInLibrary: inLibrary };
 }

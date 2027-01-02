@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { Dialog as Primitive } from "radix-ui";
 import {
   type ComponentProps,
+  type CSSProperties,
   createContext,
   type ReactNode,
   type RefObject,
@@ -79,6 +80,7 @@ export function DialogContent({
   returnFocus,
   closeFocus,
   className,
+  style,
   children,
 }: {
   title: string;
@@ -112,6 +114,7 @@ export function DialogContent({
    */
   closeFocus?: () => HTMLElement | null | undefined;
   className?: string;
+  style?: CSSProperties;
   children: ReactNode;
 }) {
   const { t } = useTranslation("common");
@@ -164,11 +167,27 @@ export function DialogContent({
           }
           // Radix hears Escape before the field does: an open list (a
           // combobox) closes first, and a second Escape closes the dialog.
+          // A field that takes Escape for itself, such as a date to be given up.
+          if (
+            target instanceof HTMLElement &&
+            target.hasAttribute("data-keeps-escape")
+          ) {
+            event.preventDefault();
+            return;
+          }
           if (
             target instanceof HTMLElement &&
             target.getAttribute("role") === "combobox" &&
             target.getAttribute("aria-expanded") === "true" &&
             !target.hasAttribute("data-closes-dialog")
+          ) {
+            event.preventDefault();
+            return;
+          }
+          // A field with something in it that Escape empties first.
+          if (
+            target instanceof HTMLElement &&
+            target.hasAttribute("data-keeps-escape")
           ) {
             event.preventDefault();
             return;
@@ -212,6 +231,7 @@ export function DialogContent({
           layouts[layout],
           className,
         )}
+        style={style}
       >
         <div className="flex items-center justify-between gap-4">
           <Primitive.Title className="min-w-0 break-words font-[560] font-serif text-[1.4375rem] leading-[1.2]">

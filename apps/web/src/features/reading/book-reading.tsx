@@ -25,7 +25,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { Button } from "../../components/ui/button";
+import { Button, PlainButton } from "../../components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,6 +45,7 @@ import { useErrorMessage } from "../../lib/use-error-message";
 import { coverColor } from "../books/book-cover";
 import type { BookDetail } from "../books/queries";
 import { StatusLine } from "../books/status-line";
+import { useEditRead } from "../finish/finish-provider";
 import { BuyLink } from "./buy-link";
 import {
   clearingKey,
@@ -69,9 +70,10 @@ import {
   refreshReading,
 } from "./queries";
 import { type ReachedTranslate, reachedText } from "./reached-text";
-import { Stars, YourReview } from "./review";
+import { Stars } from "./stars";
 import { useFinish } from "./use-finish";
 import { useLogged } from "./use-logged";
+import { YourReview } from "./your-review";
 
 const statuses = ["want", "reading", "read", "abandoned"] as const;
 type Status = (typeof statuses)[number];
@@ -328,7 +330,7 @@ export function YourReading({ book }: { book: BookDetail }) {
             }
           />
           {data.onWishlist && <BuyLink book={book} />}
-          <History earlier={data.earlier} />
+          <History book={book} earlier={data.earlier} />
         </HeldRow>
       )}
     </section>
@@ -410,7 +412,7 @@ function StatusBody({
         </>
       );
     case "read":
-      return <YourReview bookId={book.id} current={current} />;
+      return <YourReview book={book} current={current} />;
     case "abandoned":
       return (
         <>
@@ -500,7 +502,6 @@ function StartDate({
       </p>
       <DateDialog
         bookId={bookId}
-        kind="start"
         value={startedOn}
         trigger={<EditButton label={t("book.changeStartDate")} />}
       />
@@ -555,19 +556,53 @@ function Reached({
   );
 }
 
-function History({ earlier }: { earlier: MyReading["earlier"] }) {
+function History({
+  book,
+  earlier,
+}: {
+  book: { id: string; title: string };
+  earlier: MyReading["earlier"];
+}) {
   const { t } = useTranslation("reading");
   const format = useFormat();
+  const { edit, opening } = useEditRead();
   const last = earlier.find((r) => r.endedOn)?.endedOn;
   if (earlier.length === 0) return null;
   return (
-    <p className="text-[13px] text-ink-muted leading-5">
-      {t("book.history", { count: earlier.length })}
-      {last &&
-        t("book.historyFinished", {
-          month: format.monthYear(fromIsoDate(last)),
+    <div className="flex flex-col items-start gap-1 text-[13px] text-ink-muted leading-5">
+      <p>
+        {t("book.history", { count: earlier.length })}
+        {last &&
+          t("book.historyFinished", {
+            month: format.monthYear(fromIsoDate(last)),
+          })}
+      </p>
+      <ul>
+        {earlier.map(({ id, status, endedOn }) => {
+          const date = endedOn && format.date(fromIsoDate(endedOn));
+          return (
+            <li key={id}>
+              <PlainButton
+                pending={opening === id}
+                onClick={() =>
+                  edit({
+                    book: { id: book.id, title: book.title },
+                    readingId: id,
+                  })
+                }
+                className="min-h-7 cursor-pointer underline underline-offset-2 hover:text-ink touch:min-h-11"
+              >
+                {!date
+                  ? t("book.finishedUndated")
+                  : status === "abandoned"
+                    ? t("book.stoppedOn", { date })
+                    : t("book.finishedOn", { date })}
+              </PlainButton>
+            </li>
+          );
         })}
-    </p>
+      </ul>
+    </div>
   );
 }
 

@@ -28,7 +28,13 @@ import { SeriesRef } from "../series/routes.ts";
 import { attachUpload } from "../uploads/service.ts";
 import { addBook } from "./add.ts";
 import { compareWithCatalogue } from "./compare.ts";
-import { addCopy, moveCopies, removeCopy, updateCopy } from "./copies.ts";
+import {
+  addCopy,
+  moveCopies,
+  moveCopiesBack,
+  removeCopy,
+  updateCopy,
+} from "./copies.ts";
 import { readCover, removeCover } from "./covers.ts";
 import { getBook } from "./detail.ts";
 import { editBook, replaceCover } from "./edit.ts";
@@ -45,7 +51,7 @@ import {
 import { bookLimits } from "./limits.ts";
 import { chooseCover, lookUpCover, refreshFromCatalogue } from "./refresh.ts";
 import { removeBooks } from "./remove.ts";
-import { setGenre } from "./service.ts";
+import { setGenre, setGenreBack } from "./service.ts";
 
 const maxCoverBytes = 10 * 1024 * 1024;
 /** Room in a cover's request for the multipart boundaries and headers. */
@@ -182,6 +188,9 @@ const LibraryItem = z
     availability: z.enum(["shelf", "lent"]).openapi({
       description:
         "`lent` when the household has copies and every one is lent out",
+    }),
+    hasLentCopy: z.boolean().openapi({
+      description: "At least one of the household's copies is lent out",
     }),
     locationPath: z.array(z.string()).openapi({
       description: "Where the first available copy is; empty if not placed",
@@ -492,6 +501,16 @@ const LibraryShelves = z
 
 const BookIds = z.array(z.string()).min(1).max(maxBookBatch);
 
+const FormerPlace = z.object({
+  copyId: z.string(),
+  locationId: z.string().nullable(),
+});
+
+const FormerGenre = z.object({
+  bookId: z.string(),
+  genreId: z.string().nullable(),
+});
+
 const BookParams = z.object({ id: z.string() });
 
 const Differing = BookFields.pick({
@@ -772,6 +791,10 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
           z.object({
             moved: z.number().int(),
             skipped: z.array(z.string()),
+            before: z.array(FormerPlace).openapi({
+              description:
+                "Where each copy that now stands elsewhere was, for `/books/move-copies/back`",
+            }),
           }),
           "The copies moved",
         ),
@@ -779,6 +802,37 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       },
     }),
     (c) => c.json(moveCopies(c.var.db, c.req.valid("json")), 200),
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/move-copies/back",
+      tags: ["Books"],
+      summary: "Take a move of several books back",
+      description:
+        "Returns each copy of `items` that still stands at `from` (the `to` of the move) to its `locationId`. A copy that stands at its `locationId` already counts as moved. `skipped` counts the items left as they are: the copy moved on since or is gone, or its former place is gone. An unknown `from` moves nothing.",
+      request: {
+        body: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: z.object({
+                items: z.array(FormerPlace).min(1).max(maxBookBatch),
+                from: z.string().nullable(),
+              }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: json(
+          z.object({ moved: z.number().int(), skipped: z.number().int() }),
+          "The copies moved back",
+        ),
+        ...errors,
+      },
+    }),
+    (c) => c.json(moveCopiesBack(c.var.db, c.req.valid("json")), 200),
   )
   .openapi(
     createRoute({
@@ -802,11 +856,51 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
         },
       },
       responses: {
-        200: json(z.object({ changed: z.number().int() }), "The genre is set"),
+        200: json(
+          z.object({
+            changed: z.number().int(),
+            before: z.array(FormerGenre).openapi({
+              description:
+                "The former genre of each book changed, for `/books/genre/back`",
+            }),
+          }),
+          "The genre is set",
+        ),
         ...errors,
       },
     }),
     (c) => c.json(setGenre(c.var.db, c.req.valid("json")), 200),
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/genre/back",
+      tags: ["Books"],
+      summary: "Take a change of genre back",
+      description:
+        "Gives each book of `items` that still has the genre `from` its `genreId` again. A book that has its `genreId` already counts as changed. `skipped` counts the items left as they are: the book was changed since or is gone, or its former genre is gone.",
+      request: {
+        body: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: z.object({
+                items: z.array(FormerGenre).min(1).max(maxBookBatch),
+                from: z.string().nullable(),
+              }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: json(
+          z.object({ changed: z.number().int(), skipped: z.number().int() }),
+          "The former genres are set",
+        ),
+        ...errors,
+      },
+    }),
+    (c) => c.json(setGenreBack(c.var.db, c.req.valid("json")), 200),
   )
   .openapi(
     createRoute({
@@ -853,7 +947,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
     async (c) => {
       const { bookIds, only } = c.req.valid("json");
       return c.json(
-        await removeBooks(c.var.db, c.var.paths, bookIds, only),
+        await removeBooks(c.var.db, c.var.paths, c.var.clock, bookIds, only),
         200,
       );
     },
@@ -1195,7 +1289,10 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
     }),
     async (c) => {
       const { id, copyId } = c.req.valid("param");
-      return c.json(await removeCopy(c.var.db, c.var.paths, id, copyId), 200);
+      return c.json(
+        await removeCopy(c.var.db, c.var.paths, c.var.clock, id, copyId),
+        200,
+      );
     },
   )
   .openapi(

@@ -671,16 +671,12 @@ async function applyDecisions(
         if (known !== undefined) {
           bookId = known;
         } else {
+          // By name: the series found by the lookup may be gone by now.
           const seriesInput = candidate?.series
-            ? candidate.series.id
-              ? {
-                  seriesId: candidate.series.id,
-                  seriesPosition: candidate.series.position,
-                }
-              : {
-                  seriesName: candidate.series.name,
-                  seriesPosition: candidate.series.position,
-                }
+            ? {
+                seriesName: candidate.series.name,
+                seriesPosition: candidate.series.position,
+              }
             : {};
 
           bookId = createBook(

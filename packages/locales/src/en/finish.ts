@@ -24,6 +24,11 @@ const finish = {
   atHome: "At home",
   done: "Done",
   doneAndStart: "Done, and start {{title}}",
+  noteNotSaved: "Your note on {{title}} was not saved.",
+  openAgain: "Open again",
+  saveFailed: "Your change to “{{title}}” was not saved. {{reason}}",
+  openFailed: "“{{title}}” could not be opened. {{reason}}",
+  startFailed: "“{{title}}” was not started. {{reason}}",
 };
 
 export default finish;

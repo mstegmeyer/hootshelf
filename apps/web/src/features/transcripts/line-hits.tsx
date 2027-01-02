@@ -12,37 +12,32 @@ export type LineHit = InferResponseType<
   200
 >["items"][number];
 
-/** Lines that were found; choosing one plays from it. */
-export function LineHits({
-  hits,
-  inOneBook,
-  onChosen,
-}: {
-  hits: LineHit[];
-  inOneBook?: boolean;
-  onChosen?: () => void;
-}) {
-  const { t } = useTranslation("transcripts");
+/** Plays from a line that was found. */
+export function usePlayHit() {
   const player = usePlayer();
   const toast = useToast();
   const errorMessage = useErrorMessage();
-  const chapterName = useChapterName();
 
-  const play = ({
-    bookId,
-    fileId,
-    title,
-    authors,
-    coverUrl,
-    start,
-  }: LineHit) => {
+  return ({ bookId, fileId, title, authors, coverUrl, start }: LineHit) => {
     const book = { id: bookId, title, authors, coverUrl };
     player.openAt(book, fileId, start, hitLeadMs).catch((error: unknown) => {
       const failure = error instanceof Error ? error : new Error(String(error));
       toast({ message: errorMessage(failure) });
     });
-    onChosen?.();
   };
+}
+
+/** Lines that were found; choosing one plays from it. */
+export function LineHits({
+  hits,
+  inOneBook,
+}: {
+  hits: LineHit[];
+  inOneBook?: boolean;
+}) {
+  const { t } = useTranslation("transcripts");
+  const chapterName = useChapterName();
+  const play = usePlayHit();
 
   return (
     <ul className="-mx-2 flex shrink-0 flex-col">

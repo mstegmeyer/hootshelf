@@ -16,6 +16,7 @@ const marks = {
   bookmarks: "Bookmarks",
   empty: "No bookmarks yet",
   emptyReading: "Tap the bookmark while reading to remember a page.",
+  emptyBoth: "Your bookmarks and highlights show up here.",
   emptyListening: "Tap the bookmark while listening to remember a moment.",
   failed: "Could not save the bookmark.",
   backToPlace: "Back to where you were",

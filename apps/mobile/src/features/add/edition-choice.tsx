@@ -17,11 +17,14 @@ export function EditionChoice({
   candidate,
   matches,
   value,
+  recordedAt,
   onChoose,
 }: {
   candidate: Candidate;
   matches: BookMatch[];
   value: string | null | undefined;
+  /** Where a shelf check has a book of these that it misses. */
+  recordedAt?: (bookId: string) => string | undefined;
   onChoose: (bookId: string | null) => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -36,6 +39,7 @@ export function EditionChoice({
           <Mine
             key={book.id}
             book={book}
+            recorded={recordedAt?.(book.id)}
             selected={value === book.id}
             onPress={() => onChoose(book.id)}
           />
@@ -56,12 +60,50 @@ export function EditionChoice({
   );
 }
 
+/** The catalogues' books that a title may mean. */
+export function EditionHits({
+  candidates,
+  onChoose,
+}: {
+  candidates: Candidate[];
+  onChoose: (candidate: Candidate) => void;
+}) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("add");
+  return (
+    <View style={styles.section}>
+      <Text style={styles.heading} accessibilityRole="header">
+        {t("edition.ask")}
+      </Text>
+      <View style={styles.editions}>
+        {candidates.map((candidate, index) => (
+          <Edition
+            // Catalogue results without an ISBN can match in every field.
+            // biome-ignore lint/suspicious/noArrayIndexKey: see above
+            key={index}
+            id={candidate.isbn13 ?? candidate.title}
+            title={candidate.title}
+            authors={candidate.authors}
+            previewUrl={candidate.coverPreviewUrl}
+            facts={[candidate.publisher, candidate.publishedYear]}
+            pages={candidate.pageCount}
+            note={candidate.authors.join(", ")}
+            onPress={() => onChoose(candidate)}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function Mine({
   book,
+  recorded,
   selected,
   onPress,
 }: {
   book: BookMatch["book"];
+  recorded?: string;
   selected: boolean;
   onPress: () => void;
 }) {
@@ -76,6 +118,7 @@ function Mine({
       facts={[known?.publishedYear]}
       pages={known?.pageCount}
       note={t("edition.mine")}
+      recorded={recorded}
       selected={selected}
       onPress={onPress}
     />
@@ -86,6 +129,7 @@ function Edition({
   facts,
   pages,
   note,
+  recorded,
   selected,
   onPress,
   ...cover
@@ -98,7 +142,9 @@ function Edition({
   facts: (string | number | null | undefined)[];
   pages: number | null | undefined;
   note: string;
-  selected: boolean;
+  recorded?: string;
+  /** Left out where pressing one goes on at once. */
+  selected?: boolean;
   onPress: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -108,9 +154,11 @@ function Edition({
     .join(", ");
   return (
     <Pressable
-      accessibilityRole="radio"
+      accessibilityRole={selected === undefined ? "button" : "radio"}
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={[cover.title, line, note].filter(Boolean).join(", ")}
+      accessibilityLabel={[...new Set([cover.title, line, note, recorded])]
+        .filter(Boolean)
+        .join(", ")}
       onPress={onPress}
       style={[styles.edition, selected && styles.selected]}
     >
@@ -121,7 +169,8 @@ function Edition({
         width={coverWidth}
       />
       {line !== "" && <Text style={styles.line}>{line}</Text>}
-      <Text style={styles.note}>{note}</Text>
+      {note !== "" && <Text style={styles.note}>{note}</Text>}
+      {recorded && <Text style={styles.line}>{recorded}</Text>}
     </Pressable>
   );
 }

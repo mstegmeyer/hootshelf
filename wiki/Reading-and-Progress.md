@@ -42,21 +42,22 @@ the current read-through are under "Logged so far". To correct a wrong one,
 remove it there and log the right one. Removing the last page of a finished book
 makes it a book you are reading again.
 
-In the phone apps, a finished book opens a screen of its own. There you can give
-it stars, write a note, change the day, choose what to read next or take the
-finish back with **Not finished yet**. Each choice is saved at once, also
-offline.
+A finished book opens a window, in the web app and on a screen of its own in the
+phone apps. There you can give it stars, write a note, change the day, choose
+what to read next or take the finish back with **Not finished yet**. Each choice
+is saved at once, in the phone apps also offline. The book is read as soon as you
+finish it, so closing the window loses nothing.
 
-When you finish a book that you have in more than one form, for example on paper
-and as an EPUB file, Hootshelf asks **How did you read it?** Your answer counts in
-the [statistics](Statistics.md). You can skip the question. If there is only one
-form, or if you read or listened in Hootshelf itself, it is filled in without
-asking.
+If you have the book in more than one form, for example on paper and as an EPUB
+file, the window asks **How did you read it?** Your answer counts in the
+[statistics](Statistics.md). You can leave it open. If there is only one form, or
+if you read or listened in Hootshelf itself, it is filled in without asking.
 
 You can rate a finished book with one to five stars and add a note. Everyone in
 the household sees both. The pencil next to the stars opens your note, how you
-read the book (**Read as**) and the days you started and finished. Either day can
-be unknown, and a tap on the chosen form clears it.
+read the book and the days you started and finished. Either day can be unknown,
+and a tap on the chosen form clears it. The same window opens for an earlier
+read from the card of the book and from the list in your Journal.
 
 Finished too early? **Not finished yet** puts the book back to Reading. In the
 web app it is in the "···" menu of the Reading card, in the phone apps below the

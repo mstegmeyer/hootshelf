@@ -3,7 +3,13 @@ import { router } from "expo-router";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { catalogueAsk, findBooks, offered, whereOf } from "../../data/find.ts";
+import {
+  catalogueAsk,
+  findBooks,
+  keepsIsbn,
+  offered,
+  whereOf,
+} from "../../data/find.ts";
 import { getBook, listLibrary } from "../../data/library.ts";
 import { readOnce } from "../../data/read-once.ts";
 import { listCurrent } from "../../data/reading.ts";
@@ -78,7 +84,9 @@ export function FindResults({ q, own }: { q: string; own?: string }) {
       known,
     );
   });
+  const keeping = keepsIsbn(catalogueAsk(q), reachable, total);
   const nothing =
+    !keeping &&
     catalogues.settled &&
     !catalogues.error &&
     total + close.length + toAdd.length === 0;
@@ -94,8 +102,6 @@ export function FindResults({ q, own }: { q: string; own?: string }) {
           .join(", ")
       : null,
   );
-
-  const asked = catalogueAsk(q);
 
   return (
     <>
@@ -140,9 +146,7 @@ export function FindResults({ q, own }: { q: string; own?: string }) {
       {!reachable && (
         <View style={styles.section}>
           <Text style={styles.note}>{t("offline")}</Text>
-          {asked?.kind === "isbn" && total === 0 && (
-            <KeepIsbn key={asked.value} isbn13={asked.value} />
-          )}
+          {keeping && <KeepIsbn key={keeping} isbn13={keeping} />}
         </View>
       )}
       {(catalogues.looking || catalogues.error || toAdd.length > 0) && (

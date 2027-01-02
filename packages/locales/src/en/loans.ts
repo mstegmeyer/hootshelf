@@ -62,10 +62,6 @@ const loans = {
     undo: "Undo",
   },
   lend: {
-    title: "Lend this book",
-    to: "Lend to",
-    copy: "Copy",
-    lentOn: "Lent on",
     dueOn: "Back by (optional)",
     noDueOn: "No date",
     removeDueOn: "Remove date",
@@ -73,7 +69,6 @@ const loans = {
     submit: "Lend",
     submitTo: "Lend to {{name}}",
     copyLent: "This copy is already lent out.",
-    lentTo: "Lent to {{name}}",
     titleOf: "Lend {{title}}",
     placeKept: "Its place on {{place}} is kept",
     who: "Who gets it?",
@@ -104,7 +99,6 @@ const loans = {
     },
   },
   pick: {
-    title: "Lend a book",
     search: "Search the library",
     placeholder: "Title, author or ISBN",
     noMatches: "No book on the shelf matches.",

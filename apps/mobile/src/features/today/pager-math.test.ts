@@ -4,6 +4,7 @@ import {
   isSettled,
   pagerPlace,
   settleMs,
+  standOn,
   turnTo,
 } from "./pager-math.ts";
 
@@ -54,6 +55,13 @@ test("gives the next book the place of one that leaves, until it returns", () =>
     at: 0,
     changes: 1,
   });
+});
+
+test("stands on a book just started, also before it has arrived", () => {
+  const a = { id: "a", at: 0, changes: 0 };
+  expect(standOn(a, "c", ["a", "c"])).toEqual({ id: "c", at: 1, changes: 1 });
+  const early = followBook(standOn(a, "c", ["a"]), ["a"]);
+  expect(followBook(early, ["a", "c"])).toMatchObject({ id: "c", at: 1 });
 });
 
 test("clamps to the last book, and waits with none", () => {

@@ -1,152 +1,80 @@
-import {
-  actionTimes,
-  type ReadFormat,
-  todayIso,
-  type UndoFinish,
-  undoFinish,
-} from "@hootshelf/core";
+import { actionTimes, todayIso, undoFinish } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { outlivesPage, whileHere } from "../../lib/page-left";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { fetchBook } from "../books/queries";
-import { useClearStatus, useDropClearing } from "./clear-status";
-import { formatsOf, useFormatQuestion } from "./format-question";
+import type { Before } from "../finish/finish-moment";
+import { useFinishMoment } from "../finish/finish-provider";
+import { isStill, type Page, pageNow } from "../finish/page-now";
+import { useDropClearing } from "./clear-status";
 import { awaitMoves } from "./open-moves";
-import { type CurrentReading, type MyReading, refreshReading } from "./queries";
-import { useReviewDialog } from "./review";
+import { type MyReading, refreshReading } from "./queries";
+import { useUndoFinish } from "./undo-finish";
 import { useSendRemoved } from "./use-logged";
 
 type FinishedBook = { id: string; title: string };
-/** The current read-through before the finish, null for none. */
-type Before = Pick<CurrentReading, "status"> | null;
 
 /**
- * Confirms a finish with a toast that offers to undo it where that can bring
- * back the status from before. Every way of finishing a book calls it. A read
- * the server could not give a format is asked about first.
+ * Opens the window of a finished book. Every way of finishing calls it. An
+ * answer that comes after the user has gone on says so in a message instead,
+ * from which the window can still be opened.
  */
 export function useConfirmFinished() {
   const { t } = useTranslation("reading");
-  const queryClient = useQueryClient();
-  const clearStatus = useClearStatus();
-  const dropClearing = useDropClearing();
   const toast = useToast();
-  const openReview = useReviewDialog();
-  const askFormat = useFormatQuestion();
+  const moments = useFinishMoment();
+  const undo = useUndoFinish();
   const errorMessage = useErrorMessage();
 
-  const undo = async (
-    bookId: string,
-    plan: NonNullable<UndoFinish>,
-    finishedId: string,
-  ) => {
-    dropClearing(bookId);
-    try {
-      if (plan.kind === "reopen") {
-        await unwrap(
-          api.reading.books[":bookId"].reopen.$post({
-            param: { bookId },
-            json: {
-              status: plan.status,
-              ifCurrent: { id: finishedId, status: "read" },
-            },
-          }),
-        );
-      } else {
-        await clearStatus(bookId, { id: finishedId, status: "read" });
-      }
-    } catch (error) {
-      toast({ message: errorMessage(error as Error), tone: "error" });
-    }
-    await refreshReading(queryClient);
-  };
-
-  const confirm = (
-    book: FinishedBook,
-    before: Before,
-    finished: MyReading["current"],
-    format: ReadFormat | null,
-    refusal?: string,
-  ) => {
-    const plan = undoFinish(before);
-    const offer =
-      plan && finished
-        ? {
-            ms: actionTimes.undo,
-            onClick: () => void undo(book.id, plan, finished.id),
-          }
-        : undefined;
-    const message = t("finishedToast.marked", { title: book.title });
-    toast({
-      message: refusal
-        ? t("finishedToast.markedOnly", { title: book.title, reason: refusal })
-        : message,
-      undo: offer,
-      actions: finished
-        ? [
-            {
-              label: t("finishedToast.rate"),
-              // Every action closes the toast: it comes back with "Undo"
-              // when the dialog closes, saved or not.
-              onClick: () =>
-                openReview(
-                  {
-                    bookId: book.id,
-                    readingId: finished.id,
-                    rating: finished.rating,
-                    note: finished.note,
-                    startedOn: finished.startedOn,
-                    endedOn: finished.endedOn,
-                    format,
-                  },
-                  offer ? () => toast({ message, undo: offer }) : undefined,
-                ),
-            },
-          ]
-        : undefined,
-    });
-  };
-
-  return async ({
+  return ({
     book,
     before,
     state,
     refusal,
+    at,
   }: {
     book: FinishedBook;
-    before: Before;
+    /** Left out when it is not known. */
+    before?: Before;
     /** What the finish answered with. */
     state: MyReading;
     /** Why a change that came with the finish was not saved. */
     refusal?: string;
+    at: Page;
   }) => {
     const { current, borrowedFrom } = state;
-    // A book that was read already only had its date changed.
-    if (current && current.format === null && before?.status !== "read") {
-      // Not through the query cache: the refresh that follows a finish would
-      // restart the request with retries, and offline it would wait. The time
-      // limit keeps a hanging request from holding back the toast.
-      const details = await fetchBook(book.id, AbortSignal.timeout(4000)).catch(
-        () => null,
-      );
-      if (details && formatsOf(details, borrowedFrom).length > 1) {
-        askFormat({
-          book: details,
-          readingId: current.id,
-          borrowedFrom,
-          onClose: (format) => confirm(book, before, current, format, refusal),
-        });
-        return;
-      }
-    }
-    confirm(book, before, current, current?.format ?? null, refusal);
+    if (!current) return;
+    const open = () =>
+      moments.open({
+        book: { id: book.id, title: book.title },
+        readingId: current.id,
+        read: current,
+        borrowedFrom,
+        finished: { before, refusal },
+      });
+    if (isStill(at)) return open();
+    const plan = before === undefined ? null : undoFinish(before);
+    toast({
+      message: refusal
+        ? t("finishedToast.markedOnly", { title: book.title, reason: refusal })
+        : t("finishedToast.marked", { title: book.title }),
+      undo: plan
+        ? {
+            ms: actionTimes.undo,
+            onClick: () =>
+              void undo(book.id, plan, current.id).catch((error: Error) =>
+                toast({ message: errorMessage(error), tone: "error" }),
+              ),
+          }
+        : undefined,
+      actions: [{ label: t("finishedToast.rate"), onClick: open }],
+    });
   };
 }
 
-/** Marks a book as read today and confirms it with `useConfirmFinished`. */
+/** Marks a book as read today and opens its window. */
 export function useFinish() {
   const queryClient = useQueryClient();
   const confirmFinished = useConfirmFinished();
@@ -154,7 +82,8 @@ export function useFinish() {
   const dropClearing = useDropClearing();
 
   return useMutation({
-    mutationFn: async ({ book }: { book: FinishedBook; before: Before }) => {
+    onMutate: pageNow,
+    mutationFn: async ({ book }: { book: FinishedBook; before?: Before }) => {
       dropClearing(book.id);
       await whileHere(awaitMoves(book.id));
       await whileHere(sendRemoved(book.id));
@@ -165,8 +94,8 @@ export function useFinish() {
         ),
       );
     },
-    onSuccess: (state, { book, before }) => {
-      void confirmFinished({ book, before, state });
+    onSuccess: (state, { book, before }, at) => {
+      confirmFinished({ book, before, state, at });
       return refreshReading(queryClient);
     },
   });

@@ -26,6 +26,7 @@ import { useHeld } from "../../lib/held";
 import { outlivesPage, whileHere } from "../../lib/page-left";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { pageNow } from "../finish/page-now";
 import { awaitMoves, giveUpFailed } from "./open-moves";
 import { type Place, PlaceNotSaved } from "./place-saver";
 import { ProgressBar } from "./progress-bar";
@@ -136,6 +137,7 @@ export function ProgressDialog({
 
   const pageCount = book.pageCount ?? (Number(totalPages) || undefined);
   const save = useMutation({
+    onMutate: pageNow,
     mutationFn: async (mode: "save" | "finish") => {
       // Its undo would be taken for one of what is saved here. A page that has
       // failed is in the field here, as it was or corrected.
@@ -194,7 +196,7 @@ export function ProgressDialog({
         return { state: last.state, refusal: reasonOf(error as Error) };
       }
     },
-    onSuccess: async (saved, mode) => {
+    onSuccess: async (saved, mode, at) => {
       await refreshReading(queryClient);
       if (!saved) return;
       const { state, refusal } = saved;
@@ -202,7 +204,8 @@ export function ProgressDialog({
       onClose();
       // "I finished the book", or the last page, which finishes it too.
       if (state.current?.status === "read") {
-        void confirmFinished({
+        confirmFinished({
+          at,
           book,
           before: { status: "reading" },
           state,

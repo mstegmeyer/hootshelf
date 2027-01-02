@@ -133,3 +133,15 @@ export function watchProgress(page: Page) {
   });
   return sent;
 }
+
+/** The window of a book just finished. */
+export const moment = (page: Page, title = "Dune") =>
+  page.getByRole("dialog", { name: `You finished ${title}` });
+
+export const closeMoment = (page: Page, title?: string) =>
+  moment(page, title)
+    .getByRole("button", { name: "Done", exact: true })
+    .click();
+
+export const notFinished = (page: Page, title?: string) =>
+  moment(page, title).getByRole("button", { name: "Not finished yet" }).click();

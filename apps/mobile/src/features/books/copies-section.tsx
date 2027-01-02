@@ -326,7 +326,13 @@ const themedStyles = themed((colors) =>
     },
     text: { flexGrow: 1, flexBasis: 150 },
     target: { minHeight: 44, justifyContent: "center" },
-    format: { flexDirection: "row", alignItems: "center", gap: 6 },
+    format: {
+      flexDirection: "row",
+      alignItems: "center",
+      // `target` centres along the row here.
+      justifyContent: "flex-start",
+      gap: 6,
+    },
     field: {
       minHeight: 44,
       fontSize: 15,

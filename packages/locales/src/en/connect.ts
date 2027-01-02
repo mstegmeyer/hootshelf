@@ -10,9 +10,12 @@ const connect = {
     "This server has no administrator yet. Create the administrator account in a web browser, then sign in here.",
   openInBrowser: "Open in browser",
   checkAgain: "Check again",
-  scanQr: "Scan QR code",
-  scanQrPrompt:
-    "Open Hootshelf in a web browser and point the camera at the QR code. It is in the settings, under Devices. An older server has it under Apps & e-readers or Account.",
+  scanTitle: "Scan the code in the web app",
+  scanWhere:
+    "You find it in the web app’s settings, under Devices. An older server has it under Apps & e-readers or Account.",
+  openCamera: "Open the camera",
+  typeAddress: "Type the address",
+  anotherServer: "Another server",
   scanQrCancel: "Cancel",
   scanQrDenied:
     "The camera is not allowed. Allow it in Settings, or type the address.",
@@ -20,8 +23,7 @@ const connect = {
     "The camera is not allowed. Allow it, or type the address.",
   scanQrAllow: "Allow camera",
   scanQrSettings: "Open Settings",
-  invalidLink:
-    "This is not a Hootshelf connect code. Use the QR code in the web app’s settings, under Devices. An older server has it under Apps & e-readers or Account.",
+  invalidLink: "This is not a code from Hootshelf.",
   otherServer: {
     title: "Connect to another server?",
     text: "The link or code leads to {{server}} instead of {{current}}. Continue only if you expected this.",

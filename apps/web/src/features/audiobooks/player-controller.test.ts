@@ -312,6 +312,32 @@ describe("playing", () => {
     expect(audio.paused).toBe(true);
     expect(player.state.get()).toMatchObject({ isPlaying: false, sleep: null });
   });
+
+  it("gives a running sleep timer more minutes", async () => {
+    const { audio, player, openAndLoad } = setup();
+    await openAndLoad();
+    player.setSleep(15);
+    await vi.advanceTimersByTimeAsync(10 * minute);
+
+    player.addSleepMinutes(5);
+    expect(player.state.get().sleepSpan).toBe(20 * minute);
+    await vi.advanceTimersByTimeAsync(9 * minute);
+    expect(audio.paused).toBe(false);
+    await vi.advanceTimersByTimeAsync(minute);
+
+    expect(audio.paused).toBe(true);
+  });
+
+  it("plays at a speed that is tried out without keeping it", async () => {
+    const { audio, player, settings, openAndLoad } = setup();
+    await openAndLoad();
+
+    player.previewRate(1.5);
+
+    expect(audio.playbackRate).toBe(1.5);
+    expect(player.state.get().rate).toBe(1.5);
+    expect(settings.get().rate).toBe(1);
+  });
 });
 
 describe("pausing", () => {

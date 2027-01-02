@@ -1,7 +1,9 @@
 import { router, Stack } from "expo-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { useAnnounce } from "../shell/announce.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { Toolbar } from "../shell/toolbar";
@@ -23,6 +25,31 @@ export function Waiting({ children }: { children: ReactNode }) {
     </>
   );
 }
+
+/** A spinner that says what it waits for, also to a screen reader. */
+export function Searching({ text }: { text: string }) {
+  const rows = useThemed(themedStyles);
+  const colors = useColors();
+  useAnnounce(text);
+  return (
+    <View style={rows.searching}>
+      <ActivityIndicator size="small" color={colors.inkMuted} />
+      <Text style={rows.text}>{text}</Text>
+    </View>
+  );
+}
+
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    searching: { flexDirection: "row", alignItems: "center", gap: 10 },
+    text: {
+      flexShrink: 1,
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.inkMuted,
+    },
+  }),
+);
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 16, ...readableColumn },

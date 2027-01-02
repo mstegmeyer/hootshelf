@@ -3,11 +3,8 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import type { copy } from "../../data/schema.ts";
 import { themed, useThemed } from "../../use-colors.ts";
-import { type PersonChoice, PersonPicker } from "../contacts/person-picker.tsx";
-import { DueDayField } from "../loans/due-day-field.tsx";
-import { LocationRow } from "../locations/location-row.tsx";
+import type { PersonChoice } from "../contacts/person-picker.tsx";
 import { ChoicePill } from "../shell/choice-pill.tsx";
-import { SegmentedControl } from "../shell/segmented-control.tsx";
 
 const ownershipKinds = ["library", "borrowed", "reading-list"] as const;
 type OwnershipKind = (typeof ownershipKinds)[number];
@@ -45,78 +42,6 @@ export function ownershipJson(ownership: Ownership) {
   };
 }
 
-/**
- * "This book is": in our library on a shelf and in a format, borrowed from
- * someone, or only wanted; as the scan board lays it out.
- */
-export function OwnershipFields({
-  value,
-  onChange,
-  withFormat = true,
-}: {
-  value: Ownership;
-  onChange: (value: Ownership) => void;
-  /** False where the format is asked for elsewhere. */
-  withFormat?: boolean;
-}) {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("books");
-
-  return (
-    <View style={styles.fields}>
-      <View style={styles.choice}>
-        <Text style={styles.label}>{t("add.thisBookIs")}</Text>
-        <SegmentedControl
-          label={t("add.thisBookIs")}
-          value={value.kind}
-          options={[
-            { value: "library", label: t("add.inLibrary") },
-            { value: "borrowed", label: t("add.borrowedShort") },
-            { value: "reading-list", label: t("add.readingListShort") },
-          ]}
-          onChange={(kind) => onChange({ ...value, kind })}
-        />
-      </View>
-      {value.kind === "library" && (
-        <>
-          <LocationRow
-            label={t("add.shelf")}
-            noneLabel={t("add.noLocation")}
-            allowNew
-            value={value.locationId}
-            onChange={(locationId) => onChange({ ...value, locationId })}
-          />
-          {withFormat && (
-            <FormatRow
-              value={value.format}
-              onChange={(format) => onChange({ ...value, format })}
-            />
-          )}
-        </>
-      )}
-      {value.kind === "borrowed" && (
-        <>
-          <PersonPicker
-            label={t("add.person")}
-            value={value.person}
-            onChange={(person) => onChange({ ...value, person })}
-          />
-          <DueDayField
-            value={value.dueOn ?? null}
-            onChange={(dueOn) => onChange({ ...value, dueOn })}
-            minimumDate={value.borrowedOn ?? toIsoDate(new Date())}
-          />
-        </>
-      )}
-      {value.kind === "reading-list" && (
-        <View style={styles.hintBox}>
-          <Text style={styles.hint}>{t("add.readingListHint")}</Text>
-        </View>
-      )}
-    </View>
-  );
-}
-
 /** The copy's format as pills; tapping the chosen one leaves it unspecified. */
 export function FormatRow({
   value,
@@ -146,7 +71,6 @@ export function FormatRow({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    fields: { gap: 12 },
     choice: { gap: 8 },
     pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     label: {
@@ -155,14 +79,5 @@ const themedStyles = themed((colors) =>
       fontWeight: "600",
       color: colors.ink,
     },
-    hintBox: {
-      minHeight: 56,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: 12,
-      backgroundColor: colors.raised,
-      justifyContent: "center",
-    },
-    hint: { fontSize: 14, lineHeight: 20, color: colors.inkNav },
   }),
 );

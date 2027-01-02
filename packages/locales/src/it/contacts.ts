@@ -25,10 +25,6 @@ export default {
   picker: {
     find: "Trova o aggiungi una persona",
     someoneElse: "Qualcun altro…",
-    add: "Nuova persona “{{name}}”",
-    recent: "Ultimi prestiti",
-    everyone: "Tutti",
     label: "Persona",
-    newPerson: "Nuova persona",
   },
 } satisfies Translation<"contacts">;

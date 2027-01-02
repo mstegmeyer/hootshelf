@@ -21,7 +21,7 @@ import { BookCover } from "../books/book-cover";
 import { heldBook } from "../books/removal";
 import { contactsQuery } from "../contacts/queries";
 import { withKept } from "../loans/kept-loans";
-import { LendBookDialog } from "../loans/lend-dialog";
+import { LendButton, useLend } from "../loans/lend-panel";
 import { heldLoan } from "../loans/loan-dialogs";
 import { type Loan, openLoansQuery } from "../loans/queries";
 import { type Kept, useKept } from "../loans/use-kept";
@@ -51,6 +51,7 @@ export function PeoplePage() {
   useDocumentTitle(t("title"));
   const kept = useKept();
   const away = useAway(kept);
+  const lend = useLend();
   const isHomeAwaited = useQueries({
     queries: [membersQuery, currentQuery, householdCurrentQuery],
     combine: isOneAwaited,
@@ -70,13 +71,10 @@ export function PeoplePage() {
         title={t("title")}
         actions={
           <div className="flex flex-wrap gap-2">
-            <LendBookDialog
-              trigger={
-                <Button>
-                  <HandHelping aria-hidden size={18} />
-                  {t("loans:lendBook")}
-                </Button>
-              }
+            <LendButton
+              lend={lend}
+              label={t("loans:lendBook")}
+              icon={<HandHelping aria-hidden size={18} />}
             />
             <Link
               {...addBorrowed}

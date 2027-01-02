@@ -4,6 +4,7 @@ import {
   catalogueAsk,
   findBooks,
   foundParts,
+  keepsIsbn,
   offered,
   whereOf,
 } from "./find.ts";
@@ -183,5 +184,19 @@ describe("foundParts", () => {
       { text: "Momo", found: false },
     ]);
     expect(foundParts("Momo", "")).toEqual([{ text: "Momo", found: false }]);
+  });
+});
+
+describe("keepsIsbn", () => {
+  const isbn = catalogueAsk("9783551551672");
+
+  test("offers to keep an ISBN the phone does not know while the server is away", () => {
+    expect(keepsIsbn(isbn, false, 0)).toBe("9783551551672");
+  });
+
+  test("does not with a server, a book of the library, or words", () => {
+    expect(keepsIsbn(isbn, true, 0)).toBeNull();
+    expect(keepsIsbn(isbn, false, 1)).toBeNull();
+    expect(keepsIsbn(catalogueAsk("Momo"), false, 0)).toBeNull();
   });
 });

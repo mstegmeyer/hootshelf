@@ -62,10 +62,6 @@ export default {
     undo: "Ongedaan maken",
   },
   lend: {
-    title: "Dit boek uitlenen",
-    to: "Uitlenen aan",
-    copy: "Exemplaar",
-    lentOn: "Uitgeleend op",
     dueOn: "Uiterlijk terug (optioneel)",
     noDueOn: "Geen datum",
     removeDueOn: "Datum verwijderen",
@@ -73,7 +69,6 @@ export default {
     submit: "Uitlenen",
     submitTo: "Uitlenen aan {{name}}",
     copyLent: "Dit exemplaar is al uitgeleend.",
-    lentTo: "Uitgeleend aan {{name}}",
     titleOf: "{{title}} uitlenen",
     placeKept: "De plek in {{place}} blijft vrij",
     who: "Wie krijgt het?",
@@ -104,7 +99,6 @@ export default {
     },
   },
   pick: {
-    title: "Boek uitlenen",
     search: "Zoeken in de bibliotheek",
     placeholder: "Titel, auteur of ISBN",
     noMatches: "Geen passend boek op de plank gevonden.",

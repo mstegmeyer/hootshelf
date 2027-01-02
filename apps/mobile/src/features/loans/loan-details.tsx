@@ -17,6 +17,7 @@ import {
   reopenLoan,
   returnLoan,
 } from "../../data/queue.ts";
+import { moreTime, moreTimeWeeks } from "../../data/today.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -113,6 +114,11 @@ export function DueChip({ loan, box }: { loan: LoanItem; box: CardBox }) {
             : t("loans:lend.noDueOn")
         }
         about={loan.book.title}
+        atStart
+        days={moreTimeWeeks.map((weeks) => ({
+          label: t("loans:lend.weeks", { count: weeks }),
+          day: moreTime(today, weeks),
+        }))}
         min={loan.startedOn}
         unknown={loan.dueOn ? t("loans:lend.removeDueOn") : false}
         onOpenChange={(open) => {

@@ -9,6 +9,26 @@ export default {
   incomplete: "Der Upload ist nicht vollständig.",
   beyondEnd:
     "Das Hörbuch ist kürzer als die schon erfasste Hörzeit. Entferne oder korrigiere diesen Fortschritt zuerst.",
+  waiting: "Wartet auf das Hochladen",
+  cancelled: "Hochladen abgebrochen",
+  again: "Erneut hochladen",
+  retry: "Erneut versuchen",
+  ready: "{{name}} ist da",
+  whichBook: "Welches Buch ist es?",
+  openIt: "Öffnen",
+  replace: {
+    ebook: "Die {{format}}-Datei von {{title}} ersetzen?",
+    audiobook: "Das Hörbuch von {{title}} ersetzen?",
+    keep: "Alte behalten",
+  },
+  hasOne: {
+    ebook: "{{title}} hat inzwischen eine {{format}}-Datei.",
+    audiobook: "{{title}} hat inzwischen ein Hörbuch.",
+  },
+  done: {
+    ebook: "{{title}} hat sein E-Book",
+    audiobook: "{{title}} hat sein Hörbuch",
+  },
   ebook: {
     stopped:
       "Der Upload wurde unterbrochen. Wähle dieselbe Datei noch einmal aus, um fortzufahren.",

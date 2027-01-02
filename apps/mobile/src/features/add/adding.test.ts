@@ -10,6 +10,7 @@ import {
   forgetAdding,
   isAdding,
   madeSince,
+  sameFirst,
   withMade,
 } from "./adding.ts";
 
@@ -133,4 +134,17 @@ test("'another book' says nothing of where the first one stands", () => {
   };
   expect(cardStanding(undefined, null, [yours])).toMatchObject({ bookId: "a" });
   expect(cardStanding(null, null, [yours])).toBeNull();
+});
+
+test("the books a shelf check misses are offered first", () => {
+  const match = (id: string) => ({ book: { id } });
+  const matches = [match("a"), match("b"), match("c")];
+  expect(sameFirst(matches.slice(0, 1), matches, ["c"])).toEqual({
+    same: [match("c")],
+    choices: [match("c"), match("a")],
+  });
+  expect(sameFirst(matches, matches, [])).toEqual({
+    same: [],
+    choices: matches,
+  });
 });

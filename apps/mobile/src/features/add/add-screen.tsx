@@ -9,30 +9,39 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator } from "react-native";
-import { getToAdd } from "../../data/to-add.ts";
+import {
+  getToAdd,
+  isStillListed,
+  removeToAdd,
+  type ToAddEntry,
+} from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
+import { useLocalData } from "../../use-local-data.ts";
 import {
   lookupIsbn,
   searchCatalogues,
   useAddBook,
 } from "../books/add-book-flow.ts";
-import { toOwnership } from "../scan/destination.ts";
 import { KeepForLater } from "../scan/offline-isbn.tsx";
-import { errorCode, Unreachable } from "../server/call.ts";
+import { isShelving } from "../scan/pile-store.ts";
+import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
+import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
+import { Problem } from "../shell/problem.tsx";
 import { AddCard } from "./add-card.tsx";
 import { bookKey, isAdding, subscribeAdding } from "./adding.ts";
 import { FileScreen } from "./file-screen.tsx";
 import { initialOwnership } from "./initial-ownership.ts";
 import { handedCandidate } from "./open-add-card.ts";
 import { type AddParams, findParams, opens } from "./opens.ts";
-import { Waiting } from "./waiting.tsx";
+import { Searching, Waiting } from "./waiting.tsx";
 
 /**
  * `/add-book`: the card of a book handed over by `openAddCard` or looked up by
- * `lookupIsbn` or `title`; `tab` "upload" starts with a file, "manual" with a
- * card to type into, as do `isbn`, which no catalogue knew, and `entry`, a
- * book of the "To add" list. `own` is "borrowed" for a book somebody lent us,
- * `locationId` the place to start with. With nothing of all that, it is Find.
+ * `lookupIsbn`, `title` or `entry`, a book of the "To add" list; `tab` "upload"
+ * starts with a file, "manual" with a card to type into, as does `isbn`, which
+ * no catalogue knew. `own` is "borrowed" for a book somebody lent us,
+ * `locationId` the place to start with; a shelf check of it may have found
+ * `lookupIsbn`. With nothing of all that, it is Find.
  */
 export function AddScreen() {
   const params = useLocalSearchParams<AddParams>();
@@ -40,8 +49,9 @@ export function AddScreen() {
     params.card ? handedCandidate() : undefined,
   );
   // Read once: the entry leaves the list when its book is added.
-  const [entry] = useState(() =>
-    params.entry ? getToAdd(localDb, Number(params.entry)) : null,
+  const [entry] = useState(
+    () =>
+      (params.entry && getToAdd(localDb, Number(params.entry))) || undefined,
   );
   const { own, locationId } = params;
   if (handed) {
@@ -49,16 +59,12 @@ export function AddScreen() {
   }
   const shows = opens(params, entry?.isbn13);
   if (shows.kind === "file") return <FileScreen locationId={locationId} />;
-  if (shows.kind === "lookup") return <LookedUp {...params} />;
+  if (shows.kind === "lookup") return <LookedUp {...params} entry={entry} />;
   if (shows.kind === "find") return <ToFind own={own} />;
   return (
     <AddCard
       start={{ byHand: shows.values }}
-      entry={
-        entry
-          ? { seq: entry.seq, ownership: toOwnership(entry.destination) }
-          : undefined
-      }
+      entry={entry}
       own={own}
       locationId={locationId}
     />
@@ -66,7 +72,7 @@ export function AddScreen() {
 }
 
 /** The card, once the same book is not on its way any more. */
-function Card({
+export function Card({
   found,
   ...props
 }: Omit<ComponentProps<typeof AddCard>, "start"> & {
@@ -76,7 +82,17 @@ function Card({
   const adding = useSyncExternalStore(subscribeAdding, () => isAdding(key));
   // Not for what this card sends itself, which is under way only later.
   const [waits] = useState(adding);
-  if (waits && adding) {
+  const { entry, onClose } = props;
+  const listed = useLocalData((db) => !entry || isStillListed(db, entry));
+  // Settled once, when the wait ends: the card's own add takes the entry too.
+  const [gone, setGone] = useState<boolean>();
+  if (waits && !adding && gone === undefined) setGone(!listed);
+  useEffect(() => {
+    if (!gone) return;
+    if (onClose) onClose();
+    else router.back();
+  }, [gone, onClose]);
+  if ((waits && adding) || gone) {
     return (
       <Waiting>
         <ActivityIndicator accessibilityLabel={found.title} />
@@ -87,12 +103,14 @@ function Card({
 }
 
 function LookedUp({
-  lookupIsbn: isbn,
+  lookupIsbn: asked,
   title = "",
   own,
   locationId,
-}: AddParams) {
+  entry,
+}: Omit<AddParams, "entry"> & { entry?: ToAddEntry }) {
   const { t } = useTranslation("books");
+  const isbn = entry?.isbn13 ?? asked;
   const found = useQuery({
     queryKey: ["add-card", isbn, title],
     queryFn: async () => {
@@ -105,7 +123,28 @@ function LookedUp({
     gcTime: 0,
   });
   if (found.data) {
-    return <Card found={found.data} own={own} locationId={locationId} />;
+    return (
+      <Card
+        found={found.data}
+        own={own}
+        locationId={locationId}
+        entry={entry}
+        shelf={isbn && locationId ? { locationId, isbn13: isbn } : undefined}
+      />
+    );
+  }
+  const isShelf = !!isbn && !!locationId;
+  const isAway = errorCode(found.error) === "metadata_unavailable";
+  if (found.error && (entry || (isShelf && isAway))) {
+    return (
+      <Unfound
+        entry={entry}
+        isbn={isbn}
+        locationId={locationId}
+        error={found.error}
+        onRetry={() => void found.refetch()}
+      />
+    );
   }
   const offline = isbn && found.error instanceof Unreachable;
   if (found.isPending || offline) {
@@ -114,7 +153,7 @@ function LookedUp({
         {offline ? (
           <Keep isbn13={isbn} own={own} locationId={locationId} />
         ) : (
-          <ActivityIndicator />
+          <Searching text={t("lookup.searching")} />
         )}
       </Waiting>
     );
@@ -136,8 +175,73 @@ function LookedUp({
   );
 }
 
+/**
+ * A scan the card cannot be filled for: one of the "To add" list stays there
+ * until added or discarded, one of a shelf check can be typed by hand.
+ */
+function Unfound({
+  entry,
+  isbn,
+  locationId,
+  error,
+  onRetry,
+}: {
+  entry?: ToAddEntry;
+  isbn?: string;
+  locationId?: string;
+  error: Error;
+  onRetry: () => void;
+}) {
+  const { t } = useTranslation(["books", "scan"]);
+  const errorMessage = useErrorMessage();
+  const code = errorCode(error);
+  const unknown = code === "metadata_not_found";
+  return (
+    <Waiting>
+      <Problem
+        text={
+          unknown
+            ? t("lookup.notFound")
+            : code === "metadata_unavailable"
+              ? t("lookup.unavailable")
+              : errorMessage(error)
+        }
+      >
+        {!unknown && (
+          <SecondaryButton label={t("lookup.tryAgain")} onPress={onRetry} />
+        )}
+        {(unknown || !entry) && (
+          <SecondaryButton
+            label={t("scan:enterByHand")}
+            onPress={() =>
+              router.replace({
+                pathname: "/add-book",
+                params: entry
+                  ? { entry: entry.seq, tab: "manual" }
+                  : { isbn, locationId },
+              })
+            }
+          />
+        )}
+        {entry && (
+          <TextButton
+            label={t("scan:toAdd.discard")}
+            danger
+            onPress={() => {
+              // One that the pile is sending stays, as in its own menu.
+              if (isShelving()) return;
+              removeToAdd(localDb, entry.seq);
+              router.back();
+            }}
+          />
+        )}
+      </Problem>
+    </Waiting>
+  );
+}
+
 /** Closes the modal for Find, which finds a book and adds a new one. */
-function ToFind({ own, q }: { own?: string; q?: string }) {
+export function ToFind({ own, q }: { own?: string; q?: string }) {
   useEffect(() => {
     if (router.canDismiss()) router.dismissAll();
     router.navigate({ pathname: "/find", params: findParams(own, q) });

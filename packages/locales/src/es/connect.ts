@@ -12,9 +12,12 @@ export default {
     "Este servidor todavía no tiene cuenta de administración. Créala en un navegador web y luego inicia sesión aquí.",
   openInBrowser: "Abrir en el navegador",
   checkAgain: "Comprobar de nuevo",
-  scanQr: "Escanear código QR",
-  scanQrPrompt:
-    "Abre Hootshelf en un navegador web y apunta la cámara al código QR. Está en los ajustes, en “Dispositivos” o, en un servidor más antiguo, en “Apps y e-readers” o “Cuenta”.",
+  scanTitle: "Escanea el código de la app web",
+  scanWhere:
+    "Está en los ajustes de la app web, en “Dispositivos” o, en un servidor más antiguo, en “Apps y e-readers” o “Cuenta”.",
+  openCamera: "Abrir la cámara",
+  typeAddress: "Escribir la dirección",
+  anotherServer: "Otro servidor",
   scanQrCancel: "Cancelar",
   scanQrDenied:
     "No hay acceso a la cámara. Permítelo en los ajustes del sistema o escribe la dirección.",
@@ -22,8 +25,7 @@ export default {
     "No hay acceso a la cámara. Permítelo o escribe la dirección.",
   scanQrAllow: "Permitir cámara",
   scanQrSettings: "Abrir ajustes",
-  invalidLink:
-    "Este no es un código de conexión de Hootshelf. Usa el código QR de los ajustes de la app web, en “Dispositivos” o, en un servidor más antiguo, en “Apps y e-readers” o “Cuenta”.",
+  invalidLink: "Este no es un código de Hootshelf.",
   otherServer: {
     title: "¿Conectar con otro servidor?",
     text: "El enlace o el código lleva a {{server}} en lugar de a {{current}}. Continúa solo si lo esperabas.",

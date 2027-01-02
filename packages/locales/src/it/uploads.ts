@@ -9,6 +9,26 @@ export default {
   incomplete: "Il caricamento non è completo.",
   beyondEnd:
     "L’audiolibro è più breve del tempo di ascolto già registrato. Prima rimuovi o correggi quei progressi.",
+  waiting: "In attesa di caricamento",
+  cancelled: "Caricamento annullato",
+  again: "Carica di nuovo",
+  retry: "Riprova",
+  ready: "{{name}} è arrivato",
+  whichBook: "Che libro è?",
+  openIt: "Aprilo",
+  replace: {
+    ebook: "Sostituire il file {{format}} di {{title}}?",
+    audiobook: "Sostituire l’audiolibro di {{title}}?",
+    keep: "Tieni quello vecchio",
+  },
+  hasOne: {
+    ebook: "{{title}} ha ormai un file {{format}}.",
+    audiobook: "{{title}} ha ormai un audiolibro.",
+  },
+  done: {
+    ebook: "{{title}} ha il suo e-book",
+    audiobook: "{{title}} ha il suo audiolibro",
+  },
   ebook: {
     stopped:
       "Il caricamento si è interrotto. Scegli di nuovo lo stesso file per continuare.",

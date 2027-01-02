@@ -18,6 +18,7 @@ export default {
   bookmarks: "Segnalibri",
   empty: "Ancora nessun segnalibro",
   emptyReading: "Tocca il segnalibro mentre leggi per ritrovare la pagina.",
+  emptyBoth: "Qui compaiono i tuoi segnalibri e le tue evidenziazioni.",
   emptyListening: "Tocca il segnalibro mentre ascolti per ritrovare il punto.",
   failed: "Impossibile salvare il segnalibro.",
   backToPlace: "Torna dov’eri",

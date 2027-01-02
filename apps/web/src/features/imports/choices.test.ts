@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  type Choice,
   choicesOf,
   fetchedDetails,
   type Option,
   proposedOption,
-  runImport,
+  runQueue,
 } from "./choices";
 
 const items = [
@@ -92,42 +91,56 @@ describe("fetched details", () => {
   });
 });
 
-describe("running the import", () => {
-  const choices: Choice[] = [
-    { key: "a", action: "new" },
-    { key: "b", action: "new" },
-    { key: "c", action: "new" },
-  ];
-
-  it("sends one choice after another and counts them", async () => {
-    const seen: [string, number][] = [];
-    const finished = await runImport(
-      choices,
-      async (choice) => choice.key,
-      (key, done) => seen.push([key, done]),
-      () => false,
+describe("runQueue", () => {
+  const run = async (
+    keys: string[],
+    {
+      isLookedUp = (_key: string): boolean => true,
+      until = 10,
+      stopAfter = Number.POSITIVE_INFINITY,
+      onWait = () => {},
+    } = {},
+  ) => {
+    const sent: string[] = [];
+    let now = 0;
+    const finished = await runQueue(
+      keys.map((key) => ({ key, until })),
+      {
+        isLookedUp,
+        send: async (key) => {
+          sent.push(key);
+        },
+        wait: async (ms) => {
+          onWait();
+          now += Math.min(ms, 4);
+        },
+        now: () => now,
+        isStopped: () => sent.length >= stopAfter,
+      },
     );
-    expect(finished).toBe(true);
-    expect(seen).toEqual([
-      ["a", 1],
-      ["b", 2],
-      ["c", 3],
-    ]);
+    return { sent, finished, now };
+  };
+
+  it("sends those that were looked up first", async () => {
+    let isThere = false;
+    const { sent } = await run(["a", "b"], {
+      isLookedUp: (key) => key === "b" || isThere,
+      onWait: () => {
+        isThere = true;
+      },
+    });
+    expect(sent).toEqual(["b", "a"]);
   });
 
-  it("stops before the next choice", async () => {
-    let stop = false;
-    const sent: string[] = [];
-    const finished = await runImport(
-      choices,
-      async (choice) => {
-        sent.push(choice.key);
-        stop = true;
-      },
-      () => {},
-      () => stop,
-    );
-    expect(finished).toBe(false);
+  it("waits no longer than until the deadline", async () => {
+    const { sent, now } = await run(["a"], { isLookedUp: () => false });
     expect(sent).toEqual(["a"]);
+    expect(now).toBe(10);
+  });
+
+  it("stops between two", async () => {
+    const { sent, finished } = await run(["a", "b", "c"], { stopAfter: 1 });
+    expect(sent).toEqual(["a"]);
+    expect(finished).toBe(false);
   });
 });
