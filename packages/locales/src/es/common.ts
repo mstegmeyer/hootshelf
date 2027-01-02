@@ -43,6 +43,11 @@ export default {
     noFileChosen: "Ningún archivo elegido",
     required: "Obligatorio",
   },
+  action: {
+    undo: "Deshacer",
+    undone: "Deshecho",
+    about: "{{word}}: {{about}}",
+  },
   discard: {
     title: "¿Descartar lo que has escrito?",
     text: "Si cierras esta ventana, se pierde lo que has escrito.",

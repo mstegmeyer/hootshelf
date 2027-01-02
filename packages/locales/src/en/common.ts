@@ -41,6 +41,11 @@ const common = {
     noFileChosen: "No file chosen",
     required: "Required",
   },
+  action: {
+    undo: "Undo",
+    undone: "Undone",
+    about: "{{word}}: {{about}}",
+  },
   discard: {
     title: "Discard what you typed?",
     text: "Closing this window throws away what you entered.",

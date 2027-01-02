@@ -43,6 +43,11 @@ export default {
     noFileChosen: "Geen bestand gekozen",
     required: "Verplicht",
   },
+  action: {
+    undo: "Ongedaan maken",
+    undone: "Ongedaan gemaakt",
+    about: "{{word}}: {{about}}",
+  },
   discard: {
     title: "Invoer weggooien?",
     text: "Als je dit venster sluit, raak je kwijt wat je hebt ingevuld.",

@@ -1,0 +1,98 @@
+import { actionTimes, type Clock } from "./action.ts";
+
+/** A deletion that waits before it is sent, of one thing or several at once. */
+export type Held = {
+  keys: readonly string[];
+  /** `leaving` when the page is being left, which a request has to outlive. */
+  send(options: { leaving: boolean }): Promise<unknown>;
+  failed(error: Error): void;
+};
+
+type Entry = {
+  held: Held;
+  timer: unknown;
+  isSent: boolean;
+  answered: Promise<void> | null;
+};
+
+/**
+ * Keeps deletions back for a while, so that they can be undone. A key is
+ * listed until its deletion was sent and answered, so that the thing does not
+ * show up again before the lists are refreshed.
+ */
+export function createHeldStore(clock: Clock) {
+  const listeners = new Set<() => void>();
+  const entries = new Set<Entry>();
+  let keys: ReadonlySet<string> = new Set();
+
+  const entriesChanged = () => {
+    keys = new Set([...entries].flatMap((entry) => entry.held.keys));
+    for (const listener of listeners) listener();
+  };
+
+  const remove = (entry: Entry) => {
+    clock.clear(entry.timer);
+    entries.delete(entry);
+    entriesChanged();
+  };
+
+  const deliver = async (entry: Entry, leaving: boolean) => {
+    try {
+      await entry.held.send({ leaving });
+    } catch (error) {
+      // First, so that `failed` can hold the same thing again.
+      remove(entry);
+      entry.held.failed(error as Error);
+      return;
+    }
+    remove(entry);
+  };
+
+  const sendOnce = (entry: Entry, leaving: boolean) => {
+    if (!entry.isSent) {
+      // Before `send` is called, which may undo or flush.
+      entry.isSent = true;
+      entry.answered = deliver(entry, leaving);
+    }
+    return entry.answered;
+  };
+
+  return {
+    /** Does nothing when all of it is held already, as after a double click. */
+    hold(held: Held) {
+      if (held.keys.every((key) => keys.has(key))) return;
+      const entry: Entry = {
+        held,
+        timer: null,
+        isSent: false,
+        answered: null,
+      };
+      entry.timer = clock.set(() => sendOnce(entry, false), actionTimes.held);
+      entries.add(entry);
+      entriesChanged();
+    },
+    /** Whether the thing is back; false once its deletion is being sent. */
+    undo(key: string) {
+      const entry = [...entries].find(
+        ({ held, isSent }) => !isSent && held.keys.includes(key),
+      );
+      if (!entry) return false;
+      remove(entry);
+      return true;
+    },
+    /** Sends everything now, and waits for what is already being sent. */
+    async flush({ leaving } = { leaving: false }) {
+      // Settled, because a `failed` that throws must not end the wait early.
+      await Promise.allSettled(
+        [...entries].map((entry) => sendOnce(entry, leaving)),
+      );
+    },
+    keys: () => keys,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}

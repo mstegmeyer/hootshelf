@@ -1,3 +1,10 @@
+export {
+  type ActionPhase,
+  type ActionView,
+  actionTimes,
+  type Clock,
+  createAction,
+} from "./action.ts";
 export { audiobookOnly } from "./audiobook-only.ts";
 export { dayEntry, type LoggedEntry, raisesProgress } from "./auto-progress.ts";
 export {
@@ -21,6 +28,7 @@ export { closeMatches, closeWordsIn } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";
 export { coverFit, squareCoverRatio } from "./cover-fit.ts";
 export { coverTitleScale, minCoverTitleScale } from "./cover-title.ts";
+export { coverTone, coverTones, toneOf } from "./cover-tone.ts";
 export {
   daysBetween,
   fromIsoDate,
@@ -64,6 +72,7 @@ export {
   isLeapYear,
   plannedCount,
 } from "./goal.ts";
+export { createHeldStore, type Held } from "./held.ts";
 export {
   type HighlightColour,
   highlightColours,
@@ -150,6 +159,7 @@ export {
   type PlayerBook,
   parseOpenPlayer,
 } from "./open-player.ts";
+export { dragged, stepped } from "./page-edge.ts";
 export {
   type Chapter,
   certainChapterAt,

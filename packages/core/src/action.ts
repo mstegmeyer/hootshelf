@@ -1,0 +1,165 @@
+/** The timers of the platform, which this package does not know. */
+export type Clock = {
+  set(run: () => void, ms: number): unknown;
+  clear(timer: unknown): void;
+};
+
+/** How long each step lasts, in milliseconds. */
+export const actionTimes = {
+  spinner: 300,
+  done: 1500,
+  undo: 6000,
+  held: 10_000,
+} as const;
+
+export type ActionPhase =
+  "idle" | "pressed" | "working" | "done" | "undo" | "undone" | "failed";
+
+export type ActionView = { phase: ActionPhase; error: Error | null };
+
+type ActionOptions<T> = {
+  run(): Promise<T>;
+  undo?(result: T): Promise<unknown>;
+  /** The data is final: the offer to undo is over or was used, or there is none. */
+  settled?(result: T): void;
+  /**
+   * The button is gone while its undo is still on offer. The undo passed on
+   * runs once, however often it is called. It rejects when it fails, and can
+   * then be called again.
+   */
+  left?(undo: () => Promise<void>): void;
+  /** Something failed after the button was gone, which could not show it. */
+  failedAway?(error: Error): void;
+  clock: Clock;
+  undoMs?: number;
+};
+
+/** What happens by itself when a phase has lasted long enough. */
+type Next = { run: () => void; after: number };
+
+const takesPress = (phase: ActionPhase) =>
+  phase === "idle" || phase === "undo" || phase === "failed";
+
+/**
+ * What one button goes through from the press to the end of its undo. A press
+ * while it is working, done or undone does nothing, so a double click neither
+ * runs the action twice nor takes it back, nor runs it again after an undo.
+ */
+export function createAction<T>({
+  run,
+  undo,
+  settled,
+  left,
+  failedAway,
+  clock,
+  undoMs = actionTimes.undo,
+}: ActionOptions<T>) {
+  const listeners = new Set<() => void>();
+  let view: ActionView = { phase: "idle", error: null };
+  let timer: unknown;
+  let hasLeft = false;
+  let offer: { result: T; undo(): Promise<unknown> } | null = null;
+
+  const isUnderWay = () => view.phase === "pressed" || view.phase === "working";
+
+  const show = (
+    phase: ActionPhase,
+    next?: Next,
+    error: Error | null = null,
+  ) => {
+    clock.clear(timer);
+    // Before the listeners, which may press or leave at once.
+    timer = next && clock.set(next.run, next.after);
+    view = { phase, error };
+    for (const listener of listeners) listener();
+  };
+
+  const finish = () => {
+    const ended = offer;
+    offer = null;
+    show("idle");
+    if (ended) settled?.(ended.result);
+    return ended;
+  };
+
+  const leave = () => {
+    hasLeft = true;
+    if (isUnderWay() || view.phase === "idle") return;
+    const ended = finish();
+    if (!ended) return;
+    const takeBack = async () => {
+      await ended.undo();
+      settled?.(ended.result);
+    };
+    let undoing: Promise<void> | null = null;
+    left?.(() => {
+      undoing ??= takeBack().catch((error) => {
+        undoing = null;
+        throw error;
+      });
+      return undoing;
+    });
+  };
+
+  const offerUndo = () => show("undo", { run: finish, after: undoMs });
+
+  const succeed = (result: T) => {
+    if (undo) offer = { result, undo: () => undo(result) };
+    show("done", { run: undo ? offerUndo : finish, after: actionTimes.done });
+    if (!undo) settled?.(result);
+    if (hasLeft) leave();
+  };
+
+  const succeedUndo = (result: T) => {
+    offer = null;
+    show("undone", { run: finish, after: actionTimes.done });
+    settled?.(result);
+    if (hasLeft) leave();
+  };
+
+  const fail = (error: Error) => {
+    if (hasLeft) {
+      finish();
+      failedAway?.(error);
+    } else {
+      show("failed", undefined, error);
+    }
+  };
+
+  const attempt = async <Answer>(
+    step: () => Promise<Answer>,
+    succeeded: (answer: Answer) => void,
+  ) => {
+    // React's StrictMode leaves and comes back: a button that is pressed is there.
+    hasLeft = false;
+    show("pressed", {
+      run: () => show("working"),
+      after: actionTimes.spinner,
+    });
+    let answer: Answer;
+    try {
+      answer = await step();
+    } catch (error) {
+      fail(error as Error);
+      return;
+    }
+    succeeded(answer);
+  };
+
+  return {
+    press() {
+      if (!takesPress(view.phase)) return;
+      const taken = offer;
+      if (taken) attempt(taken.undo, () => succeedUndo(taken.result));
+      else attempt(run, succeed);
+    },
+    leave,
+    view: () => view,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}

@@ -43,6 +43,11 @@ export default {
     noFileChosen: "Nessun file scelto",
     required: "Obbligatorio",
   },
+  action: {
+    undo: "Annulla",
+    undone: "Annullato",
+    about: "{{word}}: {{about}}",
+  },
   discard: {
     title: "Scartare ciò che hai scritto?",
     text: "Se chiudi questa finestra, perdi i dati inseriti.",
