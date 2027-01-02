@@ -40,4 +40,6 @@ export function rememberFit(key: string, fit: Fit) {
   fits.set(key, fit);
 }
 
+export const forgetFits = () => fits.clear();
+
 export const knownFit = (key: string): Fit => fits.get(key) ?? "cover";

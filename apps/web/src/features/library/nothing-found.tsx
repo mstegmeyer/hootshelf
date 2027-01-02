@@ -16,6 +16,7 @@ import {
   type LibraryFilters,
   type LibrarySearch,
   noFilters,
+  parseLibrarySearch,
 } from "./search";
 
 /** In place of the books when none fits: what to take away to see some. */
@@ -63,7 +64,10 @@ export function NothingFound({
           <Suggestions q={q} />
           <Link
             to="/library"
-            search={(prev) => ({ ...prev, ...catalogueLookupOf(q) })}
+            search={(prev) => ({
+              ...parseLibrarySearch(prev),
+              ...catalogueLookupOf(q),
+            })}
             className="font-semibold"
           >
             {t("lookUpInCatalogues", { q })}

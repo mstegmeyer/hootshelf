@@ -226,4 +226,5 @@ export default {
     pickUp: "Wieder aufnehmen",
     empty: "Du hast keine Bücher abgebrochen.",
   },
+  changeEntry: "Deinen Eintrag ändern",
 } satisfies Translation<"reading">;

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listGenres } from "../../data/genres.ts";
 import { listLanguages } from "../../data/library.ts";
+import { listSeries } from "../../data/series.ts";
 import { useFormat } from "../../format.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useGenreName } from "../genres/genre-name.ts";
@@ -20,7 +21,7 @@ import { NamePicker } from "./name-picker.tsx";
 import { PlacePicker } from "./place-picker.tsx";
 import { StatusList } from "./status-list.tsx";
 
-/** The `/pick` routes: a place, genre, language or status for the opener. */
+/** The `/pick` routes: a place, genre, series, language or status for the opener. */
 export function PickSheet() {
   const { request: token } = useLocalSearchParams<{ request: string }>();
   const [request] = useState(() => pickRequest(token));
@@ -34,6 +35,8 @@ export function PickSheet() {
       return <PlacePicker request={request} answer={answer} />;
     case "genre":
       return <GenrePicker request={request} answer={answer} />;
+    case "series":
+      return <SeriesPicker request={request} answer={answer} />;
     case "language":
       return <LanguagePicker request={request} answer={answer} />;
     case "status":
@@ -77,6 +80,39 @@ function GenrePicker({
         router.back();
       }}
       footer={<TextButton label={t("edit")} onPress={editGenres} />}
+    />
+  );
+}
+
+/** An existing series by its name, or one named here. */
+function SeriesPicker({
+  request,
+  answer,
+}: {
+  request: PickRequest & { kind: "series" };
+  answer: (deliver: () => void) => void;
+}) {
+  const { t } = useTranslation(["series", "books"]);
+  const options = useLocalData(listSeries).map((series) => ({
+    value: series.name,
+    label: series.name,
+    count: series.bookCount,
+  }));
+
+  return (
+    <NamePicker
+      title={request.title}
+      findLabel={t("placeholder")}
+      noneFoundLabel={t("noneFound")}
+      allLabel={t("series")}
+      noneLabel={t("books:details.none")}
+      createLabel={(name) => t("create", { name })}
+      options={options}
+      value={request.value}
+      onChoose={(name) => {
+        answer(() => request.onPick(name));
+        router.back();
+      }}
     />
   );
 }

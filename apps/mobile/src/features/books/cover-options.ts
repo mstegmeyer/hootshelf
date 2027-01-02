@@ -5,21 +5,20 @@ export type CoverOption<Item> =
   | { key: string; kind: "found"; item: Item };
 
 /**
- * The picker's two groups. Your edition starts with the cover the book has
- * now and the picture just taken; `currentUrl`, the address that cover came
- * from, is not listed a second time, and neither is a cover whose image failed.
+ * The covers to try: the one the book has, then those of your edition, then
+ * others. Your own picture stands apart, at the end. `currentUrl`, the address
+ * the first cover came from, is not listed a second time, and neither is a
+ * cover whose image failed.
  */
 export function coverOptions<
   Item extends { url: string; sameEdition: boolean },
 >({
   items,
-  hasCurrent,
   currentUrl,
   own,
   failed,
 }: {
   items: Item[];
-  hasCurrent: boolean;
   currentUrl: string | null;
   /** The file address of an image taken or picked on the phone. */
   own: string | null;
@@ -32,8 +31,14 @@ export function coverOptions<
     found
       .filter((item) => item.sameEdition === sameEdition)
       .map((item) => ({ key: item.url, kind: "found", item }));
-  const yours: CoverOption<Item>[] = [];
-  if (hasCurrent) yours.push({ key: "current", kind: "current" });
-  if (own) yours.push({ key: own, kind: "own" });
-  return { yours: [...yours, ...listed(true)], others: listed(false) };
+  // Also without a cover: the first place takes a tried one off again.
+  const yours: CoverOption<Item>[] = [{ key: "current", kind: "current" }];
+  const ownOption: CoverOption<Item> | null = own
+    ? { key: own, kind: "own" }
+    : null;
+  return {
+    yours: [...yours, ...listed(true)],
+    others: listed(false),
+    own: ownOption,
+  };
 }

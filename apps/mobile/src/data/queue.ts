@@ -1155,7 +1155,7 @@ export function setReview(
       (note == null || note.length <= maxReviewNote) &&
       (input.format == null || readFormats.includes(input.format)),
   );
-  enqueue(db, actor, (tx) => {
+  db.transaction((tx) => {
     const found = requireBook(tx, input.bookId);
     const target = readingOwner(tx, input.readingId);
     if (target?.userId !== actor.userId || target.bookId !== found.id) {
@@ -1164,15 +1164,39 @@ export function setReview(
     if (!isReviewable(tx, input.readingId)) {
       throw new LocalRefusal("not_finished");
     }
-    return {
+    const intent = {
+      bookId: found.id,
+      readingId: input.readingId,
+      ...(input.rating !== undefined && { rating: input.rating }),
+      ...(note !== undefined && { note }),
+      ...(input.format !== undefined && { format: input.format }),
+    };
+    // Choices made one after the other are one change, unless anything else
+    // was done with the book in between.
+    const last = lastWaiting(
+      tx,
+      actor.userId,
+      (c) => "bookId" in c.refs && c.refs.bookId === found.id,
+    );
+    const before = last === null ? undefined : rowOf(tx, last);
+    if (
+      before?.kind === "review" &&
+      before.intent.readingId === input.readingId &&
+      !before.sending &&
+      before.attempts === 0
+    ) {
+      const row = tx
+        .update(queuedChange)
+        .set({ intent: { ...before.intent, ...intent } })
+        .where(eq(queuedChange.seq, before.seq))
+        .returning()
+        .get();
+      applyChange(tx, asChange(row));
+      return;
+    }
+    insertChange(tx, actor, {
       kind: "review",
-      intent: {
-        bookId: found.id,
-        readingId: input.readingId,
-        ...(input.rating !== undefined && { rating: input.rating }),
-        ...(note !== undefined && { note }),
-        ...(input.format !== undefined && { format: input.format }),
-      },
+      intent,
       tables: ["reading"],
       refs: {
         bookId: found.id,
@@ -1187,8 +1211,9 @@ export function setReview(
           "readingId" in c.refs &&
           c.refs.readingId === input.readingId,
       ),
-    };
+    });
   });
+  dataChanged();
 }
 
 /**
@@ -1738,6 +1763,23 @@ export function putMark(db: LocalDb, actor: Actor, input: MarkDraft) {
       dependsOn: lastWaiting(tx, actor.userId, isMarkChange(id)),
     };
   }).intent.id;
+}
+
+/**
+ * Writes the note of a mark and leaves the rest as it is now; false when the
+ * mark is gone, which a note must not bring back.
+ */
+export function noteMark(db: LocalDb, actor: Actor, id: string, note: string) {
+  const found = db.select().from(mark).where(eq(mark.id, id)).get();
+  if (!found) return false;
+  if ((note.trim() || null) === found.note) return true;
+  const { createdAt: _, kind, colour, shared, ...rest } = found;
+  putMark(db, actor, {
+    ...rest,
+    note,
+    ...(kind === "highlight" && colour && { kind, colour, shared }),
+  });
+  return true;
 }
 
 export function removeMark(db: LocalDb, actor: Actor, input: { id: string }) {

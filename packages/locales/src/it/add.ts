@@ -1,0 +1,67 @@
+import type { Translation } from "../types.ts";
+
+const add = {
+  where: {
+    here: "Tuo, in {{place}}",
+    noPlace: "Tuo, senza luogo",
+    lent: "Tuo, ce l’ha {{person}}",
+    ebook: "Tuo, come e-book",
+    audiobook: "Tuo, come audiolibro",
+    borrowed: "In prestito da {{person}}",
+  },
+  edition: {
+    ask: "Quale hai in mano?",
+    mine: "Hai questo",
+    other: "È un altro libro",
+    choose: "Prima scegli quello che hai.",
+    pages_one: "{{count}} pagina",
+    pages_other: "{{count}} pagine",
+  },
+  whose: {
+    ours: "È nostro",
+    more: "Un’altra copia",
+    wishlist: "Lista dei desideri",
+    where: "Dove va?",
+    without: "Senza luogo",
+    elsewhere: "Altro luogo",
+    who: "Di chi è?",
+    wishHint:
+      "Va nella tua lista dei desideri, che gli altri vedono se la condividi. Non conta come tuo.",
+  },
+  more: {
+    title: "Altro",
+    reading: "Lo sto leggendo",
+    series: "Serie",
+    position: "Numero nella serie",
+  },
+  byHand: {
+    noTitle: "Prima dai un titolo al libro.",
+  },
+  file: {
+    goesWith: "{{name}} va con {{title}}",
+    dropped: "{{name}} non è stato aggiunto",
+  },
+  button: {
+    place: "Aggiungi a {{place}}",
+    library: "Aggiungi alla tua biblioteca",
+    borrowed: "Aggiungi come prestato da {{person}}",
+    borrowedNobody: "Aggiungi come prestato",
+    wish: "Metti nella mia lista dei desideri",
+  },
+  done: {
+    place: "In {{place}}",
+    library: "Nella tua biblioteca",
+    borrowed: "Preso in prestito",
+    wish: "Nella tua lista dei desideri",
+    kept: "Tenuto per dopo",
+  },
+  added: {
+    place: "{{title}} è in {{place}}",
+    library: "{{title}} è nella tua biblioteca",
+    borrowed: "{{title}} è in prestito da {{person}}",
+    wish: "{{title}} è nella tua lista dei desideri",
+    noStatus: "{{message}}. Non è segnato come in lettura.",
+  },
+} satisfies Translation<"add">;
+
+export default add;

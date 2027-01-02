@@ -1,7 +1,7 @@
 const catalogues = {
   title: "Book catalogues",
   demoNotice: "Catalogue settings cannot be changed in the demo.",
-  test: "Test catalogues",
+  test: "Test them all",
   testing: "Testing…",
   testedIsbn:
     "Tested with ISBN {{isbn}}, the BnF and the BNE with a French and a Spanish one",
@@ -54,14 +54,17 @@ const catalogues = {
   dnbCoversLicence:
     "The DNB shows these covers through the VLB cover service under an agreement for libraries and refers anyone who wants to re-use them to the VLB. Whether your use is covered is for you to decide.",
   dnbCoversLicenceLink: "DNB catalogue image notice",
+  testOne: "Test {{name}}",
+  notAsked: "Not asked yet",
+  moved: "{{name}} is now {{position}} of {{total}}",
   testResult: {
-    ok: "OK · {{ms}} ms",
+    ok: "{{ms}} ms",
     disabled: "Off",
-    no_key: "No API key",
+    no_key: "Needs a key",
     rate_limited: "Quota used up (HTTP 429)",
-    timeout: "Timed out",
+    timeout: "Does not answer",
     errorHttp: "Failed (HTTP {{status}})",
-    error: "Could not be reached",
+    error: "Does not answer",
   },
 };
 

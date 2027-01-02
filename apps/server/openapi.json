@@ -5541,6 +5541,96 @@
         "tags": ["Account"]
       }
     },
+    "/api/v1/account/phones": {
+      "get": {
+        "description": "The sessions that were made with `token: true`, newest first. Times are when the app signed in and when its session was last extended, at most once a day.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "lastSeenAt": {
+                            "type": "integer"
+                          },
+                          "signedInAt": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": ["id", "signedInAt", "lastSeenAt"],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The signed-in phone apps"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "List the phone apps signed in as the user",
+        "tags": ["Account"]
+      }
+    },
     "/api/v1/account/player-settings": {
       "get": {
         "responses": {

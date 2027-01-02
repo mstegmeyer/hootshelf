@@ -10,11 +10,12 @@ const src = join(import.meta.dirname, "../..");
  */
 const questions = {
   "features/books/audiobook-section.tsx": 1,
+  // Only for a server that cannot compare.
+  "features/books/compare-details.tsx": 1,
   // Replacing a file, and deleting one.
   "features/books/ebook-section.tsx": 2,
   // Of a book with files, which leave the disk.
   // The catalogue's details in place of what was typed.
-  "features/books/edit-book-sheet.tsx": 1,
   "features/books/remove-book.tsx": 1,
   "features/connect/connect-screen.tsx": 1,
   // The same rating, before a finish is taken back.

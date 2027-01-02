@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
+import type { ReadingItem } from "../reading/queries";
 import { myMarks, newMarkId, rememberMark } from "./my-marks";
 
 const marksHeader = () => ({ "x-wish-marks": myMarks().join(",") });
@@ -21,13 +22,21 @@ export const sharedWishlistQuery = (token: string) =>
     gcTime: 0,
   });
 
+const fetchWishlistLink = () => unwrap(api.reading["wishlist-link"].$get());
+
 export const wishlistLinkQuery = queryOptions({
   queryKey: queryKeys.reading.wishlistLink(),
-  queryFn: () => unwrap(api.reading["wishlist-link"].$get()),
+  queryFn: fetchWishlistLink,
 });
 
 export const createWishlistLink = () =>
   unwrap(api.reading["wishlist-link"].$post());
+
+/** The link there is, which another device may have made, or else a new one. */
+export async function openWishlistLink() {
+  const { token } = await fetchWishlistLink();
+  return token ? { token } : createWishlistLink();
+}
 
 export const removeWishlistLink = (init: RequestInit) =>
   unwrap(api.reading["wishlist-link"].$delete({}, { init }));
@@ -35,11 +44,11 @@ export const removeWishlistLink = (init: RequestInit) =>
 export const allowWishlistLinks = (enabled: boolean) =>
   unwrap(api.reading["wishlist-link"].setting.$put({ json: { enabled } }));
 
-/** Every book on one's wishlist, for the list as text. */
+/** Every wish of one's own, for the list as text and as others see it. */
 export const wishlistBooksQuery = queryOptions({
   queryKey: queryKeys.reading.wishlistBooks(),
   queryFn: async () => {
-    const books: { title: string; authors: string[] }[] = [];
+    const wishes: ReadingItem[] = [];
     let cursor: string | undefined;
     do {
       const page = await unwrap(
@@ -47,10 +56,10 @@ export const wishlistBooksQuery = queryOptions({
           query: { reach: "wishlist", cursor, limit: "50" },
         }),
       );
-      books.push(...page.items.map((item) => item.book));
+      wishes.push(...page.items);
       cursor = page.nextCursor ?? undefined;
     } while (cursor);
-    return books;
+    return wishes;
   },
 });
 

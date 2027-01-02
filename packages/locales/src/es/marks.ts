@@ -81,4 +81,11 @@ export default {
   notesTooLong: "Las notas juntas son demasiado largas para un solo subrayado.",
   exportMarkdown: "Exportar como texto (Markdown)",
   exportName: "{{title}} – subrayados.md",
+  listTitle: "Subrayados y marcadores",
+  all: "Todo",
+  highlights: "Subrayados",
+  allCount: "Ver todos ({{formatted}})",
+  sharedCount: "{{name}} comparte {{formatted}}",
+  byName: "de {{name}}",
+  noteGone: "Se eliminó en otro dispositivo. Tu nota se ha perdido con ello.",
 } satisfies Translation<"marks">;

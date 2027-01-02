@@ -18,6 +18,12 @@ export default {
     itsPlace: "Su sitio: {{place}}",
     noPlace: "Todavía no tiene sitio",
     hasItAgain: "{{name}} lo tiene otra vez",
+    since: "Desde el {{date}}",
+    someoneElse: "Fue otra persona",
+    cameBack: "Volvió otro día",
+    deleteEntry: "Eliminar esta entrada",
+    returnedOn: "Devuelto el {{date}}",
+    dueMoved: "La fecha de devolución también pasa al {{date}}",
   },
   before: {
     title: "Personas a las que ya prestaste algo",

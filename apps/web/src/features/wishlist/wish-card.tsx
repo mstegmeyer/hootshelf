@@ -4,7 +4,13 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Check } from "lucide-react";
-import { type ReactNode, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Button, PlainButton } from "../../components/ui/button";
 import {
@@ -15,12 +21,19 @@ import {
 } from "../../components/ui/dialog";
 import { useToast } from "../../components/ui/toast";
 import { ApiError } from "../../lib/api";
+import { cn } from "../../lib/cn";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { BookCover } from "../books/book-cover";
 import type { ChangeMark, MarkAction } from "./queries";
 
-const textButton =
-  "inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent text-sm no-underline hover:text-accent-hover";
+/** The look of the buy link, also where it only stands for one. */
+export const buyLink =
+  "inline-flex min-h-11 items-center font-semibold text-accent text-sm";
+
+const textButton = cn(
+  buyLink,
+  "cursor-pointer no-underline hover:text-accent-hover",
+);
 
 /** One book of a wishlist, with what the reader of the list can do with it. */
 export function WishCard({
@@ -83,93 +96,101 @@ export function WishCard({
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: listKey }),
   });
-  const run = (action: MarkAction) => mutation.mutate(action);
+  const takeButton = useRef<HTMLButtonElement>(null);
+  const freeButton = useRef<HTMLButtonElement>(null);
+  const control = () => takeButton.current ?? freeButton.current;
+  const hasActed = useRef(false);
+  const run = (action: MarkAction) => {
+    hasActed.current = true;
+    mutation.mutate(action);
+  };
+  // The answer can swap the button that was pressed for another one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the mark changed
+  useLayoutEffect(() => {
+    if (!hasActed.current) return;
+    hasActed.current = false;
+    // Only when it is nowhere: one may have gone on since.
+    if (document.activeElement === document.body) control()?.focus();
+  }, [mark]);
   // Somebody else's gift needs no second buyer.
   const buy = isbn && mark !== "taken" && mark !== undefined;
 
+  const isMine = mark === "mine";
+  const face = (shown: boolean) =>
+    cn("col-start-1 row-start-1", !shown && "invisible");
   return (
-    <li className="flex min-w-0 gap-3.5 rounded-xl border border-border bg-surface p-3.5 md:p-4">
-      <BookCover
-        id={book.id}
-        title={book.title}
-        authors={book.authors}
-        imageUrl={book.imageUrl}
-        size="small"
-      />
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-        <h3 className="font-semibold font-serif text-[17px] leading-[22px] [overflow-wrap:anywhere]">
-          {title ?? book.title}
-        </h3>
-        <p className="text-ink-muted text-sm leading-5 [overflow-wrap:anywhere]">
-          {book.authors.join(", ")}
-        </p>
-        {mark === null && (
-          <Button
-            aria-label={t("mark.takeNamed", { title: book.title })}
-            pending={mutation.isPending}
-            onClick={() => run("take")}
-            className="mt-1 h-11"
-          >
-            {t("mark.take")}
-          </Button>
-        )}
-        {mark === "taken" && (
-          <div className="mt-1 flex flex-wrap items-center gap-x-4">
-            <span className="rounded-full bg-lent-tint px-3 py-1 font-semibold text-[13px] text-lent leading-[18px]">
-              {t("mark.taken")}
-            </span>
-            <PlainButton
-              aria-label={t("mark.freeNamed", { title: book.title })}
-              pending={mutation.isPending}
-              onClick={() => setAsking(true)}
-              className={textButton}
-            >
-              {t("mark.free")}
-            </PlainButton>
-          </div>
-        )}
-        {mark === "mine" && (
-          <div className="mt-1 flex flex-wrap items-center gap-x-4">
-            <span className="flex items-center gap-1.5 rounded-full bg-accent-tint px-3 py-1 font-semibold text-[13px] text-accent-hover leading-[18px]">
-              <Check aria-hidden size={14} />
+    <WishFace
+      id={book.id}
+      title={book.title}
+      heading={title}
+      authors={book.authors}
+      imageUrl={book.imageUrl}
+    >
+      {/* One button for both, so that it keeps its place, size and focus. */}
+      {(mark === null || isMine) && (
+        <Button
+          ref={takeButton}
+          variant={isMine ? "secondary" : "primary"}
+          aria-label={
+            isMine
+              ? `${t("mark.mine")}. ${t("mark.undoNamed", { title: book.title })}`
+              : t("mark.takeNamed", { title: book.title })
+          }
+          pending={mutation.isPending}
+          onClick={() => run(isMine ? "undo" : "take")}
+          className="w-full px-2 text-center"
+        >
+          <span className="grid justify-items-center">
+            <span className={face(!isMine)}>{t("mark.take")}</span>
+            <span className={face(isMine)}>
+              <Check aria-hidden size={14} className="mr-1 inline" />
               {t("mark.mine")}
             </span>
-            <PlainButton
-              aria-label={t("mark.undoNamed", { title: book.title })}
-              pending={mutation.isPending}
-              onClick={() => run("undo")}
-              className={textButton}
-            >
-              {t("mark.undo")}
-            </PlainButton>
-          </div>
-        )}
-        {raced && (
-          <p role="alert" className="text-danger text-sm leading-5">
-            {t("mark.raced")}
-          </p>
-        )}
-        {buy && (
-          <a
-            aria-label={t("mark.buyNamed", { title: book.title })}
-            href={tReading("buy.url", { isbn })}
-            target="_blank"
-            rel="noopener noreferrer sponsored"
-            className={textButton}
+          </span>
+        </Button>
+      )}
+      {mark === "taken" && (
+        <div className="flex flex-col items-start">
+          <span className="rounded-full bg-lent-tint px-3 py-1 font-semibold text-[13px] text-lent leading-[18px]">
+            {t("mark.taken")}
+          </span>
+          <PlainButton
+            ref={freeButton}
+            aria-label={t("mark.freeNamed", { title: book.title })}
+            pending={mutation.isPending}
+            onClick={() => setAsking(true)}
+            className={cn(textButton, "text-left")}
           >
-            {tReading("buy.link")}
-          </a>
-        )}
-        <p role="status" className="sr-only">
-          {announced}
+            {t("mark.free")}
+          </PlainButton>
+        </div>
+      )}
+      {raced && (
+        <p role="alert" className="text-danger text-sm leading-5">
+          {t("mark.raced")}
         </p>
-      </div>
+      )}
+      {buy && (
+        <a
+          aria-label={t("mark.buyNamed", { title: book.title })}
+          href={tReading("buy.url", { isbn })}
+          target="_blank"
+          rel="noopener noreferrer sponsored"
+          className={textButton}
+        >
+          {tReading("buy.link")}
+        </a>
+      )}
+      <p role="status" className="sr-only">
+        {announced}
+      </p>
       <Dialog open={asking} onOpenChange={setAsking}>
         <DialogContent
           title={t("freeConfirm.title")}
           layout="sheet"
           describedBy={warning}
           initialFocus={keep}
+          closeFocus={control}
         >
           <p id={warning} className="text-ink-nav text-sm leading-5">
             {t("freeConfirm.text", { title: book.title })}
@@ -192,6 +213,50 @@ export function WishCard({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </WishFace>
+  );
+}
+
+/** Two beside each other on a phone, otherwise covers of 160 px. */
+export const wishGrid =
+  "grid grid-cols-2 gap-x-4 gap-y-8 min-[34rem]:grid-cols-[repeat(auto-fill,160px)]";
+
+/** A wish as everybody sees it, with what can be done about it below. */
+export function WishFace({
+  id,
+  title,
+  heading,
+  authors,
+  imageUrl,
+  children,
+}: {
+  id: string;
+  title: string;
+  /** In place of the title, where it links somewhere. */
+  heading?: ReactNode;
+  authors: string[];
+  imageUrl: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <li className="flex min-w-0 flex-col gap-0.5">
+      <BookCover
+        id={id}
+        title={title}
+        authors={authors}
+        imageUrl={imageUrl}
+        size="grid"
+        className="mb-2 w-full max-w-40"
+      />
+      <h3 className="font-semibold font-serif text-[17px] leading-[22px] [overflow-wrap:anywhere]">
+        {heading ?? title}
+      </h3>
+      <p className="text-ink-muted text-sm leading-5 [overflow-wrap:anywhere]">
+        {authors.join(", ")}
+      </p>
+      <div className="mt-auto flex w-full max-w-40 flex-col items-start gap-1 pt-1.5">
+        {children}
+      </div>
     </li>
   );
 }

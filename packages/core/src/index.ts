@@ -37,6 +37,13 @@ export {
   todayIso,
   toIsoDate,
 } from "./dates.ts";
+export {
+  type DetailBook,
+  type DetailKey,
+  type DetailKind,
+  type DetailRow,
+  detailRows,
+} from "./detail-rows.ts";
 export { clock, countdown, fromParts, toParts } from "./duration.ts";
 export { epubLocator, fileMarks, totalAt } from "./epub-place.ts";
 export { type Facet, facetOf, listedOptions, offersChoice } from "./facets.ts";
@@ -63,6 +70,7 @@ export {
 export { finishEstimate } from "./finish-estimate.ts";
 export { type GoalLine, momentTexts } from "./finish-moment.ts";
 export { fold } from "./fold.ts";
+export { genreGroups, type Places, placeGenres } from "./genre-groups.ts";
 export {
   daysInYear,
   daysPassed,
@@ -88,6 +96,7 @@ export {
   planHighlight,
   planSelection,
 } from "./highlights.ts";
+export { homeOf } from "./home.ts";
 export {
   extractIsbn,
   extractIsbns,
@@ -124,6 +133,7 @@ export { latestListened } from "./listened.ts";
 export { type ListeningChart, listeningChart } from "./listening.ts";
 export { isOverdue, loanChanges } from "./loans.ts";
 export { type MainAction, mainAction } from "./main-action.ts";
+export { type MarkEntry, type MarkFilter, markList } from "./mark-list.ts";
 export {
   type AudioPlace,
   type EpubPlace,
@@ -272,6 +282,7 @@ export {
   sleepRange,
   typedSleepMinutes,
 } from "./sleep-timer.ts";
+export { guessSortKey } from "./sort-key.ts";
 export { bookThickness, spineSize } from "./spine.ts";
 export {
   type Notice,
@@ -320,4 +331,9 @@ export {
 export { type UndoFinish, undoFinish } from "./undo-finish.ts";
 export { type Beside, placeWanted, type Wanted } from "./want-order.ts";
 export { readWebVtt, type TranscriptLine, writeWebVtt } from "./web-vtt.ts";
+export {
+  type Standing,
+  type StandingMatch,
+  whereItStands,
+} from "./where-it-stands.ts";
 export { isHomeOnlyAddress, wishlistText } from "./wishlist.ts";

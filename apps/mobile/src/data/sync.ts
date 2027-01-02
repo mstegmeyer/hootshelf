@@ -105,6 +105,8 @@ export type SyncState = {
   reopenKeepsReview: boolean;
   /** Its books to read have an order of their own. */
   wantOrder: boolean;
+  /** The server says how a book differs from the catalogues. */
+  compareDetails: boolean;
 };
 
 const stateKey = "sync";
@@ -125,6 +127,7 @@ const unknownState: SyncState = {
   coversByTitle: false,
   reopenKeepsReview: false,
   wantOrder: false,
+  compareDetails: false,
 };
 
 export function syncState(db: LocalDb): SyncState {
@@ -496,6 +499,7 @@ async function checkInstance(
     coversByTitle: info.capabilities.coversByTitle ?? false,
     reopenKeepsReview: info.capabilities.reopenKeepsReview ?? false,
     wantOrder: info.capabilities.wantOrder ?? false,
+    compareDetails: info.capabilities.compareDetails ?? false,
   });
   instanceCache.set(db, {
     baseUrl: server.baseUrl,

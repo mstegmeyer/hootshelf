@@ -31,6 +31,21 @@ export const libraryQuery = (filters: LibraryFilters) =>
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 
+/** In the order of the phone's shelves, whatever the list is sorted by. */
+export const shelvesQuery = ({ sort: _sort, ...filters }: LibraryFilters) =>
+  queryOptions({
+    queryKey: queryKeys.library.shelves(filters),
+    queryFn: async () => ({
+      ...(await unwrap(
+        api.books.shelves.$get({
+          query: { ...apiFilters(filters), sort: "author" },
+        }),
+      )),
+      /** Kept with the books, which stay in sight while other filters are set. */
+      filters,
+    }),
+  });
+
 /** The book as the list shows it that was loaded last of those with it. */
 export const knownBook = (queryClient: QueryClient, id: string) =>
   queryClient

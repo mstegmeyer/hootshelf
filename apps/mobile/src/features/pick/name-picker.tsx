@@ -17,6 +17,7 @@ export function NamePicker({
   noneLabel,
   options,
   value,
+  createLabel,
   onChoose,
   footer,
 }: {
@@ -29,6 +30,8 @@ export function NamePicker({
   options: { value: string; label: string; count: number }[];
   /** "" for none. */
   value: string;
+  /** Where a name that is not there may be taken as typed. */
+  createLabel?: (name: string) => string;
   onChoose: (value: string) => void;
   footer?: ReactNode;
 }) {
@@ -37,6 +40,13 @@ export function NamePicker({
   const searching = search.trim() !== "";
   const found = searching ? findOptions(options, search) : [];
   const used = mostUsed(options);
+  const typed = search.trim();
+  const isNew =
+    createLabel !== undefined &&
+    searching &&
+    !options.some(
+      ({ label }) => label.toLocaleLowerCase() === typed.toLocaleLowerCase(),
+    );
   const row = (option: { value: string; label: string }) => (
     <ListRow
       key={option.value}
@@ -55,13 +65,23 @@ export function NamePicker({
       onSubmit={() => {
         const [only, ...others] = found;
         if (only && others.length === 0) onChoose(only.value);
+        else if (!only && isNew) onChoose(typed);
       }}
       footer={footer}
     >
       {searching ? (
         <>
           {found.map(row)}
-          {found.length === 0 && <NoneFound>{noneFoundLabel}</NoneFound>}
+          {isNew && (
+            <ListRow
+              label={createLabel(typed)}
+              selected={false}
+              onPress={() => onChoose(typed)}
+            />
+          )}
+          {found.length === 0 && !isNew && (
+            <NoneFound>{noneFoundLabel}</NoneFound>
+          )}
         </>
       ) : (
         <>

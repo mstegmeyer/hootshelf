@@ -4,7 +4,7 @@ export default {
   title: "Cataloghi di libri",
   demoNotice:
     "Nella demo non è possibile modificare le impostazioni dei cataloghi.",
-  test: "Verifica cataloghi",
+  test: "Verifica tutti",
   testing: "Verifica…",
   testedIsbn:
     "Verificati con l’ISBN {{isbn}}, la BnF e la BNE con uno francese e uno spagnolo",
@@ -58,13 +58,16 @@ export default {
   dnbCoversLicence:
     "La DNB mostra queste copertine tramite il servizio del VLB, in base a un accordo per le biblioteche, e rimanda al VLB chi vuole riutilizzarle. Sta a te valutare se il tuo uso è consentito.",
   dnbCoversLicenceLink: "Nota della DNB sulle immagini del catalogo",
+  testOne: "Verifica {{name}}",
+  notAsked: "Non ancora interrogato",
+  moved: "{{name}} ora è al posto {{position}} di {{total}}",
   testResult: {
-    ok: "OK · {{ms}} ms",
+    ok: "{{ms}} ms",
     disabled: "Non attivo",
-    no_key: "Nessuna chiave API",
+    no_key: "Serve una chiave",
     rate_limited: "Quota esaurita (HTTP 429)",
-    timeout: "Tempo scaduto",
+    timeout: "Non risponde",
     errorHttp: "Errore (HTTP {{status}})",
-    error: "Non raggiungibile",
+    error: "Non risponde",
   },
 } satisfies Translation<"catalogues">;

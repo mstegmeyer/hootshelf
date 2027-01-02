@@ -7,19 +7,18 @@ import { useToast } from "../../components/ui/toast";
 /** An address of this server, or a command with one, to copy elsewhere. */
 export function Address({
   label,
-  name,
   value,
   copied,
   copyFailed,
+  onCopy,
 }: {
-  /** "Address" without it. */
-  label?: string;
-  /** What the address is, for screen readers, where the label does not say. */
-  name?: string;
+  label: string;
   value: string;
   copied: string;
   /** What to say if copying fails, where it is not an address. */
   copyFailed?: string;
+  /** After the copying was tried. */
+  onCopy?: () => void;
 }) {
   const { t } = useTranslation("account");
   const toast = useToast();
@@ -34,18 +33,18 @@ export function Address({
       input.current?.select();
       toast({ message: copyFailed ?? t("phoneCopyFailed") });
     }
+    onCopy?.();
   };
 
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="font-semibold text-[13px] leading-[18px]">
-        {label ?? t("addressLabel")}
+        {label}
       </label>
       <div className="flex gap-2">
         <textarea
           ref={input}
           id={id}
-          aria-label={name}
           rows={1}
           readOnly
           value={value}

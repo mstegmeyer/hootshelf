@@ -131,7 +131,7 @@ function ShareContent({
   const close = useCloseWhileOpen(closeShare);
   const flow = useAddBook({
     initial: wantToRead,
-    onAdded: (message) => {
+    onAdded: ({ message }) => {
       reportAdded(message);
       close();
     },
@@ -224,7 +224,7 @@ function ShareContent({
   const openManual = (isbn?: string) => {
     router.replace({
       pathname: "/add-book",
-      params: isbn ? { isbn } : {},
+      params: isbn ? { isbn } : { tab: "manual" },
     });
   };
 

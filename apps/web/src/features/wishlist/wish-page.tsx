@@ -5,10 +5,11 @@ import { Logo } from "../../components/shell/logo";
 import { Button } from "../../components/ui/button";
 import { ToastProvider, ToastViewport } from "../../components/ui/toast";
 import { ApiError } from "../../lib/api";
+import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
 import { changeSharedMark, sharedWishlistQuery } from "./queries";
-import { WishCard } from "./wish-card";
+import { WishCard, wishGrid } from "./wish-card";
 
 /** What anybody with the link sees: no sign-in, and nothing else of the app. */
 export function WishPage({ token }: { token: string }) {
@@ -49,7 +50,7 @@ function Wishlist({ token }: { token: string }) {
 
   const { name, own, items } = data;
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col gap-3 px-4 pt-[max(24px,env(safe-area-inset-top))] pb-[max(32px,env(safe-area-inset-bottom))] md:pt-10">
+    <main className="mx-auto flex min-h-dvh w-full max-w-[768px] flex-col gap-3 px-4 pt-[max(24px,env(safe-area-inset-top))] pb-[max(32px,env(safe-area-inset-bottom))] md:pt-10">
       <Logo />
       <h1 className="mt-2 font-serif text-page [overflow-wrap:anywhere]">
         {t("heading", { name })}
@@ -74,7 +75,7 @@ function Wishlist({ token }: { token: string }) {
           {t("page.empty")}
         </p>
       ) : (
-        <ul className="flex flex-col gap-2.5">
+        <ul className={cn("mt-3", wishGrid)}>
           {items.map((item) => (
             <WishCard
               key={item.id}

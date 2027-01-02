@@ -37,6 +37,12 @@ export type PickRequest = { title: string } & (
       onOther: () => void;
     }
   | {
+      kind: "series";
+      /** The series' name, or "" for none. */
+      value: string;
+      onPick: (name: string) => void;
+    }
+  | {
       kind: "status";
       value: ReadingStatus | undefined;
       onPick: (choice: StatusChoice) => void;

@@ -34,6 +34,11 @@ export const getAdded = () => added;
 // other and would say it twice.
 export function reportAdded(message: string) {
   announce(message);
+  countAdded(message);
+}
+
+/** As `reportAdded`, where something else speaks the message. */
+export function countAdded(message: string) {
   update({ count: added.count + 1, message });
 }
 

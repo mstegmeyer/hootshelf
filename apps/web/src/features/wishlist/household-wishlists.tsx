@@ -9,7 +9,7 @@ import { heldBook } from "../books/removal";
 import { Section, SectionError } from "../people/section";
 import { MemberAvatar } from "../reading/member-avatar";
 import { changeHouseholdMark, householdWishlistsQuery } from "./queries";
-import { WishCard } from "./wish-card";
+import { WishCard, wishGrid } from "./wish-card";
 
 const panel =
   "rounded-xl border border-border bg-surface px-4 py-5 text-ink-muted text-sm leading-5";
@@ -82,7 +82,7 @@ type Wish = NonNullable<
 
 function WishList({ wishes }: { wishes: Wish[] }) {
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(380px,100%),1fr))] gap-2.5">
+    <ul className={wishGrid}>
       {wishes.map((wish) => (
         <WishCard
           key={wish.id}

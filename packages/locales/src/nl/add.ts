@@ -1,0 +1,67 @@
+import type { Translation } from "../types.ts";
+
+const add = {
+  where: {
+    here: "Van jou, op {{place}}",
+    noPlace: "Van jou, zonder plek",
+    lent: "Van jou, {{person}} heeft het",
+    ebook: "Van jou, als e-book",
+    audiobook: "Van jou, als luisterboek",
+    borrowed: "Geleend van {{person}}",
+  },
+  edition: {
+    ask: "Welke heb je in je hand?",
+    mine: "Deze heb je",
+    other: "Het is een ander boek",
+    choose: "Kies eerst de uitgave die je hebt.",
+    pages_one: "{{count}} pagina",
+    pages_other: "{{count}} pagina’s",
+  },
+  whose: {
+    ours: "Is van ons",
+    more: "Nog een exemplaar",
+    wishlist: "Verlanglijst",
+    where: "Waar komt het?",
+    without: "Zonder plek",
+    elsewhere: "Andere plek",
+    who: "Van wie is het?",
+    wishHint:
+      "Het komt op je verlanglijst, die anderen zien als je haar deelt. Het telt niet als van jou.",
+  },
+  more: {
+    title: "Meer",
+    reading: "Ik lees het",
+    series: "Reeks",
+    position: "Nummer in de reeks",
+  },
+  byHand: {
+    noTitle: "Geef het boek eerst een titel.",
+  },
+  file: {
+    goesWith: "{{name}} hoort bij {{title}}",
+    dropped: "{{name}} is niet toegevoegd",
+  },
+  button: {
+    place: "Toevoegen aan {{place}}",
+    library: "Toevoegen aan je bibliotheek",
+    borrowed: "Toevoegen als geleend van {{person}}",
+    borrowedNobody: "Toevoegen als geleend",
+    wish: "Op mijn verlanglijst zetten",
+  },
+  done: {
+    place: "Op {{place}}",
+    library: "In je bibliotheek",
+    borrowed: "Geleend",
+    wish: "Op je verlanglijst",
+    kept: "Bewaard voor later",
+  },
+  added: {
+    place: "{{title}} staat op {{place}}",
+    library: "{{title}} staat in je bibliotheek",
+    borrowed: "{{title}} is geleend van {{person}}",
+    wish: "{{title}} staat op je verlanglijst",
+    noStatus: "{{message}}. Het is niet gemarkeerd als ‘bezig met lezen’.",
+  },
+} satisfies Translation<"add">;
+
+export default add;

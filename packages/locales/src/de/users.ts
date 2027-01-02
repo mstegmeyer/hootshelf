@@ -6,7 +6,10 @@ export default {
   addTitle: "Benutzer hinzufügen",
   addSubmit: "Hinzufügen",
   emailTaken: "Es gibt bereits einen Benutzer mit dieser E-Mail-Adresse.",
-  roles: { admin: "Admin", member: "Mitglied" },
+  roles: {
+    admin: "Admin",
+    member: "Mitglied",
+  },
   added: "Hinzugefügt am {{date}}",
   resetPassword: "Passwort zurücksetzen",
   resetTitle: "Neues Passwort für {{name}}",
@@ -24,7 +27,6 @@ export default {
   detailsAddress: "Adresse",
   detailsEmail: "E-Mail",
   detailsPassword: "Passwort",
-  detailsCopy: "Kopieren",
   detailsCopied: "Anmeldedaten kopiert",
   detailsCopyFailed:
     "Die Anmeldedaten konnten nicht kopiert werden. Der Text ist markiert, kopiere ihn selbst.",
@@ -76,6 +78,7 @@ export default {
     "Das Konto von {{name}} wird gelöscht, mit Leseverlauf, Sternen, Notizen, Lesezeichen und Wunschliste.",
   removeStays: "Die Bücher in der Bibliothek, Orte und Ausleihen bleiben.",
   removeKeep: "{{name}} behalten",
+  copyAll: "Alles kopieren",
   loadMore: "Mehr laden",
   menu: "Mehr für {{name}}",
   done: "Fertig",

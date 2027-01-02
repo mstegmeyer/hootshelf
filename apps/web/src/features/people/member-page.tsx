@@ -2,13 +2,21 @@ import { fromIsoDate } from "@hootshelf/core";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Plus, Share } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { NotFoundPage } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { LoadMore } from "../../components/ui/load-more";
+import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
+import { besideInGrid, useDrag } from "../../lib/drag";
 import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
 import { instanceQuery, sessionQuery } from "../../lib/session";
@@ -21,10 +29,12 @@ import {
   wantQuery,
 } from "../reading/queries";
 import { Stars } from "../reading/review";
+import { MoveMenu, type Pages, useWantOrder } from "../reading/want-order";
 import { barBooksQuery, membersQuery } from "../statistics/queries";
 import { MemberWishes } from "../wishlist/household-wishlists";
 import { wishlistLinkQuery } from "../wishlist/queries";
-import { ShareWishlistDialog } from "../wishlist/share-dialog";
+import { ShareWishlist } from "../wishlist/share-dialog";
+import { WishlistPreview } from "../wishlist/wishlist-preview";
 import { Section, SectionError } from "./section";
 
 /** How many of the latest finished books show. */
@@ -133,16 +143,34 @@ function Member({
   );
 }
 
-function Books({ children }: { children: ReactNode }) {
+function Books(props: ComponentProps<"ul">) {
   return (
-    <ul className="grid @min-[34rem]:grid-cols-2 @min-[52rem]:grid-cols-3 gap-x-9 gap-y-4">
-      {children}
-    </ul>
+    <ul
+      {...props}
+      className="grid @min-[34rem]:grid-cols-2 @min-[52rem]:grid-cols-3 gap-x-9 gap-y-4"
+    />
+  );
+}
+
+/** Where the dragged book would land. */
+function Gap({ className }: { className: string }) {
+  return (
+    <span
+      aria-hidden
+      data-gap
+      className={cn(
+        "absolute inset-y-0 w-[3px] rounded-full bg-accent",
+        className,
+      )}
+    />
   );
 }
 
 function BookRow({
   book,
+  linkProps,
+  className,
+  menu,
   children,
 }: {
   book: {
@@ -151,14 +179,19 @@ function BookRow({
     authors: string[];
     thumbnailUrl: string | null;
   };
+  linkProps?: ComponentProps<"a">;
+  className?: string;
+  /** Beside the link. */
+  menu?: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <li className="min-w-0">
+    <li className={cn("flex min-w-0 items-center gap-1", className)}>
       <Link
+        {...linkProps}
         to="/books/$bookId"
         params={{ bookId: book.id }}
-        className="group flex items-center gap-3 text-ink no-underline hover:text-ink"
+        className="group flex min-w-0 flex-1 select-none items-center gap-3 text-ink no-underline hover:text-ink"
       >
         <BookCover
           id={book.id}
@@ -169,7 +202,7 @@ function BookRow({
           className="h-[75px] w-[50px] shrink-0"
         />
         <span className="flex min-w-0 flex-col gap-0.5 [overflow-wrap:anywhere]">
-          <span className="font-semibold group-hover:underline">
+          <span data-title className="font-semibold group-hover:underline">
             {book.title}
           </span>
           <span className="text-[13px] text-ink-muted">
@@ -178,13 +211,16 @@ function BookRow({
           {children}
         </span>
       </Link>
+      {menu}
     </li>
   );
 }
 
+const wished = wantQuery("wishlist");
+
 function OwnWishes({ userId }: { userId: string }) {
   const { t } = useTranslation(["people", "reading", "wishlist"]);
-  const list = useInfiniteQuery(wantQuery("wishlist"));
+  const list = useInfiniteQuery(wished);
   const isCleared = useIsCleared();
   const { has } = useHeld();
   const { data: instance } = useQuery(instanceQuery);
@@ -194,11 +230,53 @@ function OwnWishes({ userId }: { userId: string }) {
   });
   const [sharing, setSharing] = useState(false);
   const first = list.data?.pages[0];
-  const items = (list.data?.pages.flatMap((page) => page.items) ?? []).filter(
-    (item) =>
-      !has(heldBook(item.book.id)) &&
-      !isCleared({ id: item.id, status: "want" }),
-  );
+  const shown = (data: Pages | undefined) =>
+    (data?.pages.flatMap((page) => page.items) ?? []).filter(
+      (item) =>
+        !has(heldBook(item.book.id)) &&
+        !isCleared({ id: item.id, status: "want" }),
+    );
+  const items = shown(list.data);
+  const loaded = list.data?.pages.flatMap((page) => page.items).length ?? 0;
+  const { move, toEnd, said, menuButton } = useWantOrder({
+    query: wished,
+    list,
+    items,
+    shown,
+    total: (first?.total ?? 0) - (loaded - items.length),
+  });
+  const grid = useRef<HTMLUListElement>(null);
+  const [gap, setGap] = useState<string>();
+  const dropAt = (item: string, at: { x: number; y: number }) =>
+    besideInGrid(
+      Array.from(
+        grid.current?.querySelectorAll<HTMLElement>("[data-drag]") ?? [],
+        (element) => {
+          const { left, top, right, bottom } =
+            element.parentElement?.getBoundingClientRect() ?? new DOMRect();
+          const key = element.dataset.drag ?? "";
+          return { key, left, top, right, bottom };
+        },
+      ),
+      at,
+      item,
+    );
+  const drag = useDrag({
+    onDrop: (item, _, at) => {
+      const beside = dropAt(item, at);
+      if (beside) move(item, beside);
+    },
+    onOver: (target, at) => {
+      const beside = target && drag.dragging ? dropAt(drag.dragging, at) : null;
+      setGap(
+        beside
+          ? "before" in beside
+            ? `before:${beside.before}`
+            : `after:${beside.after}`
+          : undefined,
+      );
+    },
+  });
   const isShown = first !== undefined;
   const section = useRef<HTMLElement>(null);
   const isLinked = useLocation({ select: ({ hash }) => hash === "wishes" });
@@ -217,9 +295,13 @@ function OwnWishes({ userId }: { userId: string }) {
         <div className="flex flex-wrap gap-2">
           {/* An empty list is still shared while a link to it is on. */}
           {(first.total > 0 || link?.token) && (
-            <Button variant="secondary" onClick={() => setSharing(true)}>
+            <Button
+              variant="secondary"
+              aria-expanded={sharing}
+              onClick={() => setSharing((open) => !open)}
+            >
               <Share aria-hidden size={16} />
-              {t("wishlist:share")}
+              {t("wishlist:preview.share")}
             </Button>
           )}
           <Link
@@ -235,16 +317,55 @@ function OwnWishes({ userId }: { userId: string }) {
         </div>
       }
     >
-      {sharing && <ShareWishlistDialog onClose={() => setSharing(false)} />}
+      {sharing && (
+        <div className="@container">
+          <div className="grid @min-[44rem]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start gap-5">
+            <section
+              aria-label={t("wishlist:preview.share")}
+              className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-surface p-5"
+            >
+              <ShareWishlist />
+            </section>
+            <WishlistPreview />
+          </div>
+        </div>
+      )}
       {items.length === 0 ? (
         <p className="text-ink-muted">{t("reading:wishlist.empty")}</p>
       ) : (
-        <Books>
-          {items.map(({ id, book }) => (
-            <BookRow key={id} book={book} />
+        <Books ref={grid} {...drag.targetProps("wishes")}>
+          {items.map(({ id, book }, at) => (
+            <BookRow
+              key={id}
+              book={book}
+              linkProps={{ draggable: false, ...drag.itemProps(book.id) }}
+              className={cn(
+                "relative",
+                drag.dragging === book.id && "opacity-40",
+              )}
+              menu={
+                <MoveMenu
+                  title={book.title}
+                  triggerRef={menuButton(book.id)}
+                  first={items[0]?.book.id}
+                  previous={items[at - 1]?.book.id}
+                  next={items[at + 1]?.book.id}
+                  hasMore={list.hasNextPage}
+                  onMove={(beside) => move(book.id, beside, true)}
+                  onToEnd={() => void toEnd(book.id)}
+                  className="bg-transparent"
+                />
+              }
+            >
+              {gap === `before:${book.id}` && <Gap className="-left-2" />}
+              {gap === `after:${book.id}` && <Gap className="-right-2" />}
+            </BookRow>
           ))}
         </Books>
       )}
+      <span aria-live="polite" className="sr-only">
+        {said}
+      </span>
       <LoadMore list={list}>{t("reading:loadMore")}</LoadMore>
     </Section>
   );

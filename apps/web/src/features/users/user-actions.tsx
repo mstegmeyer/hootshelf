@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -16,9 +16,11 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { FormError } from "../../components/ui/field";
+import { controlBeside } from "../../components/ui/held-row";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { MemberAvatar } from "../reading/member-avatar";
 
 type User = { id: string; name: string; role: "admin" | "member" };
 
@@ -28,16 +30,21 @@ function ConfirmDialog({
   title,
   text,
   confirmLabel,
+  cancelLabel,
   danger = false,
   action,
+  focusAfter,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  text: string;
+  text: ReactNode;
   confirmLabel: string;
+  cancelLabel?: string;
   danger?: boolean;
   action: () => Promise<unknown>;
+  /** What takes the focus once this is done and gone with its row. */
+  focusAfter?: () => HTMLElement | undefined;
 }) {
   const { t } = useTranslation(["users", "common"]);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -47,8 +54,12 @@ function ConfirmDialog({
   const confirm = useMutation({
     mutationFn: action,
     onSuccess: async () => {
+      // Found while the row is still there.
+      const next = focusAfter?.();
       await queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
       onOpenChange(false);
+      // After the window has given the focus back to what is gone.
+      if (next) setTimeout(() => next.focus());
     },
   });
 
@@ -65,9 +76,9 @@ function ConfirmDialog({
         describedBy={textId}
         initialFocus={danger ? cancel : undefined}
       >
-        <p id={textId} className="text-sm">
+        <div id={textId} className="flex flex-col gap-2 text-sm">
           {text}
-        </p>
+        </div>
         <FormError>
           {confirm.error &&
             (confirm.error instanceof ApiError &&
@@ -85,7 +96,7 @@ function ConfirmDialog({
           </Button>
           <DialogClose asChild>
             <Button ref={cancel} variant="secondary">
-              {t("common:form.cancel")}
+              {cancelLabel ?? t("common:form.cancel")}
             </Button>
           </DialogClose>
         </DialogFooter>
@@ -101,6 +112,7 @@ function ConfirmDialog({
 export function UserMenu({ user }: { user: User }) {
   const { t } = useTranslation("users");
   const [dialog, setDialog] = useState<"role" | "remove">();
+  const trigger = useRef<HTMLButtonElement>(null);
   const onOpenChange = (open: boolean) => {
     if (!open) setDialog(undefined);
   };
@@ -111,6 +123,7 @@ export function UserMenu({ user }: { user: User }) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
+          ref={trigger}
           aria-label={t("menu", { name: user.name })}
           className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink md:size-10"
         >
@@ -147,8 +160,21 @@ export function UserMenu({ user }: { user: User }) {
         open={dialog === "remove"}
         onOpenChange={onOpenChange}
         title={t("removeTitle", { name: user.name })}
-        text={t("removeText", { name: user.name })}
-        confirmLabel={t("removeSubmit")}
+        text={
+          <>
+            <span className="self-start">
+              <MemberAvatar name={user.name} own={false} />
+            </span>
+            <p>{t("removeAccount", { name: user.name })}</p>
+            <p>{t("removeStays")}</p>
+          </>
+        }
+        confirmLabel={t("remove")}
+        cancelLabel={t("removeKeep", { name: user.name })}
+        focusAfter={() => {
+          const row = trigger.current?.closest("li");
+          return row ? controlBeside(row) : undefined;
+        }}
         danger
         action={() =>
           unwrap(api.users[":id"].$delete({ param: { id: user.id } }))

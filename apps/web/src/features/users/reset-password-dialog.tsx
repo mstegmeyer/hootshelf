@@ -66,6 +66,7 @@ export function ResetPasswordDialog({
               {t("resetDone", { name: user.name })}
             </p>
             <SignInDetails
+              name={user.name}
               email={user.email}
               password={reset.variables}
               onDone={() => changeOpen(false)}

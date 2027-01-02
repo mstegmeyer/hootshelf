@@ -1,5 +1,6 @@
 import { planAddToMatch, toIsoDate } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
+import { randomUUID } from "expo-crypto";
 import Storage from "expo-sqlite/kv-store";
 import type { InferRequestType, InferResponseType } from "hono/client";
 import { useState } from "react";
@@ -8,6 +9,7 @@ import { listLocations } from "../../data/locations.ts";
 import { lastingContact } from "../../data/queue.ts";
 import { localDb } from "../../local-db.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import type { Added } from "../add/take-back.ts";
 import { useChosenName } from "../contacts/person-picker.tsx";
 import { offerLoanReminders } from "../loans/reminders.ts";
 import { rememberPlace } from "../pick/latest-places.ts";
@@ -24,6 +26,8 @@ import { type Ownership, ownershipJson } from "./ownership.tsx";
 
 // Adding a book, shared by the scanner, the Add sheet and the To add list,
 // as the web's add-book-flow.
+
+export { fromCandidate } from "../add/from-candidate.ts";
 
 /** A book found in the catalogues. */
 export type Candidate = InferResponseType<
@@ -50,6 +54,8 @@ export type BookPayload = Pick<
   | "language"
   | "genreId"
   | "isbns"
+  | "seriesName"
+  | "seriesPosition"
   | "coverUrl"
   | "sources"
 >;
@@ -61,23 +67,31 @@ type Contents = NonNullable<
 /** An e-book file uploaded to add a book with, under its upload's id. */
 export type Staged = Extract<Contents, { kind: "ebook" }> & { id: string };
 
-type Save =
-  | { kind: "create"; payload: BookPayload; cover?: PickedCover }
-  | { kind: "match"; match: BookMatch; isbn13: string | null };
+/** What the new book is given beyond where it goes. */
+export type Extras = {
+  note?: string;
+  /** Starts reading it on this day. */
+  startedOn?: string;
+};
 
-export const fromCandidate = (candidate: Candidate): BookPayload => ({
-  title: candidate.title,
-  subtitle: candidate.subtitle,
-  authors: candidate.authors,
-  description: candidate.description,
-  pageCount: candidate.pageCount,
-  publishedYear: candidate.publishedYear,
-  language: candidate.language,
-  genreId: candidate.genreId,
-  isbns: candidate.isbn13 ? [candidate.isbn13] : [],
-  coverUrl: candidate.coverUrl ?? undefined,
-  sources: candidate.sources,
-});
+export type Save = Extras &
+  (
+    | { kind: "create"; payload: BookPayload; cover?: PickedCover }
+    | { kind: "match"; match: BookMatch; isbn13: string | null }
+  );
+
+/** What an add made, and the words for it. */
+export type AddedBook = Added & {
+  message: string;
+  /** "I am reading it" was asked for and could not be set. */
+  statusNotSet?: boolean;
+};
+
+type Outcome = Omit<Added, "newBook" | "copyIds" | "files"> &
+  Partial<Pick<Added, "newBook" | "copyIds" | "files">> & {
+    statusKept?: boolean;
+    statusNotSet?: boolean;
+  };
 
 /** Messages for the errors adding or editing a book can run into. */
 export function useBookErrorMessage() {
@@ -107,7 +121,8 @@ export const resolveBookUrl = (url: string) =>
 const lastLocationKey = "books.lastLocation";
 
 /** The place of the last book added, or kept for later, which the next one starts with. */
-const rememberedLocation = () => Storage.getItemSync(lastLocationKey) || null;
+export const rememberedLocation = () =>
+  Storage.getItemSync(lastLocationKey) || null;
 
 export function rememberLocation(locationId: string | null) {
   Storage.setItemSync(lastLocationKey, locationId ?? "");
@@ -131,7 +146,7 @@ export function useAddBook({
   initial?: Ownership;
   /** An e-book file the book is added with, instead of an ownership. */
   ebook?: Staged;
-  onAdded: (message: string) => void;
+  onAdded: (added: AddedBook) => void;
 }) {
   const { t } = useTranslation("books");
   const bookErrorMessage = useBookErrorMessage();
@@ -164,20 +179,22 @@ export function useAddBook({
     return true;
   };
 
-  const finish = (message: string) => {
+  const finish = (added: AddedBook) => {
     rememberLocation(current.locationId);
     refresh();
-    onAdded(message);
+    onAdded(added);
   };
 
   const save = useMutation({
-    mutationFn: async (request: Save) => {
+    mutationFn: async (request: Save): Promise<Outcome> => {
       // A person the server may not know by id yet goes by name.
       const owned = current.person
         ? { ...current, person: lastingContact(localDb, current.person) }
         : current;
+      const { note, startedOn } = request;
       if (request.kind === "create") {
         const { cover } = request;
+        const goes = ebook ? { upload: ebook.id } : ownershipJson(owned);
         const book = await callServer((api) =>
           api.books.$post({
             json: {
@@ -185,7 +202,9 @@ export function useAddBook({
               ...(cover && {
                 coverUrl: "url" in cover ? cover.url : undefined,
               }),
-              ...(ebook ? { upload: ebook.id } : ownershipJson(owned)),
+              ...goes,
+              ...("copy" in goes && note && { copy: { ...goes.copy, note } }),
+              ...(startedOn && { startedOn }),
             },
           }),
         );
@@ -201,10 +220,23 @@ export function useAddBook({
             }),
           );
         }
-        return { title: book.title, statusKept: false };
+        const wanted = "wantToRead" in goes;
+        return {
+          bookId: book.id,
+          title: book.title,
+          newBook: true,
+          copyIds: book.copies.map(({ id }) => id),
+          files: book.files.map(({ id, createdAt }) => ({ id, createdAt })),
+          borrowed: "borrowedFrom" in goes,
+          ...((wanted || startedOn) && {
+            reading: { status: wanted ? "want" : "reading" },
+          }),
+        };
       }
 
-      const plan = planAddToMatch(request.match, {
+      const { match } = request;
+      const { id: bookId, title } = match.book;
+      const plan = planAddToMatch(match, {
         file: ebook ? { id: ebook.id, format: ebook.format } : undefined,
         ownership: owned,
         isbn13: request.isbn13,
@@ -213,69 +245,110 @@ export function useAddBook({
       if (plan.patchIsbns) {
         await callServer((api) =>
           api.books[":id"].$patch({
-            param: { id: request.match.book.id },
+            param: { id: bookId },
             json: { isbns: plan.patchIsbns ?? undefined },
           }),
         );
       }
+      const added: Outcome = { bookId, title };
       const { action } = plan;
+      // The answer holds every copy and file; ours are those new since now.
+      const have = () =>
+        callServer((api) => api.books[":id"].$get({ param: { id: bookId } }));
       if (action.kind === "file") {
+        const before = await have();
         const updated = await callServer((api) =>
           api.books[":id"].files.$post({
-            param: { id: action.bookId },
+            param: { id: bookId },
             json: { upload: action.upload, replace: action.replace },
           }),
         );
-        return { title: updated.title, statusKept: false };
+        // A replaced file keeps its id: the one before it cannot come back.
+        added.files = updated.files
+          .filter(({ id }) => !before.files.some((file) => file.id === id))
+          .map(({ id, createdAt }) => ({ id, createdAt }));
       }
       if (action.kind === "copy") {
+        const before = await have();
         const updated = await callServer((api) =>
           api.books[":id"].copies.$post({
-            param: { id: action.bookId },
-            json: { locationId: action.locationId, format: action.format },
+            param: { id: bookId },
+            json: {
+              locationId: action.locationId,
+              format: action.format,
+              ...(note && { note }),
+            },
           }),
         );
-        return { title: updated.title, statusKept: false };
+        const made = updated.copies.filter(
+          ({ id }) => !before.copies.some((copy) => copy.id === id),
+        );
+        // With a second new one there is no telling which is ours.
+        if (made.length === 1) added.copyIds = made.map(({ id }) => id);
       }
       if (action.kind === "borrowed") {
-        await callServer((api) =>
+        const made = await callServer((api) =>
           api.loans.borrowed.$post({
             json: {
-              bookId: action.bookId,
+              bookId,
               contact: action.contact,
               startedOn: action.startedOn,
               dueOn: action.dueOn,
             },
           }),
         );
-        return { title: request.match.book.title, statusKept: false };
+        added.loanId = made.id;
       }
-      if (action.kind === "want") {
+      /** False where the book has another status by now. */
+      const setStatus = async (
+        status: "want" | "reading",
+        date: string,
+        id: string,
+      ) => {
         try {
           await callServer((api) =>
             api.reading.books[":bookId"].$put({
-              param: { bookId: action.bookId },
-              json: {
-                status: "want",
-                date: action.date,
-                ifCurrent: null,
-              },
+              param: { bookId },
+              json: { id, status, date, ifCurrent: match.reading },
             }),
           );
-          return { title: request.match.book.title, statusKept: false };
+          return true;
         } catch (error) {
           if (error instanceof ApiError && error.code === "reading_changed") {
-            return { title: request.match.book.title, statusKept: true };
+            return false;
           }
           throw error;
         }
+      };
+      if (action.kind === "want") {
+        const id = randomUUID();
+        if (await setStatus("want", action.date, id)) {
+          added.reading = { id, status: "want" };
+        } else added.statusKept = true;
       }
-      return { title: request.match.book.title, statusKept: true };
+      if (action.kind === "status-kept") added.statusKept = true;
+      if (startedOn) {
+        const id = randomUUID();
+        // The book is added by now: failing would have it added twice.
+        const isSet = await setStatus("reading", startedOn, id).catch(
+          () => false,
+        );
+        if (!isSet) added.statusNotSet = true;
+        // Over an earlier status there is nothing that Undo could bring back.
+        else if (!match.reading) added.reading = { id, status: "reading" };
+      }
+      return added;
     },
-    onSuccess: ({ title, statusKept }) => {
-      finish(
-        statusKept ? t("add.statusKept", { title }) : t("add.added", { title }),
-      );
+    onSuccess: ({ statusKept, ...made }) => {
+      finish({
+        newBook: false,
+        copyIds: [],
+        files: [],
+        ...made,
+        message: statusKept
+          ? t("add.statusKept", { title: made.title })
+          : t("add.added", { title: made.title }),
+      });
       if (!ebook && current.kind === "borrowed") {
         void offerLoanReminders(current.dueOn ?? null);
       }
@@ -296,6 +369,8 @@ export function useAddBook({
         format: candidate?.format ?? null,
       })),
     ready,
+    /** As `create` and `addToMatch`, for a button that says how it went. */
+    send: (request: Save) => save.mutateAsync(request),
     create: (payload: BookPayload, cover?: PickedCover) => {
       if (ready()) save.mutate({ kind: "create", payload, cover });
     },

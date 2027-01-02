@@ -6,7 +6,10 @@ export default {
   addTitle: "Aggiungi un utente",
   addSubmit: "Aggiungi utente",
   emailTaken: "Esiste già un utente con questa e-mail.",
-  roles: { admin: "Admin", member: "Membro" },
+  roles: {
+    admin: "Admin",
+    member: "Membro",
+  },
   added: "Creato: {{date}}",
   resetPassword: "Password",
   resetTitle: "Nuova password per {{name}}",
@@ -24,7 +27,6 @@ export default {
   detailsAddress: "Indirizzo",
   detailsEmail: "E-mail",
   detailsPassword: "Password",
-  detailsCopy: "Copia",
   detailsCopied: "Dati di accesso copiati",
   detailsCopyFailed:
     "Impossibile copiare i dati di accesso. Il testo è già selezionato: copialo a mano.",
@@ -76,6 +78,7 @@ export default {
     "L’account di {{name}} viene eliminato, con cronologia di lettura, stelle, note, segnalibri e lista dei desideri.",
   removeStays: "I libri della biblioteca, i luoghi e i prestiti restano.",
   removeKeep: "Tieni {{name}}",
+  copyAll: "Copia tutto",
   loadMore: "Carica altri",
   menu: "Altre azioni per {{name}}",
   done: "Fine",

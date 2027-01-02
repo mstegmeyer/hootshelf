@@ -5,7 +5,6 @@ import {
   useIsFocused,
   useLocalSearchParams,
   useNavigation,
-  usePathname,
 } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useEffect, useRef, useState } from "react";
@@ -48,6 +47,7 @@ import { useLightStatusBar } from "../shell/status-bar.ts";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
 import { BookHead } from "./book-head.tsx";
+import { setPageScrolled } from "./cover-sight.ts";
 import { Description } from "./description.tsx";
 import { Details } from "./details.tsx";
 import { useEbookUpload } from "./ebook-section.tsx";
@@ -61,7 +61,7 @@ import { WhatOthersThink } from "./what-others-think.tsx";
  * A book of the Library, read from the phone's copy: its head in the cover's
  * colour, then your reading, its copies and files, and what others say. Reading status and
  * progress, lending, returning and removing the book from the library work
- * offline; editing, covers, copies, e-book files, the start date and clearing
+ * offline; changing details, covers, copies, e-book files, the start date and clearing
  * the status need the server.
  */
 export function BookScreen() {
@@ -170,6 +170,10 @@ function Page({
     // The title stands about two thirds down the head.
     setPast(event.nativeEvent.contentOffset.y > headHeight * 0.55);
   });
+  useEffect(() => {
+    setPageScrolled(book.id, isPast);
+    return () => setPageScrolled(book.id, false);
+  }, [book.id, isPast]);
   const sheetTop = useRef(0);
   const house = useRef<ViewInstance>(null);
   const others = useRef<ViewInstance>(null);
@@ -319,10 +323,9 @@ function Page({
   );
 }
 
-/** What "…" offers: editing, the cover and removal. */
+/** What "…" offers: the cover and removal. */
 function useBookMenu(book: BookDetail, onLeave: () => void) {
   const { t } = useTranslation(["books", "common", "sync"]);
-  const pathname = usePathname();
   const reachable = useServerReachable();
   const isLeaving = useIsLeaving(book);
   const remove = useRemoveBook(book, onLeave);
@@ -335,19 +338,10 @@ function useBookMenu(book: BookDetail, onLeave: () => void) {
       cancel: t("common:form.cancel"),
       actions: [
         {
-          label: t("page.editDetails"),
-          disabled,
-          onPress: () =>
-            router.push({
-              pathname: "/edit-book",
-              params: { bookId: book.id, from: pathname },
-            }),
-        },
-        {
           label: t("covers.title"),
           disabled,
           onPress: () =>
-            router.push({
+            router.navigate({
               pathname: "/choose-cover",
               params: { bookId: book.id },
             }),

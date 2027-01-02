@@ -11,6 +11,8 @@ export const readingFilters = [
 ] as const;
 export const sorts = ["added", "title", "author"] as const;
 export const owns = ["borrowed", "reading-list"] as const;
+export const views = ["covers", "shelves", "list"] as const;
+export type LibraryView = (typeof views)[number];
 
 /** Search params that open the "Add a book" dialog from any app route. */
 export type AddBookSearch = {
@@ -42,6 +44,8 @@ export type LibrarySearch = {
   narrator?: string;
   /** "added" is only kept under a series, where leaving it out means the series order. */
   sort?: (typeof sorts)[number];
+  /** A link can ask for a view; it is not kept in the address. */
+  view?: LibraryView;
 } & AddBookSearch;
 
 const oneOf = <T extends string>(values: readonly T[], value: unknown) =>
@@ -75,12 +79,13 @@ export function parseLibrarySearch(
     genre: text(search.genre),
     series,
     narrator: text(search.narrator),
+    view: oneOf(views, search.view),
     sort: oneOf(series ? sorts : (["title", "author"] as const), search.sort),
     ...parseAddBookSearch(search),
   };
 }
 
-export type LibraryFilters = Omit<LibrarySearch, keyof AddBookSearch>;
+export type LibraryFilters = Omit<LibrarySearch, keyof AddBookSearch | "view">;
 
 export const filtersOf = ({
   add: _add,
@@ -89,6 +94,7 @@ export const filtersOf = ({
   isbn: _isbn,
   title: _title,
   lookupIsbn: _lookupIsbn,
+  view: _view,
   ...filters
 }: LibrarySearch): LibraryFilters => filters;
 

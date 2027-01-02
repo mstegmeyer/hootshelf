@@ -81,6 +81,7 @@ const closedToKeys = [
   "GET /api/v1/account/api-keys",
   "POST /api/v1/account/api-keys",
   "DELETE /api/v1/account/api-keys/:id",
+  "GET /api/v1/account/phones",
   "GET /api/v1/account/player-settings",
   "PATCH /api/v1/account/player-settings",
   "GET /api/v1/users",

@@ -1,6 +1,7 @@
 import {
   areSameButForBrackets,
   fold,
+  guessSortKey,
   mayBeSameBook,
   plainText,
   withoutBrackets,
@@ -18,7 +19,6 @@ import {
 } from "../../db/schema.ts";
 import { coverUrls } from "./covers.ts";
 import { librarySource } from "./library.ts";
-import { guessSortKey } from "./sort-key.ts";
 
 /** What a lookup found, as compared with the books the library has. */
 export type Wanted = {

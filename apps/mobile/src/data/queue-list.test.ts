@@ -197,12 +197,17 @@ describe("what screens need", () => {
       bookId,
       date: "2026-11-20",
     });
-    setReview(h.db, h.actor, { bookId, readingId, format: "ebook" });
-    setReview(h.db, h.actor, { bookId, readingId, format: null });
-    setReview(h.db, h.actor, { bookId, readingId, rating: 4 });
     h.net.fault = (request) =>
       request.url.endsWith("/review") ? 400 : undefined;
-    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    // Sent one by one, as changes made one after the other would be one.
+    for (const change of [
+      { format: "ebook" as const },
+      { format: null },
+      { rating: 4 },
+    ]) {
+      setReview(h.db, h.actor, { bookId, readingId, ...change });
+      expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    }
 
     const [set, cleared, untouched] = listRefused(h.db);
     expect(set).toHaveProperty("format", "ebook");

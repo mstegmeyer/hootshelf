@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import {
+  admin,
   createMember,
   expect,
   openAccountMenu,
@@ -30,6 +31,17 @@ async function stubClipboard(page: Page, works = true) {
 
 const copied = (page: Page) => page.evaluate(() => (window as Copied).copied);
 
+/** Adds a person with the two fields and returns the sign-in details. */
+async function addBen(page: Page) {
+  await page.getByRole("button", { name: "Add someone" }).click();
+  const who = page.getByRole("region", { name: "Who can sign in" });
+  await who.getByLabel("Name").fill("Ben");
+  await who.getByLabel("Email").fill("ben@example.com");
+  await who.getByRole("button", { name: "Add Ben" }).click();
+  await expect(who).toContainText("Ben can sign in now. Send this to Ben:");
+  return who;
+}
+
 test("the admin adds a member who can sign in but not manage users", async ({
   page,
 }) => {
@@ -41,49 +53,31 @@ test("the admin adds a member who can sign in but not manage users", async ({
     page.getByRole("heading", { name: "Who can sign in" }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Add someone" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add a user" });
-  await expect(dialog.getByLabel("Name")).toBeFocused();
-  await dialog.getByLabel("Name").fill("Ben");
-  await dialog.getByLabel("Email").fill("ben@example.com");
-  const password = dialog.getByLabel("Password", { exact: true });
-  await expect(password).toHaveValue("");
-  await dialog.getByRole("button", { name: "Generate" }).click();
-  await expect(password).toHaveValue(/^[^-]{4}-[^-]{4}-[^-]{4}$/);
-  // A generated password is shown at once.
-  await expect(password).toHaveAttribute("type", "text");
-  const show = dialog.getByRole("button", { name: "Show password" });
-  await expect(show).toHaveAttribute("aria-pressed", "true");
-  await show.click();
-  await expect(show).toHaveAttribute("aria-pressed", "false");
-  await expect(password).toHaveAttribute("type", "password");
-  await show.click();
-  await expect(password).toHaveAttribute("type", "text");
-  const generated = await password.inputValue();
-  await dialog.getByRole("button", { name: "Add user" }).click();
+  const add = page.getByRole("button", { name: "Add someone" });
+  await add.click();
+  const who = page.getByRole("region", { name: "Who can sign in" });
+  await expect(who.getByLabel("Name")).toBeFocused();
+  await expect(who.getByLabel("Password", { exact: true })).toHaveCount(0);
+  await who.getByRole("button", { name: "Cancel" }).click();
+  await expect(add).toBeFocused();
 
-  const details = page.getByRole("dialog", {
-    name: "Sign-in details for Ben",
-  });
-  await expect(details.getByRole("definition")).toHaveText([
+  await addBen(page);
+  const generated =
+    (await who.getByRole("definition").nth(2).textContent()) ?? "";
+  expect(generated).toMatch(/^[^-]{4}-[^-]{4}-[^-]{4}$/);
+  await expect(who.getByRole("definition")).toHaveText([
     new URL(page.url()).origin,
     "ben@example.com",
     generated,
   ]);
-  await details.getByRole("button", { name: "Copy" }).click();
+  await who.getByRole("button", { name: "Copy all" }).click();
   await expect(toasts(page)).toContainText("Sign-in details copied");
   expect(await copied(page)).toBe(
     `Your Hootshelf account: ${new URL(page.url()).origin} · ben@example.com · password ${generated}. You can change the password in the settings.`,
   );
-  await details.getByRole("button", { name: "Done" }).click();
-  await expect(details).toBeHidden();
+  await who.getByRole("button", { name: "I have sent it" }).click();
+  await expect(add).toBeFocused();
   await expect(page.getByText("ben@example.com")).toBeVisible();
-
-  await page.getByRole("button", { name: "Add someone" }).click();
-  await expect(dialog.getByLabel("Password", { exact: true })).toHaveValue("");
-  // Not with Escape: pressed the moment a dialog appears, it still goes to what lies below.
-  await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(dialog).toBeHidden();
 
   await openAccountMenu(page);
   await page.getByRole("menuitem", { name: "Sign out" }).click();
@@ -97,6 +91,109 @@ test("the admin adds a member who can sign in but not manage users", async ({
   await expect(
     page.getByRole("heading", { name: "Who can sign in" }),
   ).toHaveCount(0);
+});
+
+test("a generated password is shown and can be copied after adding, once", async ({
+  page,
+}) => {
+  await stubClipboard(page);
+  await setupAdmin(page);
+  await page.goto("/settings/users");
+  const who = await addBen(page);
+  const generated =
+    (await who.getByRole("definition").nth(2).textContent()) ?? "";
+  await expect(who).toContainText("It is shown only once.");
+  await who.getByRole("button", { name: "Copy all" }).click();
+  expect(await copied(page)).toContain(generated);
+  await who.getByRole("button", { name: "I have sent it" }).click();
+  expect(await page.content()).not.toContain(generated);
+  await page.reload();
+  await expect(page.getByText("ben@example.com")).toBeVisible();
+  expect(await page.content()).not.toContain(generated);
+});
+
+test("an email somebody has keeps both fields, and a password can be chosen", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/users");
+  await page.getByRole("button", { name: "Add someone" }).click();
+  const who = page.getByRole("region", { name: "Who can sign in" });
+  await who.getByLabel("Name").fill("Ben");
+  await who.getByLabel("Email").fill(admin.email);
+  await who
+    .getByRole("button", { name: "Choose the password yourself" })
+    .click();
+  await who.getByLabel("Password", { exact: true }).fill("chosen-password");
+  await who.getByRole("button", { name: "Add Ben" }).dblclick();
+  await expect(who.getByRole("alert")).toHaveText(
+    "Somebody has this email already.",
+  );
+  await expect(who.getByLabel("Name")).toHaveValue("Ben");
+  await expect(who.getByLabel("Email")).toHaveValue(admin.email);
+
+  await who.getByLabel("Email").fill("ben@example.com");
+  await expect(who.getByRole("alert")).toHaveCount(0);
+  await who.getByRole("button", { name: "Add Ben" }).click();
+  await expect(who.getByRole("definition").nth(2)).toHaveText(
+    "chosen-password",
+  );
+});
+
+test("the fields keep still while a person is added", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/settings/users");
+  const answer = Promise.withResolvers<void>();
+  await page.route("**/api/v1/users", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await answer.promise;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Add someone" }).click();
+  const who = page.getByRole("region", { name: "Who can sign in" });
+  await who.getByLabel("Name").fill("Ben");
+  const email = who.getByLabel("Email");
+  await email.fill("ben@example.com");
+  await who.getByRole("button", { name: "Add Ben" }).click();
+  await email.focus();
+  await email.press("x");
+  await expect(email).toBeFocused();
+  await expect(email).toHaveValue("ben@example.com");
+  answer.resolve();
+  await expect(who.getByRole("definition").nth(1)).toHaveText(
+    "ben@example.com",
+  );
+  await expect(
+    who.getByText("Ben can sign in now. Send this to Ben:"),
+  ).toBeFocused();
+});
+
+test("offline, nobody is added later, and a lost answer shows who was", async ({
+  page,
+  context,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/users");
+  await expect(row(page, "mara@example.com")).toBeVisible();
+  await page.getByRole("button", { name: "Add someone" }).click();
+  const who = page.getByRole("region", { name: "Who can sign in" });
+  await who.getByLabel("Name").fill("Ben");
+  await who.getByLabel("Email").fill("ben@example.com");
+  const add = who.getByRole("button", { name: "Add Ben" });
+  await context.setOffline(true);
+  await add.click();
+  await expect(who.getByRole("alert")).toHaveText(
+    "The server cannot be reached.",
+  );
+  await context.setOffline(false);
+
+  await page.route("**/api/v1/users", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  await add.click();
+  await expect(row(page, "ben@example.com")).toBeVisible();
 });
 
 test("resetting a member's password signs the member out", async ({
@@ -155,9 +252,9 @@ test("resetting a member's password signs the member out", async ({
     member.email,
     generated,
   ]);
-  await expect(details.getByRole("button", { name: "Copy" })).toBeFocused();
+  await expect(details.getByRole("button", { name: "Copy all" })).toBeFocused();
   // Without a clipboard (plain http), the text shows, selected to copy.
-  await details.getByRole("button", { name: "Copy" }).click();
+  await details.getByRole("button", { name: "Copy all" }).click();
   await expect(toasts(page)).toContainText("could not be copied");
   const text = details.getByLabel("Text to send");
   await expect(text).toBeFocused();
@@ -165,7 +262,7 @@ test("resetting a member's password signs the member out", async ({
     `Your Hootshelf account: ${new URL(page.url()).origin} · ${member.email} · password ${generated}. You can change the password in the settings.`,
   );
   // The toast stays clear of the dialog's buttons, also on a phone's sheet.
-  const done = details.getByRole("button", { name: "Done" });
+  const done = details.getByRole("button", { name: "I have sent it" });
   const toastBox = await toasts(page).getByRole("listitem").boundingBox();
   const doneBox = await done.boundingBox();
   expect(toastBox).not.toBeNull();
@@ -248,30 +345,42 @@ test("the admin makes a member an admin and takes the role away again", async ({
 test("the admin removes a member after confirming", async ({ page }) => {
   await setupAdmin(page);
   const member = await createMember(page);
+  const book = await page.request.post("/api/v1/books", {
+    data: { title: "Dune", authors: ["Frank Herbert"], isbns: [], copy: {} },
+  });
+  expect(book.status()).toBe(201);
   await page.goto("/settings/users");
   await expect(row(page, "mara@example.com").getByRole("button")).toHaveCount(
     0,
   );
 
-  await row(page, member.email)
-    .getByRole("button", { name: "More for Ben" })
-    .click();
+  const menu = row(page, member.email).getByRole("button", {
+    name: "More for Ben",
+  });
+  await menu.click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
   const dialog = page.getByRole("dialog", { name: "Remove Ben?" });
+  await expect(dialog.getByText("B", { exact: true })).toBeVisible();
   await expect(dialog).toContainText(
-    "their reading history will be deleted. The books and copies they added stay in the library.",
+    "The account of Ben, with reading history, stars, notes, bookmarks and wishlist, is deleted.",
   );
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toContainText(
+    "The books in the library, places and loans stay.",
+  );
+  const keep = dialog.getByRole("button", { name: "Keep Ben" });
+  await expect(keep).toBeFocused();
+  await keep.click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText(member.email)).toBeVisible();
 
-  await row(page, member.email)
-    .getByRole("button", { name: "More for Ben" })
-    .click();
+  await menu.click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
-  await dialog.getByRole("button", { name: "Remove user" }).click();
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText(member.email)).toHaveCount(0);
+  await expect(page.locator("body")).not.toBeFocused();
+  const books = await page.request.get("/api/v1/books");
+  expect((await books.json()).items).toHaveLength(1);
 
   await openAccountMenu(page);
   await page.getByRole("menuitem", { name: "Sign out" }).click();

@@ -2,9 +2,10 @@
 
 The first person to open a new instance creates the admin account. After that
 there is no public sign-up: an admin adds everyone else under
-**Settings → Household** ("Add someone"), and the page shows the sign-in details to send them once. The
-password is not kept anywhere, so each person can change it in the
-web app under **Settings → You**.
+**Settings → Household** ("Add someone"): enter a name and an e-mail address. A
+password is made for them, or you choose it yourself, and the page shows the
+sign-in details to send them once. The password is not kept anywhere, and each
+person can change it in the web app under **Settings → You**.
 
 Everything in the library is shared by the household: books, copies, places
 and loans. Reading status, progress and statistics are kept per person, but they
@@ -34,17 +35,18 @@ There, and in the browser under **Household**, an admin can
 - make a member an admin, or remove the admin role (the last admin stays one),
 - choose the language new users start with in the web app (everyone can change
   their own, see [Appearance and languages](Appearance-and-Languages.md)),
-- remove a user: they can no longer sign in and their reading history is
-  deleted, while the books and copies they added stay in the library.
+- remove a user: they can no longer sign in, and their account is deleted with
+  reading history, stars, notes, bookmarks and wishlist. The books in the
+  library, places and loans stay.
 
 ## Deleting an account
 
 Your Hootshelf account exists only on your household's server, so the developer
 of the app can neither see nor delete it. To have it deleted, ask the person who
 manages your library: an admin opens **Settings → Household** in the browser, or
-your picture on **Today → Household** in the app, chooses you and removes you. That deletes
-your account and your reading history at once. The books and copies you added
-stay in the library, since they belong to the household.
+your picture on **Today → Household** in the app, chooses you and removes you.
+That deletes your account and your reading history at once. The books in the
+library stay, since they belong to the household.
 
 Whoever runs the server deletes everything, all accounts included, by removing the
 server and its data.

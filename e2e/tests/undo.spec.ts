@@ -17,9 +17,9 @@ async function genreKeys(page: Page): Promise<string[]> {
   return items.map((genre: { key: string }) => genre.key);
 }
 
-const genres = (page: Page) => page.getByRole("list", { name: "Genres" });
+const genres = (page: Page) => page.getByRole("group", { name: "Genres" });
 const fantasy = (page: Page) =>
-  genres(page).getByRole("button", { name: /^Fantasy/ });
+  genres(page).getByRole("button", { name: "Fantasy, rename" });
 const undo = (page: Page) =>
   genres(page).getByRole("button", { name: "Undo: Fantasy deleted" });
 
@@ -28,15 +28,10 @@ async function openGenres(page: Page) {
   await page.goto("/settings/genres");
 }
 
-async function deleteGenre(page: Page, name: string) {
-  await genres(page)
-    .getByRole("button", { name: new RegExp(`^${name}`) })
-    .click();
-  await page
-    .getByRole("region", { name })
-    .getByRole("button", { name: "Delete genre" })
-    .press("Enter");
-}
+const deleteButton = (page: Page, name: string) =>
+  genres(page).getByRole("button", { name: `Delete genre: ${name}` });
+const deleteGenre = (page: Page, name: string) =>
+  deleteButton(page, name).press("Enter");
 const deleteFantasy = (page: Page) => deleteGenre(page, "Fantasy");
 
 /** As when the page is left, but it stays and can be looked at. */
@@ -85,10 +80,8 @@ async function watchFantasy(page: Page) {
 
 /** The field "Name" of another genre, with a new name being typed. */
 async function typeInHorror(page: Page) {
-  await genres(page)
-    .getByRole("button", { name: /^Horror/ })
-    .click();
-  const name = page.getByRole("region", { name: "Horror" }).getByLabel("Name");
+  await genres(page).getByRole("button", { name: "Horror, rename" }).click();
+  const name = genres(page).getByRole("textbox", { name: "Rename Horror" });
   await name.fill("Horror and");
   await expect(name).toBeFocused();
   return name;
@@ -138,13 +131,13 @@ async function listen(page: Page) {
 
 /** Deletes the first "Fantasy" while the focus is on something else. */
 async function deleteFromElsewhere(page: Page) {
-  await fantasy(page).first().click();
-  const remove = page.getByRole("button", { name: "Delete genre" });
-  await remove.waitFor();
-  const elsewhere = page.getByRole("button", { name: "Add genre" });
+  const remove = deleteButton(page, "Fantasy");
+  await remove.first().waitFor();
+  const count = await remove.count();
+  const elsewhere = page.getByRole("textbox", { name: "New genre" });
   await elsewhere.focus();
-  await remove.evaluate((button: HTMLElement) => button.click());
-  await expect(remove).toHaveCount(0);
+  await remove.first().evaluate((button: HTMLElement) => button.click());
+  await expect(remove).toHaveCount(count - 1);
   await expect(elsewhere).toBeFocused();
 }
 
@@ -228,7 +221,9 @@ test("a deletion is sent once when its time is up, and never shows up again", as
   await expect(undo(page)).toHaveCount(0);
   await expect(fantasy(page)).toHaveCount(0);
   // The focus was on Undo, and goes on with the next genre.
-  const next = genres(page).getByRole("button", { name: /^Guide/ });
+  const next = genres(page).getByRole("button", {
+    name: "Guide & self-help, rename",
+  });
   await expect(next).toBeFocused();
   releaseList();
   await expect(genres(page).locator("li")).toHaveCount(23);
@@ -311,7 +306,7 @@ test("the focus passes over rows that go at the same time", async ({
   await pretendToLeave(page);
   await expect(undo(page)).toHaveCount(0);
   await expect(
-    genres(page).getByRole("button", { name: /^Historical novel/ }),
+    genres(page).getByRole("button", { name: "Historical novel, rename" }),
   ).toBeFocused();
 });
 
@@ -327,7 +322,9 @@ test("the focus leaves a list that is empty then", async ({ page }) => {
   await expect(undo(page)).toBeFocused();
   await pretendToLeave(page);
   await expect(page.getByText(/^No genres\./)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add genre" })).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Add", exact: true }),
+  ).toBeFocused();
 });
 
 test("a deleted thing stays away while its list cannot be fetched", async ({

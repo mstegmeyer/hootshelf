@@ -3,15 +3,9 @@ import {
   isValidPageCount,
   isValidPublishedYear,
 } from "@hootshelf/core";
-import { type Ref, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  StyleSheet,
-  Text,
-  type TextInputInstance,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { narratorsFormat } from "../../data/pull.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
@@ -36,19 +30,15 @@ const text = (value: string) => value.trim() || null;
 const number = (value: string) => (value.trim() ? Number(value) : null);
 
 /**
- * The book's details as the web's book form has them, without the cover
- * image. Pass `initialValues` and a new `key` to start over. `sortAs` is only
- * edited, never given when adding.
+ * The fields of a book entered by hand, without the cover image. Pass
+ * `initialValues` and a new `key` to start over.
  */
-export function useBookForm(
-  initialValues: Partial<BookPayload> & { sortAs?: string },
-) {
+export function useBookForm(initialValues: Partial<BookPayload>) {
   const [values, setValues] = useState(() => ({
     title: initialValues.title ?? "",
     subtitle: initialValues.subtitle ?? "",
     authors: initialValues.authors?.join(", ") ?? "",
     narrators: initialValues.narrators?.join(", ") ?? "",
-    sortAs: initialValues.sortAs ?? "",
     pageCount: initialValues.pageCount?.toString() ?? "",
     duration: initialValues.duration ?? null,
     publishedYear: initialValues.publishedYear?.toString() ?? "",
@@ -89,15 +79,11 @@ export function useBookForm(
 
 export function BookFormFields({
   form,
-  withSortAs = false,
-  audiobookLength,
-  descriptionRef,
+  withHead = true,
 }: {
   form: ReturnType<typeof useBookForm>;
-  withSortAs?: boolean;
-  /** The audiobook's length when the book has one; shown instead of the length fields. */
-  audiobookLength?: number;
-  descriptionRef?: Ref<TextInputInstance>;
+  /** False where title and authors are asked for elsewhere. */
+  withHead?: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
   const styles = useThemed(themedStyles);
@@ -130,33 +116,27 @@ export function BookFormFields({
 
   return (
     <View style={styles.form}>
-      <Field
-        label={t("form.title")}
-        required
-        value={values.title}
-        onChangeText={(title) => change({ title })}
-        maxLength={500}
-      />
+      {withHead && (
+        <Field
+          label={t("form.title")}
+          required
+          value={values.title}
+          onChangeText={(title) => change({ title })}
+          maxLength={500}
+        />
+      )}
       <Field
         label={t("form.subtitle")}
         value={values.subtitle}
         onChangeText={(subtitle) => change({ subtitle })}
         maxLength={500}
       />
-      <Field
-        label={t("form.authors")}
-        hint={t("form.authorsHint")}
-        value={values.authors}
-        onChangeText={(authors) => change({ authors })}
-        autoCorrect={false}
-      />
-      {withSortAs && (
+      {withHead && (
         <Field
-          label={t("form.sortAs")}
-          hint={t("form.sortAsHint")}
-          value={values.sortAs}
-          onChangeText={(sortAs) => change({ sortAs })}
-          maxLength={200}
+          label={t("form.authors")}
+          hint={t("form.authorsHint")}
+          value={values.authors}
+          onChangeText={(authors) => change({ authors })}
           autoCorrect={false}
         />
       )}
@@ -226,14 +206,7 @@ export function BookFormFields({
           maxLength={50}
         />
       )}
-      {audiobookLength !== undefined ? (
-        <View style={styles.length}>
-          <Text style={styles.label}>{t("form.length")}</Text>
-          <Text style={styles.lengthValue}>
-            {format.length(audiobookLength)}
-          </Text>
-        </View>
-      ) : askLength ? (
+      {askLength ? (
         <View style={styles.length}>
           <TimeFields
             label={t("form.length")}
@@ -264,7 +237,6 @@ export function BookFormFields({
         autoCorrect={false}
       />
       <Field
-        ref={descriptionRef}
         label={t("form.description")}
         value={values.description}
         onChangeText={(description) => change({ description })}
@@ -287,13 +259,6 @@ const themedStyles = themed((colors) =>
     cell: { flex: 1 },
     length: { gap: 6 },
     addLength: { alignItems: "flex-start" },
-    label: {
-      fontSize: 13,
-      lineHeight: 18,
-      fontWeight: "600",
-      color: colors.ink,
-    },
-    lengthValue: { fontSize: 15, lineHeight: 20, color: colors.ink },
     hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
     description: {
       minHeight: 120,

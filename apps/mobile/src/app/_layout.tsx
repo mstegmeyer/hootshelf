@@ -66,6 +66,16 @@ const themedOptions = themed(
         sheetAllowedDetents: [1] as number[],
         contentStyle: { backgroundColor: colors.surface },
       },
+      // Half the height, and the page above it stays bright: the book there
+      // wears the cover that is tried.
+      coverSheet: {
+        presentation: "formSheet",
+        headerShown: false,
+        sheetGrabberVisible: true,
+        sheetAllowedDetents: [0.5, 1] as number[],
+        sheetLargestUndimmedDetentIndex: 0,
+        contentStyle: { backgroundColor: colors.surface },
+      },
       // Sheets with a navigation bar of their own, for its title and buttons.
       modal: {
         presentation: "modal",
@@ -132,6 +142,7 @@ export default function RootLayout() {
     navigation,
     changeSheet,
     pickSheet,
+    coverSheet,
     modal,
     playerSheet,
     screen,
@@ -166,15 +177,11 @@ export default function RootLayout() {
               options={{ ...pickSheet, sheetAllowedDetents: filterHeights }}
             />
             <Stack.Screen name="edit-reading" options={changeSheet} />
-            <Stack.Screen name="mark-note" options={changeSheet} />
             <Stack.Screen name="highlight" options={changeSheet} />
-            <Stack.Screen name="shared-highlights" options={modal} />
             <Stack.Screen name="book-marks" options={modal} />
             <Stack.Screen name="reading-goal" options={changeSheet} />
             <Stack.Screen name="share-wishlist" options={changeSheet} />
             <Stack.Screen name="lend" options={changeSheet} />
-            <Stack.Screen name="return" options={changeSheet} />
-            <Stack.Screen name="edit-loan" options={changeSheet} />
             <Stack.Screen name="more-time" options={changeSheet} />
             <Stack.Screen name="person" options={changeSheet} />
             <Stack.Screen
@@ -234,8 +241,7 @@ export default function RootLayout() {
             <Stack.Screen name="add-book" options={modal} />
             <Stack.Screen name="share" options={modal} />
             <Stack.Screen name="confirm-to-add" options={modal} />
-            <Stack.Screen name="edit-book" options={modal} />
-            <Stack.Screen name="choose-cover" options={modal} />
+            <Stack.Screen name="choose-cover" options={coverSheet} />
             <Stack.Screen
               name="statistics-books"
               options={{

@@ -6,25 +6,14 @@ import { householdReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { SharedHighlights } from "../marks/shared-highlights.tsx";
 import { Stars } from "../reading/stars.tsx";
 import { useSession } from "../session/session.ts";
 import { coverColor } from "./cover-place.ts";
 import { sectionTitleStyle } from "./section.tsx";
 import { StatusLine } from "./status-line.tsx";
 
-/** What the household says about the book: their reading and highlights. */
-export function WhatOthersThink({ book }: { book: BookDetail }) {
-  return (
-    <>
-      <HouseholdReading book={book} />
-      <SharedHighlights bookId={book.id} />
-    </>
-  );
-}
-
 /** The other household members' status for the book; hidden when none. */
-function HouseholdReading({ book }: { book: BookDetail }) {
+export function WhatOthersThink({ book }: { book: BookDetail }) {
   const sectionTitle = useThemed(sectionTitleStyle);
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");

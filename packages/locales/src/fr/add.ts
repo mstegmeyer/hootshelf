@@ -1,0 +1,67 @@
+import type { Translation } from "../types.ts";
+
+const add = {
+  where: {
+    here: "À vous, sur {{place}}",
+    noPlace: "À vous, sans lieu",
+    lent: "À vous, chez {{person}}",
+    ebook: "À vous, en livre numérique",
+    audiobook: "À vous, en livre audio",
+    borrowed: "Emprunté à {{person}}",
+  },
+  edition: {
+    ask: "Lequel avez-vous en main ?",
+    mine: "Vous avez celui-ci",
+    other: "C’est un autre livre",
+    choose: "Choisissez d’abord celui que vous avez.",
+    pages_one: "{{count}} page",
+    pages_other: "{{count}} pages",
+  },
+  whose: {
+    ours: "Il est à nous",
+    more: "Un exemplaire de plus",
+    wishlist: "Liste de souhaits",
+    where: "Où va-t-il ?",
+    without: "Sans lieu",
+    elsewhere: "Autre lieu",
+    who: "À qui est-il ?",
+    wishHint:
+      "Il va sur votre liste de souhaits, que les autres voient si vous la partagez. Il ne compte pas comme le vôtre.",
+  },
+  more: {
+    title: "Plus",
+    reading: "Je le lis",
+    series: "Série",
+    position: "Numéro dans la série",
+  },
+  byHand: {
+    noTitle: "Donnez d’abord un titre au livre.",
+  },
+  file: {
+    goesWith: "{{name}} va avec {{title}}",
+    dropped: "{{name}} n’a pas été ajouté",
+  },
+  button: {
+    place: "Ajouter à {{place}}",
+    library: "Ajouter à votre bibliothèque",
+    borrowed: "Ajouter comme emprunté à {{person}}",
+    borrowedNobody: "Ajouter comme emprunté",
+    wish: "Mettre sur ma liste de souhaits",
+  },
+  done: {
+    place: "Sur {{place}}",
+    library: "Dans votre bibliothèque",
+    borrowed: "Emprunté",
+    wish: "Sur votre liste de souhaits",
+    kept: "Gardé pour plus tard",
+  },
+  added: {
+    place: "{{title}} est sur {{place}}",
+    library: "{{title}} est dans votre bibliothèque",
+    borrowed: "{{title}} est emprunté à {{person}}",
+    wish: "{{title}} est sur votre liste de souhaits",
+    noStatus: "{{message}}. Il n’est pas marqué comme en cours de lecture.",
+  },
+} satisfies Translation<"add">;
+
+export default add;

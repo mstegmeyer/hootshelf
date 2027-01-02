@@ -1,15 +1,24 @@
+import { isCertainMatch, type Standing, whereItStands } from "@hootshelf/core";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { catalogueAsk, findBooks, offered, whereOf } from "../../data/find.ts";
-import { listLibrary } from "../../data/library.ts";
+import { getBook, listLibrary } from "../../data/library.ts";
 import { readOnce } from "../../data/read-once.ts";
 import { listCurrent } from "../../data/reading.ts";
 import type { LocalDb } from "../../data/schema.ts";
 import { bookIdForIsbn, listToAdd } from "../../data/to-add.ts";
 import { useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import {
+  addedCount,
+  madeSince,
+  subscribeAdding,
+  withMade,
+} from "../add/adding.ts";
+import { openAddCard } from "../add/open-add-card.ts";
+import { useStandingWords } from "../add/standing-words.ts";
 import { type Candidate, useAddBook } from "../books/add-book-flow.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { heldBook } from "../books/removal.ts";
@@ -39,7 +48,7 @@ const inLibrary = (db: LocalDb, userId: string) =>
     readLibrary(db, userId).items.flatMap((item) => [item.id, ...item.isbns]),
   );
 
-export function FindResults({ q }: { q: string }) {
+export function FindResults({ q, own }: { q: string; own?: string }) {
   const styles = useThemed(hitStyles);
   const { t } = useTranslation(["find", "library", "books"]);
   const errorMessage = useErrorMessage();
@@ -51,10 +60,24 @@ export function FindResults({ q }: { q: string }) {
   );
   const reads = useLocalData((db) => listCurrent(db, userId));
   const catalogues = useCatalogues(q);
-  const known = useLocalData((db) =>
-    catalogues.candidates ? inLibrary(db, userId) : null,
-  );
-  const toAdd = known ? offered(catalogues.candidates ?? [], known) : [];
+  // What is added while this search stands stays in its place.
+  const added = useSyncExternalStore(subscribeAdding, addedCount);
+  const [search, setSearch] = useState({ q, since: added });
+  if (search.q !== q) setSearch({ q, since: added });
+  const toAdd = useLocalData((db) => {
+    if (!catalogues.candidates) return [];
+    const known = inLibrary(db, userId);
+    for (const id of madeSince(search.since)) {
+      known.delete(id);
+      for (const isbn of getBook(db, id, userId)?.isbns ?? []) {
+        known.delete(isbn);
+      }
+    }
+    return offered(
+      catalogues.candidates.map((found) => withMade(db, userId, found)),
+      known,
+    );
+  });
   const nothing =
     catalogues.settled &&
     !catalogues.error &&
@@ -145,6 +168,7 @@ export function FindResults({ q }: { q: string }) {
           )}
           {toAdd.map((candidate, index) => (
             <Offer
+              own={own}
               // Replaced as a whole, never reordered.
               // biome-ignore lint/suspicious/noArrayIndexKey: see above
               key={index}
@@ -154,7 +178,7 @@ export function FindResults({ q }: { q: string }) {
           ))}
         </View>
       )}
-      {nothing && <Nothing q={q} />}
+      {nothing && <Nothing q={q} own={own} />}
       {/* Last, because they come late and would push what is above them. */}
       <LibraryLines q={q} />
     </>
@@ -175,22 +199,26 @@ function useSaid(q: string, counts: string | null) {
 }
 
 /** A catalogue's book that is not in the library. */
-function Offer({ candidate, q }: { candidate: Candidate; q: string }) {
+function Offer({
+  candidate,
+  q,
+  own,
+}: {
+  candidate: Candidate;
+  q: string;
+  own?: string;
+}) {
   const styles = useThemed(hitStyles);
   const { t } = useTranslation("find");
   const isLarge = useWindowDimensions().fontScale > largeTextScale;
+  const standing = whereItStands(
+    candidate.matches.filter((match) => isCertainMatch(candidate.title, match)),
+  );
   const add = (
     <RowButton
       label={t("add")}
       accessibilityLabel={t("addBook", { title: candidate.title })}
-      onPress={() =>
-        router.navigate({
-          pathname: "/add-book",
-          params: candidate.isbn13
-            ? { lookupIsbn: candidate.isbn13 }
-            : { title: candidate.title },
-        })
-      }
+      onPress={() => openAddCard({ candidate, own })}
     />
   );
   return (
@@ -212,12 +240,20 @@ function Offer({ candidate, q }: { candidate: Candidate; q: string }) {
             .filter(Boolean)
             .join(", ")}
           q={q}
+          lines={2}
         />
+        {standing && <WhereItStands standing={standing} />}
         {isLarge && <View style={styles.actions}>{add}</View>}
       </View>
       {!isLarge && add}
     </View>
   );
+}
+
+function WhereItStands({ standing }: { standing: Standing }) {
+  const styles = useThemed(hitStyles);
+  const words = useStandingWords();
+  return <Text style={styles.detail}>{words(standing)}</Text>;
 }
 
 /** An ISBN typed while the server is away can be looked up later. */
@@ -241,7 +277,7 @@ function KeepIsbn({ isbn13 }: { isbn13: string }) {
   );
 }
 
-function Nothing({ q }: { q: string }) {
+function Nothing({ q, own }: { q: string; own?: string }) {
   const styles = useThemed(hitStyles);
   const { t } = useTranslation("find");
   const reachable = useServerReachable();
@@ -261,8 +297,8 @@ function Nothing({ q }: { q: string }) {
               pathname: "/add-book",
               params:
                 asked?.kind === "isbn"
-                  ? { isbn: asked.value }
-                  : { tab: "manual", title: q },
+                  ? { isbn: asked.value, own }
+                  : { tab: "manual", title: q, own },
             })
           }
         />

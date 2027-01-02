@@ -38,6 +38,34 @@ export function thumbnailFile(thumbnailUrl: string): string | null {
   return downloaded().has(name) ? new File(folder, name).uri : null;
 }
 
+/**
+ * Fetches one thumbnail ahead of the next run, on any network, so that a cover
+ * just chosen shows in every list as soon as the copy names it. Without it the
+ * lists load it from the server as usual.
+ */
+export async function keepThumbnail(
+  server: string,
+  token: string,
+  thumbnailUrl: string,
+) {
+  const { signal } = run;
+  const name = thumbnailName(thumbnailUrl);
+  if (downloaded().has(name)) return;
+  const file = new File(folder, name);
+  try {
+    await File.downloadFileAsync(`${server}${thumbnailUrl}`, file, {
+      headers: { Authorization: `Bearer ${token}` },
+      idempotent: true,
+      signal,
+    });
+    if (signal.aborted) {
+      if (file.exists) file.delete();
+      return;
+    }
+    downloaded().add(name);
+  } catch {}
+}
+
 const parallelDownloads = 6;
 let running = false;
 

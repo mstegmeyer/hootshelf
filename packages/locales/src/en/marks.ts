@@ -76,6 +76,13 @@ const marks = {
   notesTooLong: "The notes together are too long for one highlight.",
   exportMarkdown: "Export as text (Markdown)",
   exportName: "{{title}} – highlights.md",
+  listTitle: "Highlights and bookmarks",
+  all: "All",
+  highlights: "Highlights",
+  allCount: "All {{formatted}}",
+  sharedCount: "{{name}} shared {{formatted}}",
+  byName: "by {{name}}",
+  noteGone: "This was removed on another device. Your note is gone with it.",
 };
 
 export default marks;

@@ -1,11 +1,15 @@
-import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Share } from "react-native";
 import type { LoanItem } from "../../data/loans.ts";
+import { useFormat } from "../../format.ts";
+import { useToday } from "../../use-today.ts";
+import type { CardBox } from "../people/open-loans.ts";
 import { callServer } from "../server/call.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { type HeldKey, useHeld } from "../sync/held.ts";
 import { refreshCopy, useServerReachable } from "../sync/refresh.ts";
+import { type LoanField, loanActions } from "./loan-actions.ts";
+import { openLoanField } from "./loan-details.tsx";
 
 export const heldLoan = (loan: LoanItem): HeldKey => `loan:${loan.id}`;
 
@@ -22,17 +26,17 @@ export function useShareReminder() {
 }
 
 /**
- * The menu of a loan card: share a reminder for an active lent loan, mark an
- * active one returned on a day other than today and edit the loan (all work
- * offline), and delete it, which its row lets undo for a
- * while (needs the server, so it is disabled, with the reason, while that is
- * out of reach).
+ * The "…" menu of a loan card or row: share a reminder, unfold a field of the
+ * card and delete the loan, which its row lets undo for a while (needs the
+ * server, so it is disabled, with the reason, while that is out of reach).
  */
 export function useLoanMenu() {
-  const { t } = useTranslation(["loans", "sync", "common"]);
+  const { t } = useTranslation(["loans", "phone-people", "sync", "common"]);
   const reachable = useServerReachable();
   const { hold } = useHeld();
   const shareReminder = useShareReminder();
+  const format = useFormat();
+  const today = useToday();
 
   const remove = (loan: LoanItem) =>
     hold({
@@ -45,47 +49,49 @@ export function useLoanMenu() {
       refresh: refreshCopy,
     });
 
-  return (loan: LoanItem) => {
-    const asksBack = loan.direction === "lent" && !loan.endedOn;
+  return (loan: LoanItem, box: CardBox, daysLate = 0) => {
+    const unfold = (field: LoanField) => () =>
+      openLoanField(box, loan.id, field);
+    const entries = {
+      remind: {
+        label: t("menu.shareReminder"),
+        onPress: () => shareReminder(loan),
+      },
+      since: {
+        label: t("phone-people:card.since", {
+          date: format.shortDay(loan.startedOn, today),
+        }),
+        onPress: unfold("since"),
+      },
+      person: {
+        label: t("phone-people:card.someoneElse"),
+        onPress: unfold("person"),
+      },
+      returned: {
+        label:
+          loan.direction === "lent"
+            ? t("phone-people:card.cameBack")
+            : t("menu.returnedOn"),
+        onPress: unfold("returned"),
+      },
+      delete: {
+        label: t("phone-people:card.deleteEntry"),
+        destructive: true,
+        disabled: !reachable,
+        onPress: () => remove(loan),
+      },
+    };
+    // A returned row shows its note only once it has one.
+    const addsNote = loan.endedOn !== null && loan.note === null;
     showActionMenu({
       title: loan.book.title,
       message: reachable ? undefined : t("sync:needsServer"),
       cancel: t("common:form.cancel"),
       actions: [
-        ...(asksBack
-          ? [
-              {
-                label: t("menu.shareReminder"),
-                onPress: () => shareReminder(loan),
-              },
-            ]
+        ...(addsNote
+          ? [{ label: t("lend.addNote"), onPress: unfold("note") }]
           : []),
-        ...(loan.endedOn
-          ? []
-          : [
-              {
-                label: t("menu.returnedOn"),
-                onPress: () =>
-                  router.push({
-                    pathname: "/return",
-                    params: { loanId: loan.id },
-                  }),
-              },
-            ]),
-        {
-          label: t("menu.edit"),
-          onPress: () =>
-            router.push({
-              pathname: "/edit-loan",
-              params: { loanId: loan.id },
-            }),
-        },
-        {
-          label: t("menu.delete"),
-          destructive: true,
-          disabled: !reachable,
-          onPress: () => remove(loan),
-        },
+        ...loanActions(loan, daysLate, box).map((action) => entries[action]),
       ],
     });
   };

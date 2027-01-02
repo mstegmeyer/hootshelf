@@ -59,14 +59,17 @@ export function Marked({
   text,
   q,
   style,
+  lines,
 }: {
   text: string;
   q: string;
   style: object;
+  /** At most so many, the rest cut off. */
+  lines?: number;
 }) {
   const styles = useThemed(hitStyles);
   return (
-    <Text style={style}>
+    <Text style={style} numberOfLines={lines}>
       {foundParts(text, q).map(
         (part, index): ReactNode =>
           part.found ? (

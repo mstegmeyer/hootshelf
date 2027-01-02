@@ -5,6 +5,7 @@ export default {
   add: "Genre toevoegen",
   addTitle: "Genre toevoegen",
   addSubmit: "Toevoegen",
+  renameTitle: "Naam van {{name}} wijzigen",
   name: "Naam",
   save: "Opslaan",
   delete: "Genre verwijderen",
@@ -13,8 +14,6 @@ export default {
   books_one: "{{count}} boek",
   books_other: "{{count}} boeken",
   empty: "Geen genres. Voeg het eerste toe, zoals Detective of Kookboek.",
-  noSelection:
-    "Selecteer een genre om de naam te wijzigen of het te verwijderen.",
   genre: "Genre",
   none: "Geen genre",
   gone: "een genre dat niet meer bestaat",
@@ -34,6 +33,10 @@ export default {
   notRenamed: "{{name}} niet hernoemd: {{reason}}",
   notSaved: "Niet opgeslagen: {{reason}}",
   notAdded: "{{name}} niet toegevoegd: {{reason}}",
+  nameEmpty: "Een naam mag niet leeg zijn.",
+  renamePress: "{{name}}, naam wijzigen",
+  addNamed: "“{{name}}” toevoegen",
+  added: "{{name}} toegevoegd",
   builtIn: {
     novel: "Roman",
     crime: "Detective",

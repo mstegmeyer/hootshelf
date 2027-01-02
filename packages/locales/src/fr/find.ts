@@ -1,6 +1,8 @@
 import type { Translation } from "../types.ts";
 
 export default {
+  borrowing: "Vous ajoutez un livre emprunté",
+  stopBorrowing: "Ne plus ajouter un livre emprunté",
   title: "Trouver ou ajouter",
   scan: "Scanner",
   scanStack: "Scanner une pile",

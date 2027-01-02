@@ -1,7 +1,7 @@
-import type { ReactNode, Ref } from "react";
+import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
-/** The id the button that opens the setup controls. */
+/** The anchor of links that lead to setting up KOReader. */
 export const koreaderSetupId = "koreader-setup";
 
 const line = "fill-none stroke-2 stroke-control";
@@ -157,18 +157,7 @@ function AutoSync() {
 }
 
 /** How to point KOReader at this server, in four drawn steps. */
-export function KoreaderSetup({
-  ref,
-  hidden,
-  email,
-  needs,
-}: {
-  ref: Ref<HTMLDivElement>;
-  hidden: boolean;
-  email: string;
-  /** What is missing before the steps work. */
-  needs: "syncNeedsFirst" | "syncNeedsNew" | null;
-}) {
+export function KoreaderSetup({ email }: { email: string }) {
   const { t } = useTranslation("account");
   const steps = [
     {
@@ -181,15 +170,8 @@ export function KoreaderSetup({
   ];
 
   return (
-    <div
-      ref={ref}
-      id={koreaderSetupId}
-      hidden={hidden}
-      tabIndex={-1}
-      className="flex flex-col gap-3 border-border border-t pt-4"
-    >
-      {needs && <p className="font-semibold text-sm">{t(needs)}</p>}
-      <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div id={koreaderSetupId} className="@container flex flex-col gap-3">
+      <ol className="grid grid-cols-1 gap-4 @min-[28rem]:grid-cols-2">
         {steps.map(({ key, screen }, index) => (
           <li key={key} className="flex flex-col gap-2">
             {screen}

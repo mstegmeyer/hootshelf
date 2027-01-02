@@ -3,18 +3,36 @@ import {
   Stack,
   useFocusEffect,
   useLocalSearchParams,
+  usePathname,
 } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useTranslation } from "react-i18next";
-import { BackHandler, Platform, ScrollView } from "react-native";
+import {
+  BackHandler,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import type { SearchBarCommands } from "react-native-screens";
 import { useColors } from "../../use-colors.ts";
+import { addedCount, subscribeAdding } from "../add/adding.ts";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { pageMargin, readableColumn } from "../shell/layout.ts";
+import { PlatformSymbol } from "../shell/symbol.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { NotLoaded } from "../sync/not-loaded.tsx";
 import { useLoadState } from "../sync/refresh.ts";
+import { stillBorrowing } from "./borrowing.ts";
 import { FindResults } from "./find-results.tsx";
 import { FindStart } from "./find-start.tsx";
 
@@ -41,7 +59,37 @@ function Find() {
   const [q, setQ] = useState<string>();
   const searching = q !== undefined;
 
-  const { q: asked } = useLocalSearchParams<{ q?: string }>();
+  const {
+    q: asked,
+    own,
+    search,
+  } = useLocalSearchParams<{ q?: string; own?: string; search?: string }>();
+  // "Add a borrowed book": how many books had been added when it arrived.
+  const [since, setSince] = useState<number>();
+  const added = useSyncExternalStore(subscribeAdding, addedCount);
+  const pathname = usePathname();
+  if (since !== undefined && !stillBorrowing(since, added, pathname)) {
+    setSince(undefined);
+  }
+  const borrowing = since === undefined ? undefined : "borrowed";
+  useEffect(() => {
+    if (!own) return;
+    setSince(addedCount());
+    router.setParams({ own: undefined });
+  }, [own]);
+  useEffect(() => {
+    if (!search) return;
+    // The header gets its field a moment after the tab shows.
+    const timer = setTimeout(() => {
+      searchBar.current?.focus();
+      router.setParams({ search: undefined });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const leaveSearch = () => {
+    setQ(undefined);
+    setSince(undefined);
+  };
   useEffect(() => {
     if (!asked) return;
     setQ(asked);
@@ -71,6 +119,7 @@ function Find() {
         () => {
           searchBar.current?.cancelSearch();
           setQ(undefined);
+          setSince(undefined);
           return true;
         },
       );
@@ -97,8 +146,8 @@ function Find() {
           Platform.OS === "ios" && Platform.isPad ? "stacked" : "automatic"
         }
         onChangeText={(event) => setQ(event.nativeEvent.text)}
-        onCancelButtonPress={() => setQ(undefined)}
-        onClose={() => setQ(undefined)}
+        onCancelButtonPress={leaveSearch}
+        onClose={leaveSearch}
       />
       <Toolbar placement="right">
         <Toolbar.Button
@@ -120,8 +169,38 @@ function Find() {
           gap: 24,
         }}
       >
-        {q?.trim() ? <FindResults q={q.trim()} /> : <FindStart />}
+        {borrowing && (
+          <View style={styles.borrowing}>
+            <Text style={[styles.borrowingText, { color: colors.ink }]}>
+              {t("borrowing")}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("stopBorrowing")}
+              onPress={() => setSince(undefined)}
+              style={styles.stop}
+            >
+              <PlatformSymbol name="xmark" size={16} color={colors.inkMuted} />
+            </Pressable>
+          </View>
+        )}
+        {q?.trim() ? (
+          <FindResults q={q.trim()} own={borrowing} />
+        ) : (
+          <FindStart own={borrowing} />
+        )}
       </ScrollView>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  borrowing: { flexDirection: "row", alignItems: "center", gap: 8 },
+  borrowingText: { flex: 1, fontSize: 15, lineHeight: 20 },
+  stop: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

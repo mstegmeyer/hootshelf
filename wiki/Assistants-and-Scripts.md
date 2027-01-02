@@ -6,13 +6,13 @@ own can do the same. Both sign in with an API key and act as you.
 
 ## Creating a key
 
-1. Open **Settings → Devices** in the web app and find **Assistants and
-   scripts**.
-2. Enter a name, such as `Claude`, choose **Read and write** or **Read only**,
-   and choose **Create**.
-3. Copy the key. It is shown only once.
+1. Open **Settings → Devices** in the web app and choose **An assistant or a
+   script**.
+2. Choose **Read only** or **Read and change**, enter a name, such as
+   `Claude`, and choose **Make a key**.
+3. Copy the key, or the command for Claude Code. The key is shown only once.
 
-**Revoke** a key to end its access at once, which cannot be undone. A key keeps
+**Revoke** a key under **Connected** to end its access at once, which cannot be undone. A key keeps
 working after you change your password or an admin resets it, unless **Also
 revoke app passwords and API keys** is turned on there (see
 [Household members](Household-Members.md#changing-your-password)). Admins do not
@@ -164,5 +164,5 @@ curl -H "Authorization: Bearer hoot_..." "https://books.example.net/api/v1/books
 
 The API is described at `/api/v1/openapi.json` on your server, such as
 `https://books.example.net/api/v1/openapi.json`. A **Read only** key can only
-read. A **Read and write** key can also add and change, but deletes nothing
+read. A **Read and change** key can also add and change, but deletes nothing
 except your own progress entries.

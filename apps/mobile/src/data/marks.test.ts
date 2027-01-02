@@ -8,7 +8,13 @@ import {
   type Mark,
   noteChanged,
 } from "./marks.ts";
-import { LocalRefusal, putMark, removeBooks, removeMark } from "./queue.ts";
+import {
+  LocalRefusal,
+  noteMark,
+  putMark,
+  removeBooks,
+  removeMark,
+} from "./queue.ts";
 import { listRefused, waitingCount } from "./queue-list.ts";
 import { book, mark } from "./schema.ts";
 import { sync } from "./sync.ts";
@@ -181,6 +187,30 @@ function withoutHighlights(h: Household) {
 }
 
 describe("highlights", () => {
+  test("a note typed on an entry keeps colour and sharing", async () => {
+    const h = await setup();
+    await sync(h.db, h.server);
+    const id = putMark(h.db, h.actor, {
+      ...highlight(h),
+      colour: "pink",
+      shared: true,
+    });
+    const other = putMark(h.db, h.actor, highlight(h));
+    removeMark(h.db, h.actor, { id: other });
+
+    expect(noteMark(h.db, h.actor, id, " Here ")).toBe(true);
+    expect(noteMark(h.db, h.actor, other, "Lost")).toBe(false);
+
+    expect(listMarks(h.db, h.books.momo)).toMatchObject([
+      { id, note: "Here", colour: "pink", shared: true },
+    ]);
+    await expectSynced(h);
+    await fetchMarks(h.db, h.server);
+    expect(listMarks(h.db, h.books.momo)).toMatchObject([
+      { id, note: "Here", colour: "pink", shared: true },
+    ]);
+  });
+
   test("made, shared and removed offline, then sent", async () => {
     const h = await setup();
     await sync(h.db, h.server);

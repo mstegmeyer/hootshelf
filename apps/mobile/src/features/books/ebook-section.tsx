@@ -28,13 +28,6 @@ import { MoreButton } from "../shell/more-button.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { refresh } from "../sync/refresh.ts";
 import {
-  discard,
-  discardUpload,
-  formatOf,
-  pickEbook,
-  UploadError,
-} from "./add-book-upload.tsx";
-import {
   ebookUploadKey,
   useIsLastFile,
   useIsUploading,
@@ -42,6 +35,13 @@ import {
 import { useReadButton } from "./open-actions.tsx";
 import { FileLine, rowStylesThemed } from "./section.tsx";
 import { canShareFile } from "./share-file.ts";
+import {
+  discard,
+  discardUpload,
+  formatOf,
+  pickEbook,
+  UploadError,
+} from "./upload-file.tsx";
 
 type BookFile = BookDetail["files"][number];
 

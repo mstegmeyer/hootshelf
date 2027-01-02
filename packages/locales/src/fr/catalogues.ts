@@ -4,7 +4,7 @@ export default {
   title: "Catalogues de livres",
   demoNotice:
     "Dans la démo, les réglages des catalogues ne peuvent pas être modifiés.",
-  test: "Tester les catalogues",
+  test: "Tout tester",
   testing: "Test en cours…",
   testedIsbn:
     "Test avec l’ISBN {{isbn}} ; pour la BnF et la BNE, avec un ISBN français et un espagnol",
@@ -59,13 +59,16 @@ export default {
   dnbCoversLicence:
     "La DNB affiche ces couvertures grâce au service du VLB, dans le cadre d’un accord pour les bibliothèques, et renvoie vers le VLB quiconque souhaite les réutiliser. À vous de juger si votre usage est autorisé.",
   dnbCoversLicenceLink: "Avis de la DNB sur les images du catalogue",
+  testOne: "Tester {{name}}",
+  notAsked: "Pas encore interrogé",
+  moved: "{{name}} est maintenant en position {{position}} sur {{total}}",
   testResult: {
-    ok: "OK · {{ms}} ms",
+    ok: "{{ms}} ms",
     disabled: "Inactif",
-    no_key: "Pas de clé API",
+    no_key: "Clé requise",
     rate_limited: "Quota épuisé (HTTP 429)",
-    timeout: "Délai dépassé",
+    timeout: "Ne répond pas",
     errorHttp: "Échec (HTTP {{status}})",
-    error: "Injoignable",
+    error: "Ne répond pas",
   },
 } satisfies Translation<"catalogues">;

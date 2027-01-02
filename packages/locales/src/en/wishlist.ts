@@ -10,18 +10,17 @@ const wishlist = {
     linkLabel: "Link to your wishlist",
     create: "Create link",
     createFailed: "The link could not be created. Try again.",
-    copyLink: "Copy link",
     copyText: "Copy as text",
     sendText: "Send as text",
     message: "My wishlist: {{url}}",
-    linkCopied: "Link copied",
-    textCopied: "Wishlist copied",
     linkNotCopied:
       "The link could not be copied. It is selected, so copy it yourself.",
     textNotCopied:
       "The list could not be copied. It is selected, so copy it yourself.",
     notLoaded: "The link could not be loaded.",
     switchedOff: "Link switched off",
+    offline:
+      "You are offline. Connect to the server to see or change the link.",
     goingOff: "Your link will be switched off",
     notSwitchedOff:
       "The link to your wishlist could not be switched off. {{reason}}",
@@ -47,6 +46,14 @@ const wishlist = {
     closed: "Nobody can open it now.",
     find: "Find a book to wish for",
     menu: "More for the wishlist",
+    share: "Share the list",
+    copy: "Copy",
+    copied: "Copied",
+    send: "Send",
+    made: "New link",
+    loading: "Loading…",
+    newAddress: "Switched on again, it gets a new address.",
+    isNew: "This is the new link.",
   },
   mark: {
     take: "I’ll get this one",

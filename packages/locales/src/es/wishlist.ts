@@ -12,18 +12,17 @@ export default {
     linkLabel: "Enlace a tu lista de deseos",
     create: "Crear enlace",
     createFailed: "No se pudo crear el enlace. Inténtalo de nuevo.",
-    copyLink: "Copiar enlace",
     copyText: "Copiar como texto",
     sendText: "Enviar como texto",
     message: "Mi lista de deseos: {{url}}",
-    linkCopied: "Enlace copiado",
-    textCopied: "Lista de deseos copiada",
     linkNotCopied:
       "No se pudo copiar el enlace. Está seleccionado para que lo copies tú.",
     textNotCopied:
       "No se pudo copiar la lista. Está seleccionada para que la copies tú.",
     notLoaded: "No se pudo cargar el enlace.",
     switchedOff: "Enlace desactivado",
+    offline:
+      "No tienes conexión. Conéctate al servidor para ver o cambiar el enlace.",
     goingOff: "Tu enlace se desactivará enseguida",
     notSwitchedOff:
       "No se pudo desactivar el enlace a tu lista de deseos. {{reason}}",
@@ -48,6 +47,14 @@ export default {
     closed: "Ahora nadie puede abrirla.",
     find: "Busca un libro que desear",
     menu: "Más sobre la lista de deseos",
+    share: "Compartir la lista",
+    copy: "Copiar",
+    copied: "Copiado",
+    send: "Enviar",
+    made: "Enlace nuevo",
+    loading: "Cargando…",
+    newAddress: "Si lo vuelves a activar, tendrá una dirección nueva.",
+    isNew: "Este es el enlace nuevo.",
   },
   mark: {
     take: "Lo regalo yo",

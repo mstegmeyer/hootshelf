@@ -191,14 +191,15 @@ test("the genres page and the genre and format selects fit in German", async ({
   await page.goto("/library");
   await openSettings(page, "Genres");
   await expect(page.getByRole("heading", { name: "Genres" })).toBeVisible();
-  const list = page.getByRole("list", { name: "Genres" });
-  await list.getByRole("button", { name: /^Politik & Gesellschaft/ }).click();
+  const list = page.getByRole("group", { name: "Genres" });
   await expectInside(page.locator("html"));
   for (const row of await list.getByRole("button").all()) {
     expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
   await expectFieldsZoomFree(page);
-  await page.getByRole("button", { name: "Genre löschen" }).click();
+  await list
+    .getByRole("button", { name: "Genre löschen: Politik & Gesellschaft" })
+    .click();
   const undo = list.getByRole("button", {
     name: "Rückgängig: Politik & Gesellschaft gelöscht",
   });

@@ -1,5 +1,4 @@
 import {
-  actionTimes,
   audiobookOnly,
   maxReviewNote,
   momentTexts,
@@ -25,7 +24,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getBook } from "../../data/library.ts";
-import { finishBook, type RefusalCode, setReview } from "../../data/queue.ts";
+import { finishBook, type RefusalCode } from "../../data/queue.ts";
 import { formatsToAsk } from "../../data/read-format.ts";
 import { getMyReading, nextBooks } from "../../data/reading.ts";
 import { statistics } from "../../data/statistics.ts";
@@ -41,7 +40,7 @@ import { takeBack } from "../reading/take-back.ts";
 import { useErrorMessage } from "../server/call.ts";
 import { useSession } from "../session/session.ts";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
-import { AlertText, announce } from "../shell/announce.tsx";
+import { AlertText } from "../shell/announce.tsx";
 import { DateChip } from "../shell/date-chip.tsx";
 import { feel } from "../shell/feel.ts";
 import { mainButtonHeight, SpringPressable } from "../shell/form-controls.tsx";
@@ -52,22 +51,15 @@ import { Arc, Ring } from "../shell/ring.tsx";
 import { roomColors, roomOf } from "../shell/room.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
-import { PlatformSymbol } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
-import { whenInterrupted } from "../shell/while-active.ts";
 import { useSyncState } from "../sync/refresh.ts";
-import { saveChange } from "../sync/save-change.ts";
+import { RatingStars, SavedLine, useReadingChoices } from "./choices.tsx";
 import { NextBooks } from "./next-books.tsx";
 
 const gold = "#ffc766";
 const quiet = "rgba(255, 255, 255, 0.84)";
 const coverWidth = 106;
 const ringWidth = 54;
-/** A note is kept this long after the last letter. */
-const noteRest = 1000;
-
-type Control = "stars" | "format" | "note" | "day";
-type Change = Parameters<typeof saveChange>[0];
 
 /** The screen for a book that was just finished: every choice is kept at once. */
 export function FinishMoment() {
@@ -101,51 +93,25 @@ export function FinishMoment() {
     () => nextBooks(localDb, userId, bookId)?.items ?? [],
   );
   const [chosen, setChosen] = useState<string | null>(null);
-  const [note, setNote] = useState(current?.note ?? "");
-  const [problem, setProblem] = useState<string | null>(null);
-  const [saved, setSaved] = useState<Control | null>(null);
+  const {
+    change,
+    review,
+    note,
+    typeNote,
+    keepNote,
+    saved,
+    problem,
+    setProblem,
+  } = useReadingChoices(bookId, readingId, current?.note);
   const [isTakingBack, setTakingBack] = useState(false);
-  const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const noteTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const unsaved = useRef<string | null>(null);
   const isClosed = useRef(false);
   const isBusy = useRef(false);
   const leave = useCloseWhileOpen();
 
-  const change = (control: Control, write: Change) => {
-    const refused = saveChange(write);
-    setProblem(refused ? refusalMessage(refused) : null);
-    if (refused) return;
-    setSaved(control);
-    announce(t("saved"));
-    clearTimeout(savedTimer.current);
-    savedTimer.current = setTimeout(() => setSaved(null), actionTimes.done);
-  };
-  const review = (
-    control: Control,
-    fields: Partial<Parameters<typeof setReview>[2]>,
-  ) =>
-    change(control, (db, actor) =>
-      setReview(db, actor, { ...fields, bookId, readingId }),
-    );
-  const keepNote = () => {
-    clearTimeout(noteTimer.current);
-    const text = unsaved.current;
-    if (text === null) return;
-    unsaved.current = null;
-    review("note", { note: text });
-  };
-  // What leaves the screen for any reason takes the note as typed last.
-  const latestKeepNote = useRef(keepNote);
-  latestKeepNote.current = keepNote;
   useEffect(() => {
     isClosed.current = false;
-    const stop = whenInterrupted(() => latestKeepNote.current());
+    // Also left by Android's Back.
     return () => {
-      stop();
-      latestKeepNote.current();
-      clearTimeout(savedTimer.current);
-      // Also left by Android's Back.
       isClosed.current = true;
     };
   }, []);
@@ -166,12 +132,6 @@ export function FinishMoment() {
   const room = roomOf(book.coverUrl ?? book.thumbnailUrl);
   const colors = roomColors(room);
 
-  const typeNote = (text: string) => {
-    setNote(text);
-    unsaved.current = text;
-    clearTimeout(noteTimer.current);
-    noteTimer.current = setTimeout(() => latestKeepNote.current(), noteRest);
-  };
   const saveDay = (day: string | null) => {
     if (!current || day === current.endedOn) return null;
     dropClearing(bookId);
@@ -182,7 +142,7 @@ export function FinishMoment() {
   /** Says a refusal here, or at the bottom once this screen is gone. */
   const tell = (message: string) => {
     if (isClosed.current) showSnackbar({ message, tone: "error" });
-    else setProblem(message);
+    else setProblem({ control: null, text: message });
   };
 
   const done = () => {
@@ -196,7 +156,7 @@ export function FinishMoment() {
           showSnackbar({ message: refusalMessage(answer), tone: "error" });
         }
       });
-      if (refused) return setProblem(refusalMessage(refused));
+      if (refused) return tell(refusalMessage(refused));
     }
     close();
   };
@@ -283,15 +243,8 @@ export function FinishMoment() {
             goal: stats?.goal?.books?.target,
           }));
 
-  const savedLine = (control: Control) => (
-    <View style={styles.saved}>
-      {saved === control && (
-        <>
-          <PlatformSymbol name="checkmark" size={12} color={colors.ink} />
-          <Text style={styles.savedText}>{t("saved")}</Text>
-        </>
-      )}
-    </View>
+  const savedLine = (control: typeof saved) => (
+    <SavedLine shown={saved === control} color={colors.ink} />
   );
 
   const facts = amount();
@@ -326,9 +279,11 @@ export function FinishMoment() {
             {t("title", { title: book.title })}
           </Text>
           {facts && <Text style={styles.text}>{facts}</Text>}
-          <StarsInRoom
+          <RatingStars
             rating={current?.rating ?? null}
             onChange={(rating) => review("stars", { rating })}
+            on={gold}
+            off="rgba(255, 255, 255, 0.6)"
           />
           {savedLine("stars")}
           {formats.length > 1 && (
@@ -388,7 +343,9 @@ export function FinishMoment() {
           {next.length > 0 && (
             <NextBooks books={next} chosen={chosen} onChoose={setChosen} />
           )}
-          {problem && <AlertText style={styles.problem}>{problem}</AlertText>}
+          {problem && (
+            <AlertText style={styles.problem}>{problem.text}</AlertText>
+          )}
           <View style={styles.stretch}>
             <SpringPressable
               label={doneLabel()}
@@ -444,50 +401,6 @@ function ShuttingCover({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** One control for a screen reader, which raises and lowers the rating. */
-function StarsInRoom({
-  rating,
-  onChange,
-}: {
-  rating: number | null;
-  onChange: (rating: number | null) => void;
-}) {
-  const { t } = useTranslation(["finish", "reading"]);
-  return (
-    <View
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel={t("reading:review.rating")}
-      accessibilityValue={{
-        text: rating ? t("reading:review.stars", { rating }) : t("noRating"),
-      }}
-      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-      onAccessibilityAction={({ nativeEvent }) => {
-        const step = nativeEvent.actionName === "increment" ? 1 : -1;
-        const to = Math.min(5, (rating ?? 0) + step);
-        onChange(to > 0 ? to : null);
-      }}
-      style={styles.stars}
-    >
-      {[1, 2, 3, 4, 5].map((n) => (
-        <Pressable
-          key={n}
-          accessible={false}
-          onPress={() => onChange(n === rating ? null : n)}
-          style={styles.star}
-        >
-          <Text
-            allowFontScaling={false}
-            style={[styles.starText, n > (rating ?? 0) && styles.starOff]}
-          >
-            {n <= (rating ?? 0) ? "★" : "☆"}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 /** The share of the year's goal, which fills as the screen opens. */
 function FillingRing({ share }: { share: number }) {
   const filled = useSharedValue(0);
@@ -521,22 +434,6 @@ const styles = StyleSheet.create({
   },
   text: { fontSize: 15, lineHeight: 20, textAlign: "center", color: quiet },
   label: { fontSize: 14, lineHeight: 19, textAlign: "center", color: quiet },
-  stars: { flexDirection: "row", marginTop: 4 },
-  star: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  starText: { fontSize: 36, color: gold },
-  starOff: { color: "rgba(255, 255, 255, 0.6)" },
-  saved: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    minHeight: 18,
-  },
-  savedText: { fontSize: 13, lineHeight: 18, color: white },
   field: {
     alignSelf: "stretch",
     minHeight: 50,

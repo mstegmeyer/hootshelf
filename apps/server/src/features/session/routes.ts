@@ -5,6 +5,7 @@ import { createPublicRouter, createRouter } from "../../api/router.ts";
 import { apiKeysRoutes } from "../api-keys/routes.ts";
 import { appPasswordsRoutes } from "../app-passwords/routes.ts";
 import { LanguageChoice, LanguageCode } from "../users/language.ts";
+import { listPhones } from "./phones.ts";
 import {
   changeAccountPassword,
   signInWithEmail,
@@ -226,6 +227,33 @@ export const accountRoutes = createRouter()
       }
       return c.json(result.token ? { token: result.token } : {}, 200);
     },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/phones",
+      tags: ["Account"],
+      summary: "List the phone apps signed in as the user",
+      description:
+        "The sessions that were made with `token: true`, newest first. Times are when the app signed in and when its session was last extended, at most once a day.",
+      responses: {
+        200: json(
+          z.object({
+            items: z.array(
+              z.object({
+                id: z.string(),
+                signedInAt: z.number().int(),
+                lastSeenAt: z.number().int(),
+              }),
+            ),
+          }),
+          "The signed-in phone apps",
+        ),
+        ...errors,
+      },
+    }),
+    (c) =>
+      c.json({ items: listPhones(c.var.db, c.var.clock, c.var.user.id) }, 200),
   )
   .route("/app-passwords", appPasswordsRoutes)
   .route("/api-keys", apiKeysRoutes);

@@ -80,4 +80,12 @@ export default {
     "Le note insieme sono troppo lunghe per una sola evidenziazione.",
   exportMarkdown: "Esporta come testo (Markdown)",
   exportName: "{{title}} – evidenziazioni.md",
+  listTitle: "Evidenziazioni e segnalibri",
+  all: "Tutto",
+  highlights: "Evidenziazioni",
+  allCount: "Tutti ({{formatted}})",
+  sharedCount: "{{name}} ne condivide {{formatted}}",
+  byName: "di {{name}}",
+  noteGone:
+    "Rimosso su un altro dispositivo. La tua nota è andata persa con esso.",
 } satisfies Translation<"marks">;

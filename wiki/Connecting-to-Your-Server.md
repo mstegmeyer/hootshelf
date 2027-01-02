@@ -23,7 +23,8 @@ phone.
 ## With a QR code
 
 Instead of typing, open Hootshelf in a web browser and go to **Settings →
-Devices**: it shows the address to enter and a QR code. Tap "Scan QR code"
-on the app's connect screen and point the camera at it. The code holds the
-address and your e-mail, not your password. A server older than the app may
+Devices** and choose **A phone**: its second step shows the address to enter
+and a QR code. Tap "Scan QR code" on the app's connect screen and point the
+camera at it. The code holds the address and your e-mail, not your password.
+The page notices by itself when your phone has signed in. A server older than the app may
 still show it on its Account page.

@@ -1,5 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { Check } from "lucide-react";
+import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
@@ -14,14 +15,12 @@ import type { SeriesEntry } from "./series-gaps";
 /** The last two levels of the path, as the grid and list show it. */
 const shortPath = (path: string[]) => path.slice(-2).join(" · ");
 
-function BookLink({
+export function BookLink({
   item,
-  className,
   children,
-}: {
-  item: LibraryItem;
-  className: string;
-  children: React.ReactNode;
+  ...props
+}: Omit<ComponentProps<"a">, "href" | "onClick"> & {
+  item: { id: string };
 }) {
   const router = useRouter();
   return (
@@ -32,7 +31,7 @@ function BookLink({
         markOpenedFromLibrary(item.id, router.state.location.state.__TSR_index);
         travelTo(item.id, currentTarget);
       }}
-      className={className}
+      {...props}
     >
       {children}
     </Link>

@@ -1,28 +1,15 @@
-import {
-  clock,
-  excerpt,
-  highlightColours,
-  markPlace,
-  pageAt,
-  sortMarks,
-} from "@hootshelf/core";
+import { sortMarks } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Mark } from "../../data/marks.ts";
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
-import { showActionMenu } from "../shell/action-menu";
 import { MoreButton } from "../shell/more-button.tsx";
-import { PlatformSymbol } from "../shell/symbol.tsx";
-import { useTints } from "./swatches.tsx";
-import {
-  deleteMark,
-  draftOf,
-  editNote,
-  openHighlight,
-  saveMark,
-} from "./use-marks.ts";
+import { MarkSign } from "./mark-sign.tsx";
+import { useMarkText } from "./mark-text.ts";
+import { useMarkActions } from "./use-mark-actions.ts";
+import { openHighlight } from "./use-marks.ts";
 
 type Colors = { ink: string; muted: string; line: string };
 
@@ -44,24 +31,10 @@ function Row({
   onJump,
   onRemoved,
 }: Omit<Props, "marks"> & { mark: Mark }) {
-  const { t } = useTranslation(["marks", "common", "reader"]);
+  const { t } = useTranslation(["marks", "reader"]);
   const { number } = useFormat();
-  const place = markPlace(mark);
+  const { main, page, quotes, chapter, colour } = useMarkText(mark, pageCount);
   const jump = mark.found ? onJump(mark) : undefined;
-  const at = place?.format === "epub" && place.locations.totalProgression;
-  const page =
-    typeof at === "number" && pageCount ? pageAt(at, pageCount) : null;
-  const main =
-    place?.format === "audio"
-      ? clock(place.time)
-      : place?.format === "pdf"
-        ? t("page", { page: number(place.index + 1) })
-        : excerpt(place?.text.highlight ?? "") ||
-          (page === null ? t("bookmarks") : t("page", { page: number(page) }));
-  const chapter = place && place.format !== "pdf" ? place.title : undefined;
-  const noteLabel = mark.note ? t("editNote") : t("addNote");
-  const tints = useTints();
-  const colour = mark.kind === "highlight" ? mark.colour : null;
   const meta = [
     colour && t(colour),
     chapter,
@@ -69,94 +42,36 @@ function Row({
   ]
     .filter(Boolean)
     .join(" · ");
-  const removeLabel = colour ? t("removeHighlight") : t("remove");
-
-  const edit = () =>
-    router.push(colour ? openHighlight(mark.id, true) : editNote(mark.id));
-  const remove = () => {
-    deleteMark(mark.id);
-    onRemoved(mark);
-  };
-  const share = () => saveMark({ ...draftOf(mark), shared: !mark.shared });
-  const actions = [
-    ...(colour
-      ? highlightColours
-          .filter((other) => other !== colour)
-          .map((other) => ({
-            label: t(other),
-            onPress: () => saveMark({ ...draftOf(mark), colour: other }),
-          }))
-      : []),
-    { label: noteLabel, onPress: edit },
-    ...(colour
-      ? [
-          {
-            label: mark.shared ? t("stopSharing") : t("share"),
-            onPress: share,
-          },
-        ]
-      : []),
-    { label: removeLabel, destructive: true, onPress: remove },
-  ];
   // The rows of one page would share its number as their title.
   const passage = main.length > 80 ? `${main.slice(0, 80).trimEnd()}…` : main;
-  const menu = () =>
-    showActionMenu({
-      title:
-        colour || page === null ? passage : t("page", { page: number(page) }),
-      cancel: t("common:form.cancel"),
-      actions,
-    });
+  const { menu, accessibility } = useMarkActions(mark, {
+    title:
+      colour || page === null ? passage : t("page", { page: number(page) }),
+    onNote: () => router.push(openHighlight(mark.id, true)),
+    onRemoved,
+  });
 
   return (
     <View style={[styles.line, { borderBottomColor: colors.line }]}>
       <Pressable
+        {...accessibility}
         accessibilityRole={jump ? "button" : undefined}
-        accessibilityActions={actions.map(({ label }) => ({
-          name: label,
-          label,
-        }))}
-        onAccessibilityAction={({ nativeEvent }) =>
-          actions
-            .find(({ label }) => label === nativeEvent.actionName)
-            ?.onPress()
-        }
         onPress={jump}
         onLongPress={menu}
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       >
-        <View style={styles.sign}>
-          {colour ? (
-            <View
-              accessible
-              accessibilityLabel={t("highlight")}
-              style={[
-                styles.swatch,
-                {
-                  backgroundColor: tints[colour],
-                  borderColor: colors.muted,
-                },
-              ]}
-            />
-          ) : (
-            mark.format !== "audio" && (
-              <View accessible accessibilityLabel={t("bookmarks")}>
-                <PlatformSymbol
-                  name="bookmark.fill"
-                  size={16}
-                  color={colors.muted}
-                />
-              </View>
-            )
-          )}
-        </View>
+        <MarkSign
+          colour={colour}
+          ribbon={mark.format !== "audio"}
+          color={colors.muted}
+        />
         <View style={styles.text}>
           <Text
             numberOfLines={2}
             style={[
               styles.main,
               { color: colors.ink },
-              place?.format === "epub" && styles.passage,
+              quotes && styles.passage,
             ]}
           >
             {main}
@@ -247,8 +162,6 @@ const styles = StyleSheet.create({
     paddingLeft: 20,
     paddingVertical: 10,
   },
-  sign: { width: 16, alignItems: "center", alignSelf: "flex-start" },
-  swatch: { width: 14, height: 18, borderRadius: 3, borderWidth: 1 },
   passage: { fontFamily: fonts.passage },
   pressed: { opacity: 0.5 },
   text: { flex: 1, gap: 2 },

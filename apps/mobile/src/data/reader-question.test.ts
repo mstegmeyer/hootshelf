@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { answerJustLooking, offersToStart } from "./reader-question.ts";
+import {
+  answerJustLooking,
+  offersToStart,
+  seeLastPage,
+} from "./reader-question.ts";
 import { book, type LocalDb, reading } from "./schema.ts";
 import { wipe } from "./sync.ts";
 import { localCopy } from "./test/fixture.ts";
@@ -94,4 +98,15 @@ test("forgets the answers when signing out", () => {
   wipe(db);
   addBook(db, "Dune");
   expect(offersToStart(db, me, "Dune")).toBe(true);
+});
+
+test("offers to finish once for each read-through", () => {
+  const db = localCopy();
+  addBook(db, "Dune");
+  expect(seeLastPage(db, me, "Dune")).toBe(false);
+  addReading(db, "r1", "Dune", "reading", 1);
+  expect(seeLastPage(db, me, "Dune")).toBe(true);
+  expect(seeLastPage(db, me, "Dune")).toBe(false);
+  addReading(db, "r2", "Dune", "reading", 2);
+  expect(seeLastPage(db, me, "Dune")).toBe(true);
 });

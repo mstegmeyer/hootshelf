@@ -1,10 +1,12 @@
 import deAccount from "./de/account.ts";
 import deActivity from "./de/activity.ts";
+import deAdd from "./de/add.ts";
 import deAudiobooks from "./de/audiobooks.ts";
 import deAuth from "./de/auth.ts";
 import deBooks from "./de/books.ts";
 import deCatalogues from "./de/catalogues.ts";
 import deCommon from "./de/common.ts";
+import deConnectDevices from "./de/connect-devices.ts";
 import deContacts from "./de/contacts.ts";
 import deDemo from "./de/demo.ts";
 import deFilePatterns from "./de/file-patterns.ts";
@@ -33,11 +35,13 @@ import deUsers from "./de/users.ts";
 import deWishlist from "./de/wishlist.ts";
 import account from "./en/account.ts";
 import activity from "./en/activity.ts";
+import add from "./en/add.ts";
 import audiobooks from "./en/audiobooks.ts";
 import auth from "./en/auth.ts";
 import books from "./en/books.ts";
 import catalogues from "./en/catalogues.ts";
 import common from "./en/common.ts";
+import connectDevices from "./en/connect-devices.ts";
 import contacts from "./en/contacts.ts";
 import demo from "./en/demo.ts";
 import filePatterns from "./en/file-patterns.ts";
@@ -66,11 +70,13 @@ import users from "./en/users.ts";
 import wishlist from "./en/wishlist.ts";
 import esAccount from "./es/account.ts";
 import esActivity from "./es/activity.ts";
+import esAdd from "./es/add.ts";
 import esAudiobooks from "./es/audiobooks.ts";
 import esAuth from "./es/auth.ts";
 import esBooks from "./es/books.ts";
 import esCatalogues from "./es/catalogues.ts";
 import esCommon from "./es/common.ts";
+import esConnectDevices from "./es/connect-devices.ts";
 import esContacts from "./es/contacts.ts";
 import esDemo from "./es/demo.ts";
 import esFilePatterns from "./es/file-patterns.ts";
@@ -99,11 +105,13 @@ import esUsers from "./es/users.ts";
 import esWishlist from "./es/wishlist.ts";
 import frAccount from "./fr/account.ts";
 import frActivity from "./fr/activity.ts";
+import frAdd from "./fr/add.ts";
 import frAudiobooks from "./fr/audiobooks.ts";
 import frAuth from "./fr/auth.ts";
 import frBooks from "./fr/books.ts";
 import frCatalogues from "./fr/catalogues.ts";
 import frCommon from "./fr/common.ts";
+import frConnectDevices from "./fr/connect-devices.ts";
 import frContacts from "./fr/contacts.ts";
 import frDemo from "./fr/demo.ts";
 import frFilePatterns from "./fr/file-patterns.ts";
@@ -132,11 +140,13 @@ import frUsers from "./fr/users.ts";
 import frWishlist from "./fr/wishlist.ts";
 import itAccount from "./it/account.ts";
 import itActivity from "./it/activity.ts";
+import itAdd from "./it/add.ts";
 import itAudiobooks from "./it/audiobooks.ts";
 import itAuth from "./it/auth.ts";
 import itBooks from "./it/books.ts";
 import itCatalogues from "./it/catalogues.ts";
 import itCommon from "./it/common.ts";
+import itConnectDevices from "./it/connect-devices.ts";
 import itContacts from "./it/contacts.ts";
 import itDemo from "./it/demo.ts";
 import itFilePatterns from "./it/file-patterns.ts";
@@ -165,11 +175,13 @@ import itUsers from "./it/users.ts";
 import itWishlist from "./it/wishlist.ts";
 import nlAccount from "./nl/account.ts";
 import nlActivity from "./nl/activity.ts";
+import nlAdd from "./nl/add.ts";
 import nlAudiobooks from "./nl/audiobooks.ts";
 import nlAuth from "./nl/auth.ts";
 import nlBooks from "./nl/books.ts";
 import nlCatalogues from "./nl/catalogues.ts";
 import nlCommon from "./nl/common.ts";
+import nlConnectDevices from "./nl/connect-devices.ts";
 import nlContacts from "./nl/contacts.ts";
 import nlDemo from "./nl/demo.ts";
 import nlFilePatterns from "./nl/file-patterns.ts";
@@ -216,12 +228,14 @@ export const resources = {
   en: {
     account,
     activity,
+    add,
     audiobooks,
     auth,
     books,
     catalogues,
     common,
     finish,
+    "connect-devices": connectDevices,
     contacts,
     demo,
     find,
@@ -251,12 +265,14 @@ export const resources = {
   de: {
     account: deAccount,
     activity: deActivity,
+    add: deAdd,
     audiobooks: deAudiobooks,
     auth: deAuth,
     books: deBooks,
     catalogues: deCatalogues,
     common: deCommon,
     finish: deFinish,
+    "connect-devices": deConnectDevices,
     contacts: deContacts,
     demo: deDemo,
     find: deFind,
@@ -286,12 +302,14 @@ export const resources = {
   fr: {
     account: frAccount,
     activity: frActivity,
+    add: frAdd,
     audiobooks: frAudiobooks,
     auth: frAuth,
     books: frBooks,
     catalogues: frCatalogues,
     common: frCommon,
     finish: frFinish,
+    "connect-devices": frConnectDevices,
     contacts: frContacts,
     demo: frDemo,
     find: frFind,
@@ -321,12 +339,14 @@ export const resources = {
   es: {
     account: esAccount,
     activity: esActivity,
+    add: esAdd,
     audiobooks: esAudiobooks,
     auth: esAuth,
     books: esBooks,
     catalogues: esCatalogues,
     common: esCommon,
     finish: esFinish,
+    "connect-devices": esConnectDevices,
     contacts: esContacts,
     demo: esDemo,
     find: esFind,
@@ -356,12 +376,14 @@ export const resources = {
   it: {
     account: itAccount,
     activity: itActivity,
+    add: itAdd,
     audiobooks: itAudiobooks,
     auth: itAuth,
     books: itBooks,
     catalogues: itCatalogues,
     common: itCommon,
     finish: itFinish,
+    "connect-devices": itConnectDevices,
     contacts: itContacts,
     demo: itDemo,
     find: itFind,
@@ -391,12 +413,14 @@ export const resources = {
   nl: {
     account: nlAccount,
     activity: nlActivity,
+    add: nlAdd,
     audiobooks: nlAudiobooks,
     auth: nlAuth,
     books: nlBooks,
     catalogues: nlCatalogues,
     common: nlCommon,
     finish: nlFinish,
+    "connect-devices": nlConnectDevices,
     contacts: nlContacts,
     demo: nlDemo,
     find: nlFind,

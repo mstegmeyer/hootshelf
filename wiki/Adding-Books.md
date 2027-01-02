@@ -12,13 +12,16 @@ from Google Books if you set an API key (see
 
 <img src="images/phone-add.webp" width="32%" alt="Adding a book by its ISBN on a phone, with genre and format filled in">
 
-- "This book is" says where the book belongs. **In our library** puts a copy on
+- "This book is" says where the book belongs (in the phone app: "It is ours",
+  "Borrowed" or "Wishlist"). **In our library** puts a copy on
   a shelf. **Borrowed** takes the person it comes from and, if you like, the day
   it goes back; the book is listed under [Loans](Loans.md), not in your library.
   **Reading list only** puts a book you do not have on your
   [wishlist](Wishlist.md).
-- With a stack of books, "Add and enter next" adds the book and goes straight on
-  to the next one.
+- In the phone app, every book is added on the same short card, whether you
+  found it, typed it in or took it from a file; the message afterwards has
+  "Undo". With a stack of books, use the scanner there, or "Add and enter next"
+  in the browser.
 - If the cover is not the one on your shelf, tap the pencil on it, right after
   scanning or later on the book's page. "Choose cover" shows what each catalogue
   has for your ISBN and the covers of other editions, or, without an ISBN, what
@@ -29,8 +32,9 @@ from Google Books if you set an API key (see
   "Want to read" unless you choose otherwise.
 - An unknown ISBN scanned offline waits under "Scans to add" in the phone app
   until the server can be reached.
-- To add an e-book or audiobook (the latter on the web), choose its file first,
-  then search for the book or enter it; it is added with the file. See
+- To add an e-book or audiobook (the latter on the web), choose its file first.
+  If the file does not say which book it is, search for it or enter it; it is
+  added with the file. See
   [E-books](E-books.md) and [Audiobooks](Audiobooks.md).
 - To bring in a whole collection, see [Import and export](Import-and-Export.md).
 

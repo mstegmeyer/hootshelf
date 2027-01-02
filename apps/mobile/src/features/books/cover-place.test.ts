@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import { coverUrls } from "../../data/library.ts";
 import { coverCloths } from "../../theme.ts";
 import {
@@ -6,6 +6,7 @@ import {
   coverKey,
   coverPlace,
   coverTransition,
+  forgetFits,
   knownFit,
   rememberFit,
 } from "./cover-place.ts";
@@ -82,4 +83,10 @@ describe("the fit of a cover seen before", () => {
     rememberFit(coverKey(thumbnailUrl), "contain");
     expect(knownFit(coverKey(coverUrl))).toBe("contain");
   });
+});
+
+test("a new session starts with no cover's fit", () => {
+  rememberFit("/a", "contain");
+  forgetFits();
+  expect(knownFit("/a")).toBe("cover");
 });

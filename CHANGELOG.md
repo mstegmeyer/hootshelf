@@ -11,7 +11,7 @@ Older versions are described on the
 ### Highlights
 
 - **A new look** in light and dark for the web app and the phone apps. On the web, a book's cover moves to its page and back, and windows open out of the button you pressed.
-- A book's page in the phone apps starts with its cover, its place and the next thing to do.
+- A book's page in the phone apps starts with its cover, its place and the next thing to do. Covers are tried right on the book.
 - **Today** in the phone apps is the new start page: the book you are reading, what needs you, your goal and the household.
 - **Journal**, in place of Statistics: your year as a shelf of the books you finished, as print, e-book or audiobook, with your goal, your pages and listening time and the books you stopped.
 - **People**, in place of Loans: who has which book, one press when it is back, and a page for everyone at home and everyone you lend to.
@@ -21,7 +21,9 @@ Older versions are described on the
 - **What you want to read** goes into your own order, by dragging.
 - **The page you have reached** is changed by dragging the bar or typing the number.
 - **Settings** are in tabs on one page and save by themselves.
+- **Find** in the phone apps says of a book you already have where it stands. Every way to add a book there uses the same short card, with "Undo".
 - **Genres** are changed in their list in the phone apps.
+- **A book's details** are changed in the phone apps right where you read them, one by one, and can be compared with the catalogues.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest takes.
 - **Transcripts** in the phone apps have a search field on top.
 - **The player** in the phone apps has a large cover, its controls under your thumb, and room for the whole transcript.
@@ -30,6 +32,12 @@ Older versions are described on the
 - **Deleting** asks less: for ten seconds, "Undo" brings back what you deleted.
 - **Marking a book as returned** takes one press, and "Undo" takes it back. Another day is in the "…" menu.
 - The web app has a new page, Today: your open book, what waits for you and what happens at home.
+- **Web app:** a button shows when saving takes a moment, and you keep your place when you move through the page with the Tab key.
+- **Web app:** deleting asks less: for ten seconds, "Undo" brings back what you deleted.
+- **Web app:** revoking an app password or an API key asks first, because it stops working at once.
+- **Web app:** on your own page, drag your wishes into order and see your wishlist as others do.
+- **Web app:** one press marks a book as returned, and "Undo" takes it back. Another day is in the "…" menu.
+- **A loan** in the phone apps is changed on its card: due date and note right there, the rest from the "…" menu.
 - "Not finished yet" keeps your rating and your note: both show again once you finish the book.
 - **Web app:** windows and menus open out of the button you pressed and go back into it.
 - **Phone apps:** new colours in light and dark, round buttons, and calmer cards with rounder corners.
@@ -47,9 +55,14 @@ Older versions are described on the
 - **Adding a person** in the phone apps needs only a name and an e-mail address.
 - **Wishlist in the phone apps:** before you share it, you see what others will see.
 - **Adding a person** in the phone apps needs only a name and an e-mail address.
-- **Finishing a book** in the phone apps is a moment of its own: stars, a note, the day and what comes next.
+- **Finishing a book** in the phone apps is a moment of its own: stars, a note, the day and what comes next. Later you change your entry with the same controls.
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 - "Not finished yet" keeps your rating and your note.
+- **Highlights and bookmarks** of a book are one list in the phone apps, and a note is written right on its entry.
+- **Web app:** rename genres in their list or add one while choosing it, and sort the book catalogues by dragging, also by touch.
+- **Web app:** connecting a phone, an e-reader or an assistant takes three steps, and the page notices when it worked.
+- **Web app:** adding someone who can sign in takes a name and an e-mail address.
+- **Web app:** the library can show your books as spines on their shelves, and you drag a book to where it stands now.
 
 ### Fixed
 

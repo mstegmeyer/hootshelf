@@ -1,15 +1,23 @@
 # Library and places
 
-The Library page shows every book the household owns, as a grid of covers or a
-list. Filter by place, genre, reading status, format, series and narrator, or
-search. The **Filter** button holds all filters; those that are set stand beside
-it, each with a cross that takes it away. The filters offer only what you have,
-in the browser with the number of books for each; the series and narrator filters
-appear with your first series and narrator. There, the link "2 of them lent"
-above the books opens who has them.
+The Library page shows every book the household owns, as a grid of covers, as
+spines on their shelves or as a list. Filter by place, genre, reading status,
+format, series and narrator, or search. The **Filter** button holds all filters;
+those that are set stand beside it, each with a cross that takes it away. The
+filters offer only what you have, in the browser with the number of books for
+each; the series and narrator filters appear with your first series and narrator.
+There, the link "2 of them lent" above the books opens who has them.
 
 Books are sorted by the day they were added, or by title or author if you choose
 so, and within a series by their number.
+
+On the shelves every copy stands in its place, by author and title. A lent book
+leaves a gap with the name of who has it. E-books and audiobooks without a
+printed copy have a shelf of their own.
+
+Drag a spine to another shelf to move that copy; on a touch screen, hold it
+until it lifts. Without dragging, right-click the spine or press the context
+menu key. "Undo" takes a move back.
 
 The search looks at titles, authors, narrators, series and ISBNs. In the
 browser, the / key goes to the search field. When no book matches, "Did you
@@ -48,8 +56,8 @@ To see whether the books of a place really stand there, see
 Hootshelf comes with a list of genres, such as Crime, Fantasy and Cookbook, and
 sets one when the catalogues name it. Add your own, rename or delete them under
 **Settings → Genres** in the web app, or behind your picture on **Today**, under
-**Genres**, in the
-phone apps. A book has one genre or none.
+**Genres**, in the phone apps. In the web app you can also add one while you
+choose a book's genre: type its name. A book has one genre or none.
 
 ## Several books at once
 

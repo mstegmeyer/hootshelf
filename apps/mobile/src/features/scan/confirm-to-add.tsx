@@ -56,7 +56,7 @@ export function ConfirmToAddSheet() {
       : locationId
         ? toOwnership({ kind: "library", locationId, format: null })
         : undefined,
-    onAdded: (message) => {
+    onAdded: ({ message }) => {
       reportAdded(message);
       if (entry) removeToAdd(localDb, entry.seq);
       close();
