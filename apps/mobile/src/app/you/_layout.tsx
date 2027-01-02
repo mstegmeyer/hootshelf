@@ -14,16 +14,20 @@ export default function YouLayout() {
         headerTintColor: colors.accent,
         headerStyle:
           process.env.EXPO_OS === "android"
-            ? { backgroundColor: colors.ground }
+            ? { backgroundColor: colors.surface }
             : undefined,
-        contentStyle: { backgroundColor: colors.ground },
+        contentStyle: { backgroundColor: colors.surface },
       }}
     >
       <Stack.Screen
         name="index"
         options={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.surface },
+          // The page draws its own head. In a sheet, iOS places a title bar that
+          // only comes with the next page too high until that page has arrived,
+          // so an empty one is there from the start.
+          headerShown: process.env.EXPO_OS === "ios",
+          headerTransparent: true,
+          title: "",
         }}
       />
     </Stack>
