@@ -20,7 +20,7 @@ export default {
   add: "Añadir",
   addBook: "Añadir {{title}}",
   searching: "Buscando en los catálogos…",
-  nothing: "Nada que se llame «{{q}}»",
+  nothing: "Nada que se llame “{{q}}”",
   nothingHint:
     "Prueba con parte del título, el autor o el número bajo el código de barras.",
   enterByHand: "Introducirlo a mano",
@@ -32,7 +32,7 @@ export default {
   mine_other: "{{count}} libros en tu biblioteca",
   toAdd_one: "{{count}} para añadir",
   toAdd_other: "{{count}} para añadir",
-  removeText: "Quitar la búsqueda «{{q}}»",
+  removeText: "Quitar la búsqueda “{{q}}”",
   field: "Título, autor, persona o ISBN",
   openBooks: "Libros abiertos",
   commands: "Acciones",
@@ -41,7 +41,7 @@ export default {
   notListed: "No está en la lista",
   silent: "Los catálogos no responden. Introdúcelo a mano.",
   ownFailed: "Tu biblioteca no responde.",
-  changeSearch: "Cambiar la búsqueda «\u00a0{{q}}\u00a0»",
+  changeSearch: "Cambiar la búsqueda “{{q}}”",
   where: {
     wishlist: "Lista de deseos",
     reading: "Leyendo",

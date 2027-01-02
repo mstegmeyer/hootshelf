@@ -110,12 +110,12 @@ export default {
   want: {
     title: "Cosa vuoi leggere dopo",
     start: "Inizia",
-    move: "Sposta «{{title}}»",
+    move: "Sposta “{{title}}”",
     toFront: "All’inizio",
     forward: "Più avanti",
     back: "Più indietro",
     toEnd: "Alla fine",
-    place: "«{{title}}» ora è al posto {{at}} di {{total}}",
+    place: "“{{title}}” ora è al posto {{at}} di {{total}}",
     moved: "Spostato",
     notWanted: "Uno dei due libri non è più nella tua lista di lettura.",
     resume: "Continua a leggere",
@@ -123,7 +123,7 @@ export default {
     all: "Tutti ({{value}})",
     lent: "Ce l’ha {{name}}",
     started: "Ora stai leggendo “{{title}}”.",
-    changed: "Il tuo stato di lettura di «{{title}}» è cambiato nel frattempo.",
+    changed: "Il tuo stato di lettura di “{{title}}” è cambiato nel frattempo.",
   },
   goals: {
     title: "Obiettivi",

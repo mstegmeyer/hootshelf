@@ -138,9 +138,9 @@ export default {
   lentOfThem_one: "di cui {{count}} prestato",
   lentOfThem_other: "di cui {{count}} prestati",
   nothing: {
-    without_one: "Senza «{{filter}}» ce n’è {{count}}.",
-    without_other: "Senza «{{filter}}» ce ne sono {{count}}.",
-    drop: "Togli «{{filter}}»",
+    without_one: "Senza “{{filter}}” ce n’è {{count}}.",
+    without_other: "Senza “{{filter}}” ce ne sono {{count}}.",
+    drop: "Togli “{{filter}}”",
     clear: "Azzera tutti i filtri",
     book: "Nessun libro si trova in {{place}}",
     print: "Nessun libro cartaceo si trova in {{place}}",
