@@ -8,6 +8,7 @@ import { useColors } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import type { SymbolName } from "../shell/symbol.tsx";
 import { refresh, useRefreshing, useSyncState } from "./refresh.ts";
+import { useMarkedUntil } from "./waiting-mark.tsx";
 
 export type StatusLine = {
   key: string;
@@ -31,7 +32,11 @@ export function useStatus() {
   const format = useFormat();
   const { offline, update, syncedAt } = useSyncState();
   const refreshing = useRefreshing();
-  const waiting = useLocalData(waitingCount);
+  const markedUntil = useMarkedUntil();
+  // Offline nothing is about to be sent, so nothing would only flash up.
+  const waiting = useLocalData((db) =>
+    offline ? waitingCount(db) : waitingCount(db, markedUntil, Date.now()),
+  );
   const refused = useLocalData(listRefused).length;
   const stuck = useLocalData(listStuck).length;
   const toAdd = useLocalData(toAddCount);

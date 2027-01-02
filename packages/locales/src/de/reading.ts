@@ -20,6 +20,10 @@ export default {
   showAll: "Alle anzeigen",
   showLess: "Weniger anzeigen",
   loadMore: "Mehr laden",
+  movedToast: {
+    page: "„{{title}}“ ist auf Seite {{page}}",
+    time: "„{{title}}“ ist bei {{time}}",
+  },
   finishedToast: {
     marked: "„{{title}}“ als gelesen markiert",
     markedOnly: "„{{title}}“ als gelesen markiert. {{reason}}",
@@ -58,10 +62,6 @@ export default {
     cleared: "Status entfernt",
     statusOf: "Dein Status zu „{{title}}“",
     more: "Mehr zu deinem Lesestatus",
-    clearTitle: "Lesestatus entfernen?",
-    clearText: "Damit wird entfernt:",
-    clearStatus: "Dein Status „{{status}}“",
-    clearProgress: "Dein Fortschritt bis Seite {{page}}",
     wantSince: "Auf deiner Liste seit {{date}}",
     updateProgress: "Fortschritt eintragen",
     finished: "Fertig",

@@ -11,12 +11,6 @@ export default {
   name: "Naam",
   save: "Opslaan",
   delete: "Genre verwijderen",
-  deleteTitle: "{{name}} verwijderen?",
-  deleteText_zero: "Geen enkel boek heeft dit genre.",
-  deleteText_one: "{{count}} boek heeft dit genre. Het heeft er dan geen meer.",
-  deleteText_other:
-    "{{count}} boeken hebben dit genre. Ze hebben er dan geen meer.",
-  deleteSubmit: "Verwijderen",
   deleted: "{{name}} verwijderd",
   exists: "Er is al een genre met deze naam.",
   books_one: "{{count}} boek",

@@ -1,20 +1,29 @@
 import { router, Stack } from "expo-router";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, RefreshControl, StyleSheet, Text, View } from "react-native";
+import {
+  type HostInstance,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { type GenreItem, listGenres } from "../../data/genres.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { NoneBox, Rows } from "../books/section.tsx";
-import { callServer, useErrorMessage } from "../server/call.ts";
+import { DeletableRows, NoneBox } from "../books/section.tsx";
+import { callServer } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
+import { HeldRow } from "../shell/held-row.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
 import { PageScroll } from "../shell/page-scroll.tsx";
 import { Toolbar } from "../shell/toolbar";
+import { useHeld } from "../sync/held.ts";
 import {
-  refresh,
+  refreshCopy,
   usePullToRefresh,
   useServerReachable,
 } from "../sync/refresh.ts";
@@ -53,16 +62,15 @@ export function GenresScreen() {
         {genres.length === 0 ? (
           <NoneBox text={t("empty")} />
         ) : (
-          <Rows>
-            {genres.map((genre, index) => (
+          <DeletableRows>
+            {genres.map((genre) => (
               <GenreRow
                 key={genre.id}
                 genre={genre}
-                first={index === 0}
                 onMenu={() => openMenu(genre, genre.label)}
               />
             ))}
-          </Rows>
+          </DeletableRows>
         )}
         {!reachable && <NeedsServerHint />}
       </PageScroll>
@@ -72,24 +80,30 @@ export function GenresScreen() {
 
 function GenreRow({
   genre,
-  first,
   onMenu,
 }: {
   genre: GenreItem & { label: string };
-  first: boolean;
   onMenu: () => void;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("genres");
   const format = useFormat();
+  const name = useRef<HostInstance>(null);
   return (
-    <View style={[styles.row, !first && styles.line]}>
-      <Text style={styles.name} numberOfLines={1}>
-        {genre.label}
-      </Text>
-      <Text style={styles.count}>{format.number(genre.bookCount)}</Text>
-      <MoreButton label={t("menu", { name: genre.label })} onPress={onMenu} />
-    </View>
+    <HeldRow
+      held={`genre:${genre.id}`}
+      label={t("deleted", { name: genre.label })}
+      nameRef={name}
+      slimStyle={[styles.row, styles.slim]}
+    >
+      <View style={styles.row}>
+        <Text ref={name} style={styles.name} numberOfLines={1}>
+          {genre.label}
+        </Text>
+        <Text style={styles.count}>{format.number(genre.bookCount)}</Text>
+        <MoreButton label={t("menu", { name: genre.label })} onPress={onMenu} />
+      </View>
+    </HeldRow>
   );
 }
 
@@ -97,22 +111,18 @@ function GenreRow({
 function useGenreMenu() {
   const { t } = useTranslation(["genres", "sync", "common"]);
   const reachable = useServerReachable();
-  const errorMessage = useErrorMessage();
+  const { hold } = useHeld();
 
-  const remove = async (genre: GenreItem, label: string) => {
-    try {
-      await callServer((api) =>
-        api.genres[":id"].$delete({ param: { id: genre.id } }),
-      );
-    } catch (error) {
-      Alert.alert(
-        t("deleteTitle", { name: label }),
-        errorMessage(error as Error),
-      );
-      return;
-    }
-    await refresh();
-  };
+  const remove = (genre: GenreItem, label: string) =>
+    hold({
+      keys: [`genre:${genre.id}`],
+      name: label,
+      send: () =>
+        callServer((api) =>
+          api.genres[":id"].$delete({ param: { id: genre.id } }),
+        ),
+      refresh: refreshCopy,
+    });
 
   return (genre: GenreItem, label: string) =>
     showActionMenu({
@@ -130,19 +140,7 @@ function useGenreMenu() {
           label: t("delete"),
           destructive: true,
           disabled: !reachable,
-          onPress: () =>
-            Alert.alert(
-              t("deleteTitle", { name: label }),
-              t("deleteText", { count: genre.bookCount }),
-              [
-                { text: t("common:form.cancel"), style: "cancel" },
-                {
-                  text: t("deleteSubmit"),
-                  style: "destructive",
-                  onPress: () => remove(genre, label),
-                },
-              ],
-            ),
+          onPress: () => remove(genre, label),
         },
       ],
     });
@@ -157,8 +155,10 @@ const themedStyles = themed((colors) =>
       gap: 4,
       paddingLeft: 14,
       paddingVertical: 2,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
     },
-    line: { borderTopWidth: 1, borderTopColor: colors.border },
+    slim: { paddingRight: 14 },
     name: { flex: 1, fontSize: 15, lineHeight: 20, color: colors.ink },
     count: {
       fontSize: 13,

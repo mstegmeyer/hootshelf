@@ -5,22 +5,27 @@ import { listRefused, waitingCount } from "../../data/queue-list.ts";
 import { listChecks } from "../../data/shelf-check.ts";
 import { toAddCount } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
+import { flushHeld } from "../sync/held.ts";
 
 /**
  * What emptying the phone's copy would lose: changes waiting or refused
  * (with the reading and listening places not sent yet), the books on the
- * "To add" list, and the open checks of places.
+ * "To add" list, and the open checks of places. Sends the held deletions
+ * first, so that one that has to wait for a connection counts.
  */
-export const unsent = () => ({
-  changes:
-    waitingCount(localDb) +
-    listRefused(localDb).length +
-    unsentPositionCount(localDb),
-  toAdd: toAddCount(localDb),
-  checks: listChecks(localDb).length,
-});
+export async function unsent() {
+  await flushHeld();
+  return {
+    changes:
+      waitingCount(localDb) +
+      listRefused(localDb).length +
+      unsentPositionCount(localDb),
+    toAdd: toAddCount(localDb),
+    checks: listChecks(localDb).length,
+  };
+}
 
-export type Unsent = ReturnType<typeof unsent>;
+export type Unsent = Awaited<ReturnType<typeof unsent>>;
 
 export const hasUnsent = ({ changes, toAdd, checks }: Unsent) =>
   changes + toAdd + checks > 0;

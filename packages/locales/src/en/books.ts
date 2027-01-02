@@ -81,7 +81,6 @@ const books = {
     open: "Open",
     statusKept:
       "“{{title}}” already has a reading status of yours, so that was left as it is.",
-    close: "Close",
   },
   lookup: {
     searching: "Searching the catalogues…",

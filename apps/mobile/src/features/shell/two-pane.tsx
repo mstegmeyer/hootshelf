@@ -18,7 +18,11 @@ import {
   pageMargin,
   twoPaneMinWidth,
 } from "./layout.ts";
-import { PaneWidthProvider, usePaneWidth } from "./pane-width.tsx";
+import {
+  BesideProvider,
+  PaneWidthProvider,
+  usePaneWidth,
+} from "./pane-width.tsx";
 
 const rootPath: Record<BookTab, string> = {
   library: "/",
@@ -55,34 +59,36 @@ export function TwoPane({
   useKeepPlace(tab, wide, bookId);
 
   return (
-    <View style={styles.row}>
-      {/* The list stays mounted when the window crosses the width, which
+    <BesideProvider value={wide}>
+      <View style={styles.row}>
+        {/* The list stays mounted when the window crosses the width, which
           keeps its scroll position and search. */}
-      <PaneWidthProvider value={wide ? listWidth : width}>
-        <View style={wide ? { width: listWidth } : styles.fill}>
-          {children}
-        </View>
-      </PaneWidthProvider>
-      {wide && (
-        <>
-          <View style={styles.divider} />
-          <PaneWidthProvider value={width - listWidth - 1}>
-            <View style={styles.fill}>
-              {bookId ? (
-                <BookPage
-                  key={bookId}
-                  id={bookId}
-                  inPane
-                  onLeave={() => chooseBook(tab, null)}
-                />
-              ) : (
-                <Placeholder />
-              )}
-            </View>
-          </PaneWidthProvider>
-        </>
-      )}
-    </View>
+        <PaneWidthProvider value={wide ? listWidth : width}>
+          <View style={wide ? { width: listWidth } : styles.fill}>
+            {children}
+          </View>
+        </PaneWidthProvider>
+        {wide && (
+          <>
+            <View style={styles.divider} />
+            <PaneWidthProvider value={width - listWidth - 1}>
+              <View style={styles.fill}>
+                {bookId ? (
+                  <BookPage
+                    key={bookId}
+                    id={bookId}
+                    inPane
+                    onLeave={() => chooseBook(tab, null)}
+                  />
+                ) : (
+                  <Placeholder />
+                )}
+              </View>
+            </PaneWidthProvider>
+          </>
+        )}
+      </View>
+    </BesideProvider>
   );
 }
 

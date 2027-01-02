@@ -11,12 +11,6 @@ export default {
   name: "Nombre",
   save: "Guardar",
   delete: "Eliminar género",
-  deleteTitle: "¿Eliminar {{name}}?",
-  deleteText_zero: "Ningún libro tiene este género.",
-  deleteText_one: "{{count}} libro tiene este género. Se quedará sin ninguno.",
-  deleteText_other:
-    "{{count}} libros tienen este género. Se quedarán sin ninguno.",
-  deleteSubmit: "Eliminar",
   deleted: "{{name}} eliminado",
   exists: "Ya hay un género con este nombre.",
   books_one: "{{count}} libro",

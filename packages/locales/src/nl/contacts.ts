@@ -17,9 +17,6 @@ export default {
   renameTitle: "Naam van {{name}} wijzigen",
   save: "Opslaan",
   delete: "Verwijderen",
-  deleteTitle: "{{name}} verwijderen?",
-  deleteText:
-    "Je kunt alleen personen verwijderen die geen uitleningen hebben, ook geen teruggebrachte.",
   inUse: "{{name}} komt nog voor in uitleningen en kan niet worden verwijderd.",
   hasLoans:
     "Er zijn nog uitleningen met deze persoon, lopende of teruggebrachte.",

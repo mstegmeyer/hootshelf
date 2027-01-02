@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { heldBook, heldCopy, isLeaving, lastToGo } from "./removal.ts";
+
+const book = (copies: string[], files: string[] = []) => ({
+  id: "book",
+  copies: copies.map((id) => ({ id })),
+  files: files.map((id) => ({ id })),
+});
+
+describe("the last of a book to go", () => {
+  it("is its only copy", () => {
+    expect(lastToGo(book(["a"]), new Set([heldCopy("a")]))).toBe("copy:a");
+  });
+
+  it("is the copy that was removed last", () => {
+    const held = new Set([heldCopy("b"), heldCopy("x"), heldCopy("a")]);
+    expect(lastToGo(book(["a", "b"]), held)).toBe("copy:a");
+  });
+
+  it("is none while a copy or a file stays", () => {
+    const held = new Set([heldCopy("a")]);
+    expect(lastToGo(book(["a", "b"]), held)).toBeUndefined();
+    expect(lastToGo(book(["a"], ["f"]), held)).toBeUndefined();
+  });
+
+  it("is none of a book that has nothing", () => {
+    expect(lastToGo(book([]), new Set())).toBeUndefined();
+  });
+});
+
+describe("a book about to leave the library", () => {
+  it.each([
+    ["is held itself", heldBook("book"), true],
+    ["loses its last copy", heldCopy("a"), true],
+    ["has nothing held of it", heldBook("another"), false],
+  ])("%s", (_, key, expected) => {
+    expect(isLeaving(book(["a"]), new Set([key]))).toBe(expected);
+  });
+});

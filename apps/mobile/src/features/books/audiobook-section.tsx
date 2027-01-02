@@ -27,14 +27,12 @@ export function AudiobookRow({
   book,
   file,
   showListen,
-  first,
   reachable,
   onLeave,
 }: {
   book: BookDetail;
   file: BookFile;
   showListen: boolean;
-  first: boolean;
   reachable: boolean;
   onLeave: () => void;
 }) {
@@ -117,7 +115,6 @@ export function AudiobookRow({
 
   return (
     <FileLine
-      first={first}
       icon={<FileStatusIcon kind="audio" download={fileDownload} />}
       title={t("books:audiobook.title")}
       details={

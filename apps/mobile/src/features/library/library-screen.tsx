@@ -22,6 +22,7 @@ import {
 } from "../../data/library.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { heldBook } from "../books/removal.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
@@ -30,6 +31,7 @@ import { coverColumns } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { TwoPane } from "../shell/two-pane.tsx";
+import { useHeld } from "../sync/held.ts";
 import { NotLoaded } from "../sync/not-loaded.tsx";
 import {
   useLoadState,
@@ -73,9 +75,11 @@ function LibraryGrid() {
   const { t } = useTranslation(["library", "common", "books"]);
   const user = useSession().user;
   const query = useLibraryQuery();
-  const { items, total } = useLocalData((db) =>
+  const { items: listed, total } = useLocalData((db) =>
     listLibrary(db, user?.id ?? "", query),
   );
+  const { has } = useHeld();
+  const items = listed.filter(({ id }) => !has(heldBook(id)));
   const summary = useLocalData(librarySummary);
   const width = usePaneWidth();
   const { fontScale } = useWindowDimensions();
@@ -305,7 +309,10 @@ function LibraryGrid() {
 function Suggestions({ q, userId }: { q: string; userId: string }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("library");
-  const { items } = useLocalData((db) => suggestBooks(db, userId, q));
+  const { has } = useHeld();
+  const items = useLocalData((db) => suggestBooks(db, userId, q)).items.filter(
+    ({ id }) => !has(heldBook(id)),
+  );
   if (items.length === 0) return null;
   return (
     <View style={styles.suggestions}>

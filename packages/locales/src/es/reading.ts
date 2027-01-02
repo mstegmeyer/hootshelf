@@ -20,6 +20,10 @@ export default {
   showAll: "Mostrar todo",
   showLess: "Mostrar menos",
   loadMore: "Cargar más",
+  movedToast: {
+    page: "“{{title}}” está en la página {{page}}",
+    time: "“{{title}}” está en {{time}}",
+  },
   finishedToast: {
     marked: "“{{title}}” marcado como leído",
     markedOnly: "“{{title}}” marcado como leído. {{reason}}",
@@ -59,10 +63,6 @@ export default {
     cleared: "Estado quitado",
     statusOf: "Tu estado de “{{title}}”",
     more: "Más opciones para tu estado de lectura",
-    clearTitle: "¿Quitar tu estado de lectura?",
-    clearText: "Con esto se elimina:",
-    clearStatus: "Tu estado “{{status}}”",
-    clearProgress: "Tu progreso, hasta la página {{page}}",
     wantSince: "En tu lista desde el {{date}}",
     updateProgress: "Actualizar progreso",
     finished: "Terminado",

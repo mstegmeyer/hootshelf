@@ -1,5 +1,5 @@
 import { toIsoDate } from "@hootshelf/core";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { setReadingStatus } from "../../data/queue.ts";
 import {
   answerJustLooking,
@@ -11,13 +11,16 @@ import { Glass } from "../reader/controls.tsx";
 import { useSession } from "../session/session.ts";
 import { readableColumn } from "../shell/layout.ts";
 import type { Palette } from "../shell/palette.ts";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { saveChange } from "../sync/save-change.ts";
+import { dropClearing } from "./clear-status.ts";
 import { useReadingRefusal } from "./refusal.ts";
 
 /** Starts reading the book; answers whether that was saved. */
 export function useStartReadThrough() {
   const refusalMessage = useReadingRefusal();
   return (bookId: string) => {
+    dropClearing(bookId);
     const refused = saveChange((db, actor) =>
       setReadingStatus(db, actor, {
         bookId,
@@ -25,7 +28,9 @@ export function useStartReadThrough() {
         date: toIsoDate(new Date()),
       }),
     );
-    if (refused) Alert.alert(refusalMessage(refused));
+    if (refused) {
+      showSnackbar({ message: refusalMessage(refused), tone: "error" });
+    }
     return !refused;
   };
 }

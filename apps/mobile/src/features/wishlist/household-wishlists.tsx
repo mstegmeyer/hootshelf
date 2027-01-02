@@ -24,7 +24,12 @@ import {
 import { useSession } from "../session/session.ts";
 import { AlertText, announce } from "../shell/announce.tsx";
 import { openBook } from "../shell/chosen-book.ts";
-import { RowButton, SecondaryButton } from "../shell/form-controls.tsx";
+import {
+  RowButton,
+  SecondaryButton,
+  useTakesLong,
+} from "../shell/form-controls.tsx";
+import { Ring } from "../shell/ring.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
@@ -142,6 +147,7 @@ function useMarkChange(id: string) {
     },
     onError: (error) =>
       showSnackbar({
+        tone: "error",
         message:
           error instanceof Unreachable
             ? t("mark.notSaved")
@@ -171,6 +177,7 @@ function WishCard({
   const { t } = useTranslation("wishlist");
   const { t: tReading } = useTranslation("reading");
   const change = useMarkChange(id);
+  const showsRing = useTakesLong(change.isPending);
   const open = () => openBook("/more/household", book.id);
   const askToFree = () =>
     Alert.alert(
@@ -189,11 +196,24 @@ function WishCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={spoken}
-      disabled={change.isPending}
-      onPress={onPress}
-      style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}
+      accessibilityState={{
+        disabled: change.isPending,
+        busy: change.isPending,
+      }}
+      onPress={change.isPending ? undefined : onPress}
+      style={({ pressed }) => [
+        styles.textButton,
+        pressed && !change.isPending && styles.pressed,
+      ]}
     >
-      <Text style={styles.textButtonLabel}>{label}</Text>
+      <Text style={[styles.textButtonLabel, showsRing && styles.unseen]}>
+        {label}
+      </Text>
+      {showsRing && (
+        <View style={styles.ring}>
+          <Ring phase="working" color={colors.accent} />
+        </View>
+      )}
     </Pressable>
   );
 
@@ -220,7 +240,7 @@ function WishCard({
               primary
               label={t("mark.take")}
               accessibilityLabel={t("mark.takeNamed", { title: book.title })}
-              disabled={change.isPending}
+              busy={change.isPending}
               onPress={() => change.mutate("take")}
             />
           </View>
@@ -355,6 +375,12 @@ const themedStyles = themed((colors) =>
     },
     textButton: { minHeight: 44, justifyContent: "center" },
     textButtonLabel: { fontSize: 14, fontWeight: "600", color: colors.accent },
+    unseen: { opacity: 0 },
+    ring: {
+      ...StyleSheet.absoluteFill,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     pressed: { opacity: 0.6 },
   }),
 );

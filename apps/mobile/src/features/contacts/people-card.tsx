@@ -1,6 +1,7 @@
 import { router } from "expo-router";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { type HostInstance, StyleSheet, Text, View } from "react-native";
 import { type ContactItem, listContacts } from "../../data/contacts.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
@@ -9,8 +10,11 @@ import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
 import { RowButton } from "../shell/form-controls.tsx";
+import { HeldRow } from "../shell/held-row.tsx";
 import { MoreButton } from "../shell/more-button.tsx";
-import { refresh, useServerReachable } from "../sync/refresh.ts";
+import { showSnackbar } from "../shell/snackbar.tsx";
+import { type HeldKey, useHeld } from "../sync/held.ts";
+import { refreshCopy, useServerReachable } from "../sync/refresh.ts";
 
 /** The "People" card of the Loans page: everyone lent to or borrowed from. */
 export function PeopleCard() {
@@ -28,7 +32,11 @@ export function PeopleCard() {
       {contacts.length === 0 ? (
         <Text style={styles.name}>{t("none")}</Text>
       ) : (
-        contacts.map((contact) => <Person key={contact.id} contact={contact} />)
+        <View style={styles.people}>
+          {contacts.map((contact) => (
+            <Person key={contact.id} contact={contact} />
+          ))}
+        </View>
       )}
       <RowButton
         label={t("add")}
@@ -45,6 +53,9 @@ function Person({ contact }: { contact: ContactItem }) {
   const { t } = useTranslation(["contacts", "sync", "common"]);
   const reachable = useServerReachable();
   const errorMessage = useErrorMessage();
+  const { hold } = useHeld();
+  const held: HeldKey = `contact:${contact.id}`;
+  const name = useRef<HostInstance>(null);
   const lentYou = { count: contact.borrowed };
   const summary =
     contact.lent > 0
@@ -58,21 +69,27 @@ function Person({ contact }: { contact: ContactItem }) {
         ? t("onlyLentYou", lentYou)
         : t("noLoans");
 
-  const remove = async () => {
-    try {
-      await callServer((api) =>
-        api.contacts[":id"].$delete({ param: { id: contact.id } }),
-      );
-    } catch (error) {
-      Alert.alert(
-        t("deleteTitle", { name: contact.name }),
-        errorCode(error as Error) === "contact_has_loans"
-          ? t("inUse", { name: contact.name })
-          : errorMessage(error as Error),
-      );
+  const remove = () => {
+    if (contact.lastLoanOn) {
+      showSnackbar({
+        message: t("inUse", { name: contact.name }),
+        tone: "error",
+      });
       return;
     }
-    await refresh();
+    hold({
+      keys: [held],
+      name: contact.name,
+      send: () =>
+        callServer((api) =>
+          api.contacts[":id"].$delete({ param: { id: contact.id } }),
+        ),
+      refresh: refreshCopy,
+      errorMessage: (error) =>
+        errorCode(error) === "contact_has_loans"
+          ? t("hasLoans")
+          : errorMessage(error),
+    });
   };
 
   const openMenu = () =>
@@ -91,41 +108,36 @@ function Person({ contact }: { contact: ContactItem }) {
           label: t("delete"),
           destructive: true,
           disabled: !reachable,
-          onPress: () =>
-            Alert.alert(
-              t("deleteTitle", { name: contact.name }),
-              t("deleteText"),
-              [
-                { text: t("common:form.cancel"), style: "cancel" },
-                {
-                  text: t("delete"),
-                  style: "destructive",
-                  onPress: remove,
-                },
-              ],
-            ),
+          onPress: remove,
         },
       ],
     });
 
   return (
-    <View style={styles.person}>
-      <View style={styles.avatar}>
-        <Text style={styles.initial}>
-          {contact.name.charAt(0).toUpperCase()}
-        </Text>
+    <HeldRow
+      held={held}
+      label={t("deleted", { name: contact.name })}
+      nameRef={name}
+      slimStyle={styles.person}
+    >
+      <View style={styles.person}>
+        <View style={styles.avatar}>
+          <Text style={styles.initial}>
+            {contact.name.charAt(0).toUpperCase()}
+          </Text>
+        </View>
+        <View style={styles.text}>
+          <Text ref={name} style={styles.name} numberOfLines={1}>
+            {contact.name}
+          </Text>
+          <Text style={styles.summary}>{summary}</Text>
+        </View>
+        <MoreButton
+          label={t("menu", { name: contact.name })}
+          onPress={openMenu}
+        />
       </View>
-      <View style={styles.text}>
-        <Text style={styles.name} numberOfLines={1}>
-          {contact.name}
-        </Text>
-        <Text style={styles.summary}>{summary}</Text>
-      </View>
-      <MoreButton
-        label={t("menu", { name: contact.name })}
-        onPress={openMenu}
-      />
-    </View>
+    </HeldRow>
   );
 }
 
@@ -139,7 +151,14 @@ const themedStyles = themed((colors) =>
       borderRadius: 12,
       backgroundColor: colors.surface,
     },
-    person: { flexDirection: "row", alignItems: "center", gap: 12 },
+    // The rows bring the card's gap along, so that nothing jumps when one closes.
+    people: { marginVertical: -7 },
+    person: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingVertical: 7,
+    },
     avatar: {
       width: 32,
       height: 32,

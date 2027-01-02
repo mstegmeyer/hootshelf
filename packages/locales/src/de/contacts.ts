@@ -17,9 +17,6 @@ export default {
   renameTitle: "{{name}} umbenennen",
   save: "Speichern",
   delete: "Löschen",
-  deleteTitle: "{{name}} löschen?",
-  deleteText:
-    "Nur Personen ohne Ausleihen, offene oder zurückgegebene, können gelöscht werden.",
   inUse: "{{name}} kommt noch in Ausleihen vor und kann nicht gelöscht werden.",
   hasLoans:
     "Es gibt noch Ausleihen mit dieser Person, offene oder zurückgegebene.",

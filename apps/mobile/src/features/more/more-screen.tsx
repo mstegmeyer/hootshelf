@@ -1,4 +1,5 @@
 import { type Href, router, Stack } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Linking,
@@ -18,7 +19,9 @@ import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { unsent, useConfirmSignOut } from "../session/confirm-sign-out.ts";
 import { signOut, useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
+import { useTakesLong } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { Ring } from "../shell/ring.tsx";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
 import { usePullToRefresh } from "../sync/refresh.ts";
 import { useStatus } from "../sync/status.ts";
@@ -33,8 +36,12 @@ type Entry = {
   /** A page that opens in the browser. */
   url?: string;
   onPress?: () => void;
+  /** It is under way and takes no press. */
+  busy?: boolean;
   destructive?: boolean;
 };
+
+const iconSize = 20;
 
 /**
  * What has no tab of its own: how the phone stands with the server, the
@@ -62,8 +69,13 @@ export function MoreScreen() {
   const miniInset = useMiniPlayerInset();
   const { refreshing, onRefresh } = usePullToRefresh();
 
+  // Until the answers to held deletions are there.
+  const [isSending, setIsSending] = useState(false);
   const askToSignOut = async () => {
-    if (user && (await confirmSignOut(user.name, unsent()))) signOut();
+    if (!user) return;
+    setIsSending(true);
+    const lost = await unsent().finally(() => setIsSending(false));
+    if (await confirmSignOut(user.name, lost)) signOut();
   };
 
   const groups: { key: string; title?: string; entries: Entry[] }[] = [
@@ -182,6 +194,7 @@ export function MoreScreen() {
           icon: "rectangle.portrait.and.arrow.right",
           title: t("common:account.signOut"),
           destructive: true,
+          busy: isSending,
           onPress: askToSignOut,
         },
       ],
@@ -230,6 +243,7 @@ function EntryRow({
   href,
   url,
   onPress,
+  busy = false,
   destructive,
   first,
 }: Omit<Entry, "key"> & { first: boolean }) {
@@ -244,14 +258,17 @@ function EntryRow({
   // Otherwise iOS reads out the symbol's own name in between.
   const label = [title, subtitle, detail].filter(Boolean).join(", ");
   const rowStyle = [rowStyles.row, styles.row, !first && rowStyles.rowLine];
+  const takesLong = useTakesLong(busy);
+  const iconColor = destructive ? colors.danger : colors.accent;
   const content = (
     <>
-      <PlatformSymbol
-        name={icon}
-        size={20}
-        color={destructive ? colors.danger : colors.accent}
-        contain
-      />
+      {takesLong ? (
+        <View style={styles.ring}>
+          <Ring phase="working" color={iconColor} />
+        </View>
+      ) : (
+        <PlatformSymbol name={icon} size={iconSize} color={iconColor} contain />
+      )}
       <View style={rowStyles.rowBeside}>
         <Text style={[styles.title, destructive && styles.destructive]}>
           {title}
@@ -284,8 +301,10 @@ function EntryRow({
     <Pressable
       accessibilityRole={url ? "link" : "button"}
       accessibilityLabel={label}
-      onPress={press}
-      style={({ pressed }) => [rowStyle, pressed && styles.pressed]}
+      // Not the prop `disabled`: a screen reader or a keyboard would lose its place.
+      accessibilityState={{ busy, disabled: busy }}
+      onPress={busy ? undefined : press}
+      style={({ pressed }) => [rowStyle, pressed && !busy && styles.pressed]}
     >
       {content}
     </Pressable>
@@ -296,6 +315,13 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
     row: { flexWrap: "nowrap", columnGap: 12, minHeight: 48 },
+    // In the icon's place, which it must not change.
+    ring: {
+      width: iconSize,
+      height: iconSize,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     pressed: { opacity: 0.5 },
     title: { fontSize: 15, lineHeight: 20, color: colors.ink },
     destructive: { color: colors.danger },

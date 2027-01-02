@@ -48,7 +48,7 @@ export function StatusList({
               role="button"
               line="none"
               danger
-              disabled={!reachable || request.clearing}
+              disabled={!reachable}
               onPress={() => choose("clear")}
             />
             {!reachable && <NeedsServerHint />}

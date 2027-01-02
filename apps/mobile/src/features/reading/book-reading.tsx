@@ -1,17 +1,26 @@
 import {
+  actionTimes,
+  audiobookOnly,
   clock,
   firstLine,
   isSameDay,
   reachedPercent,
   toIsoDate,
 } from "@hootshelf/core";
-import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  type HostInstance,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import {
+  correctReadingStatus,
   finishBook,
   type RefusalCode,
   reopenBook,
@@ -25,24 +34,35 @@ import {
   type MyReading,
 } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
+import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { coverColor } from "../books/cover-place.ts";
+import { heldBook } from "../books/removal.ts";
 import { Section, sectionTitleStyle } from "../books/section.tsx";
 import { StatusLine } from "../books/status-line.tsx";
-import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
-import { RowButton } from "../shell/form-controls.tsx";
+import { HeldRow } from "../shell/held-row.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { usePickSheet } from "../shell/use-pick-sheet.ts";
-import { refresh, useServerReachable, useSyncState } from "../sync/refresh.ts";
+import { heldDeletions, useHeld } from "../sync/held.ts";
+import { useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BuyLink } from "./buy-link.tsx";
+import {
+  clearingKey,
+  dropClearing,
+  statusKey,
+  useHoldClearing,
+  useIsCleared,
+} from "./clear-status.ts";
+import { EditButton } from "./edit-button.tsx";
+import { PageEdge } from "./page-edge.tsx";
 import { useReadingRefusal } from "./refusal.ts";
 import { StarPicker, Stars } from "./stars.tsx";
 import { statusIcons } from "./status-icons.ts";
@@ -66,18 +86,14 @@ export function ProgressBar({ value }: { value: number }) {
  */
 export function YourReading({
   book,
-  canOpen,
   onLeave,
 }: {
   book: BookDetail;
-  /** The header has a Read or Listen button, which stays the only filled one. */
-  canOpen: boolean;
   onLeave: () => void;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const refusalMessage = useReadingRefusal();
-  const errorMessage = useErrorMessage();
   const reachable = useServerReachable();
   const userId = useSession().user?.id ?? "";
   const data = useLocalData((db) => getMyReading(db, userId, book.id));
@@ -85,34 +101,39 @@ export function YourReading({
   const pick = usePickSheet();
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
   const finish = useFinish({ from: "page", onLeave });
-  const clear = useMutation({
-    mutationFn: () =>
-      callServer((api) =>
-        api.reading.books[":bookId"].$delete({
-          param: { bookId: book.id },
-          query: {},
-        }),
-      ),
-    onSuccess: ({ bookKept }) => {
-      if (!bookKept) onLeave();
-      refresh();
-    },
-  });
-  const clearStatus = useClearStatus(() => clear.mutate());
+  const holdClearing = useHoldClearing(book, onLeave);
   const notFinished = useNotFinished(book, setRefusal);
+  const statusRow = useRef<HostInstance>(null);
+  const current = data?.current ?? null;
+  const isCleared = useIsCleared();
+  const shown = current && !isCleared(current) ? current : null;
+  // The one that was cleared is another one by now, or was set again.
+  const { has } = useHeld();
+  const isOutdated = has(clearingKey(book.id)) && shown !== null;
+  const isBookHeld = has(heldBook(book.id));
+  useEffect(() => {
+    if (isOutdated) dropClearing(book.id);
+  }, [isOutdated, book.id]);
   if (!data) return null;
-  const { current } = data;
 
   const choose = (status: ReadingStatus) => {
-    if (status === current?.status) return;
+    // Not `current`: the sheet may have stayed open while a clearing was sent.
+    const seen = getMyReading(localDb, userId, book.id)?.current ?? null;
+    const wasCleared =
+      seen !== null && heldDeletions.keys().has(statusKey(seen));
+    // The clearing goes, unless it is being sent, which is waited for.
+    if (wasCleared && !dropClearing(book.id)) return;
+    if (status === seen?.status) return;
     if (status === "read") {
-      setRefusal(finish(book, current && { status: current.status }).refused);
+      setRefusal(finish(book, seen && { status: seen.status }).refused);
       return;
     }
-    const date = toIsoDate(new Date());
+    const input = { bookId: book.id, status, date: toIsoDate(new Date()) };
     setRefusal(
       saveChange((db, actor) =>
-        setReadingStatus(db, actor, { bookId: book.id, status, date }),
+        wasCleared
+          ? correctReadingStatus(db, actor, input)
+          : setReadingStatus(db, actor, input),
       ),
     );
   };
@@ -121,50 +142,65 @@ export function YourReading({
     pick({
       kind: "status",
       title: t("book.status"),
-      value: current?.status,
-      clearing: clear.isPending,
+      value: shown?.status,
       onPick: (choice) => {
         if (choice !== "clear" && choice !== "notFinished") choose(choice);
-        else if (!current) return;
-        else if (choice === "clear") clearStatus(current);
-        else notFinished(current);
+        else if (!shown) return;
+        else if (choice === "clear") holdClearing(shown);
+        else notFinished(shown);
       },
     });
 
   return (
     <Section title={t("book.title")}>
       <View style={styles.card}>
-        <StatusRow status={current?.status} onPress={openStatuses} />
+        <StatusRow
+          ref={statusRow}
+          status={shown?.status}
+          disabled={isBookHeld}
+          onPress={openStatuses}
+        />
         {current && (
-          <View style={styles.body}>
-            <StatusBody
-              book={book}
-              current={current}
-              canOpen={canOpen}
-              reachable={reachable}
-            />
-            {data.onWishlist && <BuyLink book={book} />}
-            {waiting.readings.has(current.id) && <WaitingMark />}
-            <History earlier={data.earlier} />
-            {!reachable && <NeedsServerHint />}
-          </View>
+          <HeldRow
+            held={statusKey(current)}
+            label={t("book.cleared")}
+            // What comes back below it has no name of its own.
+            nameRef={statusRow}
+            slimStyle={styles.body}
+          >
+            <View style={styles.body}>
+              <StatusBody
+                book={book}
+                current={current}
+                reachable={reachable}
+                fixed={isBookHeld}
+              />
+              {data.onWishlist && <BuyLink book={book} />}
+              {waiting.readings.has(current.id) && <WaitingMark />}
+              <History earlier={data.earlier} />
+              {!reachable && <NeedsServerHint />}
+            </View>
+          </HeldRow>
         )}
       </View>
-      {current?.status === "read" && (
+      {shown?.status === "read" && (
         <Text style={styles.info}>{t("review.visible")}</Text>
       )}
       <RefusalText message={refusal && refusalMessage(refusal)} />
-      <RefusalText message={clear.error && errorMessage(clear.error)} />
     </Section>
   );
 }
 
 /** "Status" and the current one in words; pressing it lists the statuses. */
 function StatusRow({
+  ref,
   status,
+  disabled,
   onPress,
 }: {
+  ref: RefObject<HostInstance | null>;
   status: ReadingStatus | undefined;
+  disabled: boolean;
   onPress: () => void;
 }) {
   const colors = useColors();
@@ -173,11 +209,17 @@ function StatusRow({
   const name = status ? t(`statuses.${status}`) : t("book.notSet");
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={t("book.status")}
       accessibilityValue={{ text: name }}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.statusRow, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.statusRow,
+        (pressed || disabled) && styles.pressed,
+      ]}
     >
       <Text style={styles.statusLabel}>{t("book.statusRow")}</Text>
       <View style={styles.statusValue}>
@@ -197,56 +239,17 @@ function StatusRow({
   );
 }
 
-/**
- * Clearing the status, after the system's confirmation unless it loses no
- * more than a plain status, as the web asks.
- */
-function useClearStatus(onClear: () => void) {
-  const { t } = useTranslation(["reading", "common"]);
-  const format = useFormat();
-
-  return (current: CurrentReading) => {
-    const ask =
-      current.page !== null ||
-      current.time !== null ||
-      current.startedOn !== null ||
-      current.status === "read" ||
-      current.status === "abandoned";
-    if (!ask) return onClear();
-    const removed = [
-      t("book.clearStatus", { status: t(`statuses.${current.status}`) }),
-      current.startedOn &&
-        t("book.started", { date: format.day(current.startedOn) }),
-      current.page !== null && t("book.clearProgress", { page: current.page }),
-      current.status === "read" &&
-        (current.endedOn
-          ? t("book.finishedOn", { date: format.day(current.endedOn) })
-          : t("book.finishedUndated")),
-      current.status === "abandoned" &&
-        current.endedOn &&
-        t("book.stoppedOn", { date: format.day(current.endedOn) }),
-    ].filter((item) => typeof item === "string");
-    Alert.alert(
-      t("book.clearTitle"),
-      [t("book.clearText"), ...removed.map((item) => `• ${item}`)].join("\n"),
-      [
-        { text: t("common:form.cancel"), style: "cancel" },
-        { text: t("book.clear"), style: "destructive", onPress: onClear },
-      ],
-    );
-  };
-}
-
 function StatusBody({
   book,
   current,
-  canOpen,
   reachable,
+  fixed,
 }: {
   book: BookDetail;
   current: CurrentReading;
-  canOpen: boolean;
   reachable: boolean;
+  /** Nothing can be changed, because the book is about to go. */
+  fixed: boolean;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["reading", "library"]);
@@ -273,28 +276,29 @@ function StatusBody({
     case "reading":
       return (
         <>
-          <PageReached page={current.page} time={current.time} book={book} />
+          {fixed ? (
+            <PageReached page={current.page} time={current.time} book={book} />
+          ) : (
+            // Keyed, as a pane shows one book after the other.
+            <PageEdge
+              key={book.id}
+              book={book}
+              page={current.page}
+              time={current.time}
+              timeOnly={audiobookOnly(book)}
+            />
+          )}
           <StartDate
             bookId={book.id}
             startedOn={current.startedOn}
-            reachable={reachable}
-          />
-          <RowButton
-            primary={!canOpen}
-            label={t("book.updateProgress")}
-            onPress={() =>
-              router.push({
-                pathname: "/progress",
-                params: { bookId: book.id },
-              })
-            }
+            disabled={!reachable || fixed}
           />
         </>
       );
     case "read":
       return (
         <>
-          <Review book={book} current={current} />
+          <Review book={book} current={current} fixed={fixed} />
           <Text style={styles.info}>
             {readFormat &&
               current.format &&
@@ -324,9 +328,11 @@ function StatusBody({
 function Review({
   book,
   current,
+  fixed,
 }: {
   book: BookDetail;
   current: CurrentReading;
+  fixed: boolean;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
@@ -345,9 +351,10 @@ function Review({
   return (
     <View>
       <View style={styles.editLine}>
-        <StarPicker rating={current.rating} onChange={rate} />
+        <StarPicker rating={current.rating} disabled={fixed} onChange={rate} />
         <EditButton
           label={t("review.noteAndDates")}
+          disabled={fixed}
           onPress={() =>
             router.push({
               pathname: "/edit-reading",
@@ -362,38 +369,10 @@ function Review({
   );
 }
 
-function EditButton({
-  label,
-  disabled = false,
-  onPress,
-}: {
-  label: string;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const colors = useColors();
-  const styles = useThemed(themedStyles);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [styles.edit, pressed && styles.pressed]}
-    >
-      <PlatformSymbol
-        name="pencil"
-        size={20}
-        color={disabled ? colors.control : colors.accent}
-      />
-    </Pressable>
-  );
-}
-
 /**
- * Puts a finished book back to Reading: at once, with Undo, unless a rating or
- * a note would go with it, which the system's confirmation asks about.
+ * Puts a finished book back to Reading: at once, with Undo, unless the server
+ * would remove a rating or a note with it, which the system's confirmation
+ * asks about.
  */
 function useNotFinished(
   book: BookDetail,
@@ -401,9 +380,11 @@ function useNotFinished(
 ) {
   const { t } = useTranslation(["reading", "common"]);
   const refusalMessage = useReadingRefusal();
+  const { reopenKeepsReview } = useSyncState();
 
   return (current: CurrentReading) => {
-    const losesReview = current.rating !== null || current.note !== null;
+    const losesReview =
+      !reopenKeepsReview && (current.rating !== null || current.note !== null);
     const reopen = () => {
       const refused = saveChange((db, actor) =>
         reopenBook(db, actor, { bookId: book.id }),
@@ -413,13 +394,17 @@ function useNotFinished(
       if (refused || losesReview) return;
       showSnackbar({
         message: t("book.notFinishedDone"),
+        undoMs: actionTimes.undo,
         action: {
           label: t("finishedToast.undo"),
           onPress: () => {
+            dropClearing(book.id);
             const again = saveChange((db, actor) =>
               finishBook(db, actor, { bookId: book.id, date: current.endedOn }),
             );
-            if (again) showSnackbar({ message: refusalMessage(again) });
+            if (again) {
+              showSnackbar({ message: refusalMessage(again), tone: "error" });
+            }
           },
         },
       });
@@ -435,11 +420,11 @@ function useNotFinished(
 function StartDate({
   bookId,
   startedOn,
-  reachable,
+  disabled,
 }: {
   bookId: string;
   startedOn: string | null;
-  reachable: boolean;
+  disabled: boolean;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
@@ -453,7 +438,7 @@ function StartDate({
       </Text>
       <EditButton
         label={t("book.changeStartDate")}
-        disabled={!reachable}
+        disabled={disabled}
         onPress={() =>
           router.push({ pathname: "/start-date", params: { bookId } })
         }
@@ -633,14 +618,6 @@ const themedStyles = themed((colors) =>
       columnGap: 12,
     },
     dateText: { flexShrink: 1 },
-    edit: {
-      width: 44,
-      height: 44,
-      // The pencil, not its touch area, lines up with the card's edge.
-      marginRight: -12,
-      alignItems: "center",
-      justifyContent: "center",
-    },
     note: { fontSize: 15, lineHeight: 22, color: colors.ink },
     progress: { gap: 8 },
     progressLine: {

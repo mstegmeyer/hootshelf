@@ -30,6 +30,7 @@ import {
   SecondaryButton,
 } from "../shell/form-controls.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { useSelectedOnFocus } from "../shell/selected-on-focus.ts";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { saveChange } from "../sync/save-change.ts";
@@ -43,12 +44,20 @@ import { useFinish } from "./use-finish.ts";
 /**
  * Follows the web's progress dialog: the last page finishes the book too,
  * and the read-through's entries are folded away so that a wrong one can
- * be removed, also offline.
+ * be removed, also offline. Opened with a `page` or a `time`, it has that
+ * filled in instead of the place reached.
  */
 export function ProgressSheet() {
   const styles = useThemed(themedStyles);
   const colors = useColors();
-  const { bookId } = useLocalSearchParams<{ bookId: string }>();
+  const { bookId, page, time } = useLocalSearchParams<{
+    bookId: string;
+    page?: string;
+    time?: string;
+  }>();
+  // The keyboard would push the sentence on why such a place does not count, and
+  // the place itself, out of sight.
+  const filledIn = page !== undefined || time !== undefined;
   const { t } = useTranslation(["reading", "common"]);
   const format = useFormat();
   const refusalMessage = useReadingRefusal();
@@ -72,12 +81,15 @@ export function ProgressSheet() {
   const [lastPage] = useState(current?.page ?? null);
   const [lastTime] = useState(current?.time ?? null);
   const [unit, setUnit] = useState<"page" | "time">(
-    lastTime === null ? "page" : "time",
+    time === undefined && (page !== undefined || lastTime === null)
+      ? "page"
+      : "time",
   );
-  const [newTime, setNewTime] = useState(lastTime);
-  const [newPage, setNewPage] = useState(
-    lastPage === null ? "" : String(lastPage),
+  const [newTime, setNewTime] = useState(
+    time === undefined ? lastTime : Number(time),
   );
+  const [newPage, setNewPage] = useState(page ?? String(lastPage ?? ""));
+  const selectedPage = useSelectedOnFocus(newPage);
   const [totalPages, setTotalPages] = useState("");
   const [date, setDate] = useState(() => toIsoDate(new Date()));
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -216,7 +228,7 @@ export function ProgressSheet() {
             onChange={setNewTime}
             withSeconds
             large
-            autoFocus
+            autoFocus={!filledIn}
           />
           <Text style={styles.of}>
             {t("progress.of", { total: clock(duration) })}
@@ -227,13 +239,13 @@ export function ProgressSheet() {
           <Text style={styles.label}>{t("progress.page")}</Text>
           <View style={styles.pageLine}>
             <TextInput
+              {...selectedPage}
               accessibilityLabel={t("progress.page")}
               value={newPage}
               onChangeText={setNewPage}
               keyboardType="number-pad"
               maxLength={6}
-              selectTextOnFocus
-              autoFocus
+              autoFocus={!filledIn}
               style={styles.pageInput}
             />
             {book.pageCount ? (

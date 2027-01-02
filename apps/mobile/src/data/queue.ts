@@ -845,11 +845,56 @@ export function reopenBook(
   actor: Actor,
   input: { bookId: string },
 ) {
+  reopenAs(db, actor, input.bookId, "reading");
+}
+
+function reopenAs(db: LocalDb, actor: Actor, bookId: string, status: Reopened) {
   enqueue(db, actor, (tx) => {
-    const found = requireBook(tx, input.bookId);
+    const found = requireBook(tx, bookId);
     const current = currentReading(tx, actor.userId, found.id);
     if (current?.status !== "read") throw new LocalRefusal("not_finished");
-    return reopening(tx, actor, found, current.id, "reading");
+    return reopening(tx, actor, found, current.id, status);
+  });
+}
+
+/**
+ * Turns the current read-through into `status`, as if it had never had the
+ * one it has: `setReadingStatus` alone could start a new one beside it. For
+ * whoever clears a status and then picks another.
+ */
+export function correctReadingStatus(
+  db: LocalDb,
+  actor: Actor,
+  input: { bookId: string; status: ActiveStatus; date: string },
+) {
+  const { bookId, status, date } = input;
+  db.transaction((tx) => {
+    const current = currentReading(tx, actor.userId, bookId);
+    const isUndated = current?.startedOn === null;
+    const reopen = (as: Reopened) => reopenAs(tx, actor, bookId, as);
+    const set = (as: ActiveStatus) =>
+      setReadingStatus(tx, actor, { bookId, status: as, date });
+
+    if (current?.status === "read") {
+      reopen(status === "want" ? "want" : "reading");
+      if (status === "abandoned") set("abandoned");
+      if (status === "reading" && isUndated) {
+        // Only what starts reading again gives it a start date.
+        set("abandoned");
+        set("reading");
+      }
+    } else if (current?.status === "abandoned" && status === "want") {
+      if (isUndated) {
+        // Being read in between would give it a start date.
+        finishBook(tx, actor, { bookId, date: null });
+        reopen("want");
+      } else {
+        set("reading");
+        set("want");
+      }
+    } else {
+      set(status);
+    }
   });
 }
 

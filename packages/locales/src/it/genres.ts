@@ -11,12 +11,6 @@ export default {
   name: "Nome",
   save: "Salva",
   delete: "Elimina genere",
-  deleteTitle: "Eliminare {{name}}?",
-  deleteText_zero: "Nessun libro ha questo genere.",
-  deleteText_one: "{{count}} libro ha questo genere. Resterà senza genere.",
-  deleteText_other:
-    "{{count}} libri hanno questo genere. Resteranno senza genere.",
-  deleteSubmit: "Elimina",
   deleted: "{{name}} eliminato",
   exists: "Esiste già un genere con questo nome.",
   books_one: "{{count}} libro",

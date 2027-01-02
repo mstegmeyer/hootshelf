@@ -10,6 +10,8 @@ import { useLocalData } from "../../use-local-data.ts";
 import { Rows, Section } from "../books/section.tsx";
 import { Pill } from "../library/pill.tsx";
 import { useSession } from "../session/session.ts";
+import { useWaitingIds } from "../sync/waiting-mark.tsx";
+import { useIsCleared } from "./clear-status.ts";
 import { ReadRow } from "./read-row.tsx";
 
 const collapsedRows = 6;
@@ -27,7 +29,12 @@ export function FinishedReads() {
   const knownYears =
     useLocalData((db) => statistics(db, userId, thisYear, todayIso))?.years ??
     [];
-  const { items, total } = useLocalData((db) => listFinished(db, userId, year));
+  const isCleared = useIsCleared();
+  const { items: listed, total } = useLocalData((db) =>
+    listFinished(db, userId, year),
+  );
+  const items = listed.filter(({ id }) => !isCleared({ id, status: "read" }));
+  const waiting = useWaitingIds().readings;
   const years = [...new Set([thisYear, year, ...knownYears])]
     .filter((y) => y !== "undated")
     .sort((a, b) => Number(b) - Number(a));
@@ -62,7 +69,7 @@ export function FinishedReads() {
           onPress={() => choose("undated")}
         />
       </ScrollView>
-      {total === 0 ? (
+      {items.length === 0 ? (
         <Text style={styles.empty}>
           {year === "undated"
             ? t("finished.emptyUndated")
@@ -77,6 +84,7 @@ export function FinishedReads() {
                   key={item.id}
                   item={item}
                   first={index === 0}
+                  waiting={waiting.has(item.id)}
                   meta={[
                     item.endedOn
                       ? format.day(item.endedOn)

@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -24,6 +23,7 @@ import { readableColumn, readableWidth } from "../shell/layout.ts";
 import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { useBookErrorMessage } from "./add-book-flow.ts";
@@ -134,11 +134,13 @@ export function ChooseCoverSheet() {
     // navigation bar.
     onError: (error) => {
       const code = errorCode(error);
-      Alert.alert(
-        code === "metadata_unavailable" || code === "validation_failed"
-          ? t("covers.failed")
-          : bookErrorMessage(error),
-      );
+      showSnackbar({
+        message:
+          code === "metadata_unavailable" || code === "validation_failed"
+            ? t("covers.failed")
+            : bookErrorMessage(error),
+        tone: "error",
+      });
     },
   });
 

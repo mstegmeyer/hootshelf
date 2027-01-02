@@ -26,18 +26,8 @@ import {
 } from "../../data/connect-link.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { DemoAccounts } from "../demo/demo-accounts.tsx";
-import {
-  hasUnsent,
-  unsent,
-  useConfirmSignOut,
-} from "../session/confirm-sign-out.ts";
-import {
-  endServerSession,
-  getSession,
-  replacesCopy,
-  signedIn,
-  useSession,
-} from "../session/session.ts";
+import { useConfirmSignOut } from "../session/confirm-sign-out.ts";
+import { getSession, useSession } from "../session/session.ts";
 import { AlertText } from "../shell/announce.tsx";
 import {
   Field,
@@ -55,6 +45,7 @@ import {
   type SignInResult,
   signIn,
 } from "./server.ts";
+import { startSession } from "./start-session.ts";
 
 type Check = { input: string; result: ServerCheck | "checking" };
 type Found = Extract<ServerCheck, { found: true }>;
@@ -264,32 +255,19 @@ function useStartSession() {
   const start = async (server: Found, request: () => Promise<SignInResult>) => {
     setBusy(true);
     setError(undefined);
-    const result = await request();
-    setBusy(false);
-    if (result.ok) {
-      // Changes of the person before that never reached the server would go
-      // with their copy of the library, so they are only dropped on request.
-      const previous = getSession().user;
-      const lost = unsent();
-      if (
-        previous !== null &&
-        hasUnsent(lost) &&
-        replacesCopy(server.origin, result.user) &&
-        !(await confirmSignOut(previous.name, lost))
-      ) {
-        endServerSession(server.origin, result.token);
-        return;
-      }
-      signedIn(server.origin, result.token, result.user);
-    } else {
-      setError(
-        {
-          invalid: t("auth:login.invalid"),
-          network: t("common:errors.network"),
-          failed: t("common:errors.generic"),
-        }[result.error],
-      );
-    }
+    const failure = await startSession(
+      server.origin,
+      request,
+      confirmSignOut,
+    ).finally(() => setBusy(false));
+    if (failure === null) return;
+    setError(
+      {
+        invalid: t("auth:login.invalid"),
+        network: t("common:errors.network"),
+        failed: t("common:errors.generic"),
+      }[failure],
+    );
   };
   return { busy, error, start };
 }

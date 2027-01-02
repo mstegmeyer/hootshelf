@@ -71,7 +71,7 @@ export function useListenButton(
 }
 
 /** The files the header opens: the audiobook, and one e-book that opens here. */
-export function useOpenableFiles(book: BookDetail) {
+function useOpenableFiles(book: BookDetail) {
   const ebookId = useLocalData((db) => ebookToOpen(db, book.id));
   return {
     audio: book.files.find((file) => file.format === "audio"),

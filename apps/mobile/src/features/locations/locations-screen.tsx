@@ -21,6 +21,7 @@ import { showActionMenu } from "../shell/action-menu";
 import { readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
 import { PageScroll } from "../shell/page-scroll.tsx";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { Toolbar } from "../shell/toolbar";
 import {
@@ -182,7 +183,7 @@ function useLocationMenu(locations: LocationNode[], checks: OpenChecks) {
         router.push({ pathname: "/delete-location", params: { id: node.id } });
         return;
       }
-      Alert.alert(t("delete"), locationError(error as Error));
+      showSnackbar({ message: locationError(error as Error), tone: "error" });
       return;
     }
     await refresh();

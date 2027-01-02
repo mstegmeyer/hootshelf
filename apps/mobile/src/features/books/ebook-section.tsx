@@ -25,6 +25,7 @@ import {
 import { showActionMenu } from "../shell/action-menu";
 import { openBook } from "../shell/chosen-book.ts";
 import { MoreButton } from "../shell/more-button.tsx";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { refresh } from "../sync/refresh.ts";
 import {
   discard,
@@ -137,7 +138,6 @@ export function EbookRow({
   file,
   upload,
   showRead,
-  first,
   reachable,
   onLeave,
 }: {
@@ -145,7 +145,6 @@ export function EbookRow({
   file: BookFile;
   upload: EbookUpload;
   showRead: boolean;
-  first: boolean;
   reachable: boolean;
   onLeave: () => void;
 }) {
@@ -159,13 +158,13 @@ export function EbookRow({
   ]);
   const format = useFormat();
   const errorMessage = useErrorMessage();
-  const showError = (error: Error) => Alert.alert(errorMessage(error));
   const fileDownload = useFileDownload(file.id, reachable);
   const { downloaded, progress } = fileDownload;
   const read = useReadButton(book.id, file);
   const share = useMutation({
     mutationFn: () => shareFile(file.id),
-    onError: showError,
+    onError: (error) =>
+      showSnackbar({ message: errorMessage(error), tone: "error" }),
   });
   const remove = useRemoveFile(book.title, file.id, onLeave);
   const download = () =>
@@ -238,7 +237,6 @@ export function EbookRow({
 
   return (
     <FileLine
-      first={first}
       icon={<FileStatusIcon kind="ebook" download={fileDownload} />}
       title={t("ebook.name", { format: file.format.toUpperCase() })}
       details={

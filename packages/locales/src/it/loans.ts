@@ -117,11 +117,6 @@ export default {
     title: "Promemoria per {{name}}",
     label: "Testo da inviare",
   },
-  delete: {
-    title: "Eliminare questo prestito?",
-    text: "Il prestito scomparirà anche dalla cronologia. Usa questa opzione per un prestito inserito per errore.",
-    submit: "Elimina prestito",
-  },
   deleted: "Prestito di “{{title}}” eliminato",
   loanOf: "Prestito di “{{title}}”",
   loanGone: "Questo prestito non esiste più.",

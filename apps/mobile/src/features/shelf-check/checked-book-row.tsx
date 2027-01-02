@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Pressable,
@@ -16,6 +17,7 @@ import { largeTextScale } from "../shell/layout.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { WaitingMark } from "../sync/waiting-mark.tsx";
 import { BlankCover } from "./blank-cover.tsx";
+import { ClearPlaceButton } from "./clear-place-button.tsx";
 import { RowPlace, usePlaceName } from "./row-place.tsx";
 
 const coverWidth = 36;
@@ -26,7 +28,8 @@ export function CheckedBookRow({
   line: { group, row, isHere, first, last },
   waiting,
   onToggle,
-  onClearPlace,
+  clearPlace,
+  putBack,
   onMoveHere,
   onAdd,
   onUndo,
@@ -36,7 +39,9 @@ export function CheckedBookRow({
   /** A move of it has not reached the server yet. */
   waiting: boolean;
   onToggle: () => void;
-  onClearPlace: () => void;
+  /** For its copy, "Not here" and the way back. */
+  clearPlace: () => void;
+  putBack: () => void;
   onMoveHere: (title: string) => void;
   onAdd: (title: string) => void;
   /** Absent where "Undo all" takes the row's move back. */
@@ -52,6 +57,15 @@ export function CheckedBookRow({
   const settled = row.settled && !isHere;
   const inPlace = group === "missing" || group === "here";
   const canTick = inPlace && !settled;
+  /** "Not here" still says how it went, or offers its "Undo". */
+  const [isClearing, setIsClearing] = useState(false);
+  const canClear = canTick && !isHere && copy !== null;
+  // Its button is too wide to stand beside the title. A book that was ticked
+  // keeps the room, so that the rows below stay under the thumb.
+  const hasButtonBelow =
+    !large &&
+    copy !== null &&
+    (group === "missing" || (group === "here" && !isHere));
 
   const settledText =
     group === "unknown"
@@ -84,7 +98,13 @@ export function CheckedBookRow({
           <BlankCover width={coverWidth} />
         )}
       </View>
-      <View style={[styles.text, large && styles.textLarge]}>
+      <View
+        style={[
+          styles.text,
+          large && styles.textLarge,
+          hasButtonBelow && styles.textOverButton,
+        ]}
+      >
         <Text
           style={styles.title}
           numberOfLines={book ? undefined : 1}
@@ -105,6 +125,38 @@ export function CheckedBookRow({
       </View>
     </>
   );
+  const button =
+    canClear || isClearing ? (
+      <ClearPlaceButton
+        title={title}
+        clear={clearPlace}
+        undo={putBack}
+        onCleared={() => setIsClearing(true)}
+        onOver={() => setIsClearing(false)}
+      />
+    ) : settled ? (
+      onUndo && (
+        <TextButton
+          label={t("undo")}
+          accessibilityLabel={`${t("undo")}, ${title}`}
+          onPress={onUndo}
+        />
+      )
+    ) : group === "elsewhere" ? (
+      <RowButton
+        label={t("moveHere")}
+        accessibilityLabel={t("moveHereNamed", { title })}
+        onPress={() => onMoveHere(title)}
+      />
+    ) : (
+      group === "unknown" && (
+        <RowButton
+          label={t("books:add.submit")}
+          accessibilityLabel={`${t("books:add.submit")}, ${title}`}
+          onPress={() => onAdd(title)}
+        />
+      )
+    );
   const mainStyle = [styles.main, large && styles.mainLarge];
 
   return (
@@ -129,36 +181,13 @@ export function CheckedBookRow({
       ) : (
         <View style={mainStyle}>{content}</View>
       )}
-      {settled ? (
-        onUndo && (
-          <TextButton
-            label={t("undo")}
-            accessibilityLabel={`${t("undo")}, ${title}`}
-            onPress={onUndo}
-          />
-        )
-      ) : group === "elsewhere" ? (
-        <RowButton
-          label={t("moveHere")}
-          accessibilityLabel={t("moveHereNamed", { title })}
-          onPress={() => onMoveHere(title)}
-        />
-      ) : group === "unknown" ? (
-        <RowButton
-          label={t("books:add.submit")}
-          accessibilityLabel={`${t("books:add.submit")}, ${title}`}
-          onPress={() => onAdd(title)}
-        />
-      ) : (
-        inPlace &&
-        !isHere &&
-        copy && (
-          <RowButton
-            label={t("clearPlace")}
-            accessibilityLabel={`${t("clearPlace")}, ${title}`}
-            onPress={onClearPlace}
-          />
-        )
+      {button && (
+        <View
+          pointerEvents="box-none"
+          style={hasButtonBelow && styles.buttonBelow}
+        >
+          {button}
+        </View>
       )}
     </View>
   );
@@ -213,6 +242,15 @@ const themedStyles = themed((colors) =>
     // Keeps the cover where it was before the book was moved.
     noCircle: { width: 26 },
     text: { flex: 1, gap: 2 },
+    textOverButton: { paddingBottom: 48 },
+    // Under the title, past the circle and the cover.
+    buttonBelow: {
+      position: "absolute",
+      left: 100,
+      right: 14,
+      bottom: 8,
+      alignItems: "flex-start",
+    },
     // In a column, `flex` would share out the height instead of the width.
     textLarge: { flex: 0 },
     title: {

@@ -29,7 +29,7 @@ import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
 import { usePickSheet } from "../shell/use-pick-sheet.ts";
 import { useServerReachable } from "../sync/refresh.ts";
-import { saveChange } from "../sync/save-change.ts";
+import { queueChange, saveChange } from "../sync/save-change.ts";
 import { useWaitingIds } from "../sync/waiting-mark.tsx";
 import { BarButton } from "./bar-button.tsx";
 import { CheckedBookRow } from "./checked-book-row.tsx";
@@ -151,7 +151,7 @@ function CheckList({
     onSheet();
     pick({ kind: "shelf", title, subtitle, places: scope, onPick: onPlace });
   };
-  const move = (copyIds: string[], locationId: string | null) =>
+  const move = (copyIds: string[], locationId: string) =>
     saveChange((db, actor) =>
       moveFromCheck(db, actor, id, copyIds, locationId),
     );
@@ -238,7 +238,16 @@ function CheckList({
             line={line}
             waiting={copy !== null && waiting.has(copy.id)}
             onToggle={() => toggleRow(localDb, id, row)}
-            onClearPlace={() => copy && move([copy.id], null)}
+            clearPlace={() =>
+              copy &&
+              queueChange((db, actor) =>
+                moveFromCheck(db, actor, id, [copy.id], null),
+              )
+            }
+            putBack={() =>
+              copy &&
+              queueChange((db, actor) => undoMoves(db, actor, id, [copy.id]))
+            }
             onMoveHere={(title) =>
               copy &&
               askWhere(t("where"), title, (locationId) =>

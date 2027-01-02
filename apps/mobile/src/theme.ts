@@ -17,6 +17,8 @@ export type Colors = {
   accentTintLight: string;
   lent: string;
   lentTint: string;
+  /** The grip of a bar that can be dragged. */
+  amber: string;
   danger: string;
   /** Text and marks on an accent or danger fill. */
   onAccent: string;
@@ -59,6 +61,7 @@ export const lightColors: Colors = {
   accentTintLight: "#e1eee7",
   lent: "#8a4b08",
   lentTint: "#fbebd3",
+  amber: "#f4a93b",
   danger: "#9b2c2c",
   onAccent: "#ffffff",
   onInk: "#ffffff",

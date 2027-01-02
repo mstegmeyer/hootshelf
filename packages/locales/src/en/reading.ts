@@ -17,6 +17,10 @@ const reading = {
   showAll: "Show all",
   showLess: "Show less",
   loadMore: "Load more",
+  movedToast: {
+    page: "“{{title}}” is at page {{page}}",
+    time: "“{{title}}” is at {{time}}",
+  },
   finishedToast: {
     marked: "Marked “{{title}}” as read",
     markedOnly: "Marked “{{title}}” as read. {{reason}}",
@@ -55,10 +59,6 @@ const reading = {
     cleared: "Status cleared",
     statusOf: "Your status for “{{title}}”",
     more: "More about your reading status",
-    clearTitle: "Clear your reading status?",
-    clearText: "This removes:",
-    clearStatus: "Your status “{{status}}”",
-    clearProgress: "Your progress, up to page {{page}}",
     wantSince: "On your list since {{date}}",
     updateProgress: "Update progress",
     finished: "Finished",

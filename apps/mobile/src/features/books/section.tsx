@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import type { ReactNode, Ref } from "react";
+import { type HostInstance, StyleSheet, Text, View } from "react-native";
 import { themed, useThemed } from "../../use-colors.ts";
 
 export const sectionTitleStyle = themed(
@@ -46,19 +46,33 @@ export function Rows({ children }: { children: ReactNode }) {
 }
 
 /**
- * A file in `Rows`: its icon, what it is, and its buttons on the same line
+ * `Rows` of things that can be deleted, each with the line above it: the card
+ * hides the topmost one, whichever row that belongs to. Drawn by all rows but
+ * the first, a line would stay at the top once that one has closed.
+ */
+export function DeletableRows({ children }: { children: ReactNode }) {
+  const styles = useThemed(themedStyles);
+  return (
+    <View style={[styles.rows, styles.clipped]}>
+      <View style={styles.underBorder}>{children}</View>
+    </View>
+  );
+}
+
+/**
+ * A file in `DeletableRows`: its icon, what it is, and its buttons on the same line
  * where they fit.
  */
 export function FileLine({
   icon,
   title,
-  first,
+  titleRef,
   details,
   children,
 }: {
   icon: ReactNode;
   title: string;
-  first: boolean;
+  titleRef?: Ref<HostInstance>;
   /** Lines under the title. */
   details?: ReactNode;
   /** The file's buttons. */
@@ -67,10 +81,12 @@ export function FileLine({
   const rowStyles = useThemed(rowStylesThemed);
   const styles = useThemed(themedStyles);
   return (
-    <View style={[rowStyles.row, styles.file, !first && rowStyles.rowLine]}>
+    <View style={[rowStyles.row, styles.file, rowStyles.rowLine]}>
       <View style={styles.fileIcon}>{icon}</View>
       <View style={styles.fileText}>
-        <Text style={rowStyles.rowTitle}>{title}</Text>
+        <Text ref={titleRef} style={rowStyles.rowTitle}>
+          {title}
+        </Text>
         {details}
       </View>
       <View style={styles.fileButtons}>{children}</View>
@@ -131,6 +147,7 @@ const themedStyles = themed((colors) =>
     fileIcon: { width: 28, alignItems: "center" },
     fileText: { flexGrow: 1, flexBasis: 90, gap: 2 },
     fileButtons: {
+      flexShrink: 1,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
@@ -150,6 +167,8 @@ const themedStyles = themed((colors) =>
       borderRadius: 12,
       backgroundColor: colors.surface,
     },
+    clipped: { overflow: "hidden" },
+    underBorder: { marginTop: -1 },
     none: {
       paddingHorizontal: 16,
       paddingVertical: 24,

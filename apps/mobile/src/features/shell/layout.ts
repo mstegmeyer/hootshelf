@@ -65,6 +65,12 @@ const phoneCoverWidth = 112;
 export const largeTextScale = 1.2;
 
 /**
+ * Up to this font scale are the ordinary text sizes (1.353 on iOS, 1.3 on
+ * Android), beyond it those from the accessibility settings.
+ */
+export const ordinaryTextScale = 1.4;
+
+/**
  * Three covers in a row on a phone, more where covers of that size fit. At
  * large text covers are asked for half again the width, so a phone gets two
  * and the titles under them keep their words whole.

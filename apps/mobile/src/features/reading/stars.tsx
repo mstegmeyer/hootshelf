@@ -28,9 +28,11 @@ export function Stars({
 /** Five stars to tap; tapping the chosen one again clears the rating. */
 export function StarPicker({
   rating,
+  disabled = false,
   onChange,
 }: {
   rating: number | null;
+  disabled?: boolean;
   onChange: (rating: number | null) => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -39,7 +41,7 @@ export function StarPicker({
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={t("review.rating")}
-      style={styles.picker}
+      style={[styles.picker, disabled && styles.disabled]}
     >
       {ratings.map((n) => {
         const chosen = n === rating;
@@ -48,7 +50,8 @@ export function StarPicker({
             key={n}
             accessibilityRole="radio"
             accessibilityLabel={t("review.stars", { rating: n })}
-            accessibilityState={{ checked: chosen }}
+            accessibilityState={{ checked: chosen, disabled }}
+            disabled={disabled}
             hitSlop={4}
             onPress={() => onChange(chosen ? null : n)}
           >
@@ -66,6 +69,7 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     stars: { color: colors.accent },
     picker: { flexDirection: "row", gap: 6 },
+    disabled: { opacity: 0.5 },
     pick: { fontSize: 30, lineHeight: 36, color: colors.accent },
   }),
 );

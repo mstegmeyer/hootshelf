@@ -1,13 +1,38 @@
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
-import { waitingIds } from "../../data/queue-list.ts";
+import { queuedNext, waitingIds } from "../../data/queue-list.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 
-/** The read-throughs, progress entries and loans whose changes wait to be sent. */
-export const useWaitingIds = () => useLocalData(waitingIds);
+/** Most changes are sent within this time, and a mark would only flash up. */
+const markedAfter = 2000;
+
+/** The moment up to which a change that still waits is marked, as it moves on. */
+export function useMarkedUntil() {
+  const [until, setUntil] = useState(() => Date.now() - markedAfter);
+  const next = useLocalData((db) => queuedNext(db, until, Date.now()));
+  useEffect(() => {
+    if (next === null) return;
+    const timer = setTimeout(
+      () => setUntil(Math.max(next, Date.now() - markedAfter)),
+      next + markedAfter - Date.now(),
+    );
+    return () => clearTimeout(timer);
+  }, [next]);
+  return until;
+}
+
+/**
+ * The read-throughs, progress entries, loans and copies with changes that have
+ * been waiting to be sent for a while. For a whole list, not for each row.
+ */
+export function useWaitingIds() {
+  const until = useMarkedUntil();
+  return useLocalData((db) => waitingIds(db, until, Date.now()));
+}
 
 /**
  * Says that a change shown here has not reached the server yet. `iconOnly`

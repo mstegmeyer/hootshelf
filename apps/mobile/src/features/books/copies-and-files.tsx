@@ -11,7 +11,8 @@ import { useServerReachable } from "../sync/refresh.ts";
 import { AudiobookRow } from "./audiobook-section.tsx";
 import { CopyRow } from "./copies-section.tsx";
 import { EbookRow, type EbookUpload } from "./ebook-section.tsx";
-import { Rows, Section } from "./section.tsx";
+import { useIsLeaving } from "./hold-removal.ts";
+import { DeletableRows, Section } from "./section.tsx";
 
 /**
  * The book's copies and files in one list, with "Add" for more of them. The
@@ -30,6 +31,8 @@ export function CopiesAndFiles({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["books", "common", "sync"]);
   const reachable = useServerReachable();
+  // Dimmed instead of gone, so that the rows below keep their places.
+  const isLeaving = useIsLeaving(book);
   useAnnounce(upload.pending && t("ebook.uploading"));
   const audio = book.files.filter((file) => file.format === "audio");
   const ebooks = book.files.filter((file) => file.format !== "audio");
@@ -61,8 +64,13 @@ export function CopiesAndFiles({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("contents.add")}
+          accessibilityState={{ disabled: isLeaving }}
+          disabled={isLeaving}
           onPress={openAddMenu}
-          style={({ pressed }) => [styles.add, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.add,
+            (pressed || isLeaving) && styles.pressed,
+          ]}
         >
           <Text style={styles.addLabel}>{t("contents.add")}</Text>
           <Chevron direction="down" />
@@ -71,41 +79,38 @@ export function CopiesAndFiles({
     >
       {upload.error}
       {book.copies.length + book.files.length > 0 && (
-        <Rows>
-          {book.copies.map((copy, index) => (
+        <DeletableRows>
+          {book.copies.map((copy) => (
             <CopyRow
               key={copy.id}
               book={book}
               copy={copy}
-              first={index === 0}
               reachable={reachable}
               onLeave={onLeave}
             />
           ))}
-          {ebooks.map((file, index) => (
+          {ebooks.map((file) => (
             <EbookRow
               key={file.id}
               book={book}
               file={file}
               upload={upload}
               showRead={ebooks.length > 1}
-              first={book.copies.length + index === 0}
               reachable={reachable}
               onLeave={onLeave}
             />
           ))}
-          {audio.map((file, index) => (
+          {audio.map((file) => (
             <AudiobookRow
               key={file.id}
               book={book}
               file={file}
               showListen={audio.length > 1}
-              first={book.copies.length + ebooks.length + index === 0}
               reachable={reachable}
               onLeave={onLeave}
             />
           ))}
-        </Rows>
+        </DeletableRows>
       )}
       {upload.pending && (
         <Text style={styles.uploading}>{t("ebook.uploading")}</Text>

@@ -1,4 +1,4 @@
-import { toIsoDate } from "@hootshelf/core";
+import { actionTimes, toIsoDate } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,7 +11,10 @@ import { showSnackbar } from "../shell/snackbar.tsx";
 import { saveChange } from "../sync/save-change.ts";
 import { useLoanRefusal } from "./refusal.ts";
 
-/** "Mark returned" for a lent or borrowed book, as the web's return dialog. */
+/**
+ * "Returned on another day…" of a lent or borrowed book, as the web's return
+ * dialog. For today, `ReturnButton` needs one press.
+ */
 export function ReturnSheet() {
   const { loanId } = useLocalSearchParams<{ loanId: string }>();
   const { t } = useTranslation("loans");
@@ -36,6 +39,7 @@ export function ReturnSheet() {
     showSnackbar({
       message: t("return.done"),
       action: { label: t("return.undo"), onPress: undo },
+      undoMs: actionTimes.undo,
     });
   };
 
@@ -43,7 +47,9 @@ export function ReturnSheet() {
     const refused = saveChange((db, actor) =>
       reopenLoan(db, actor, { loanId }),
     );
-    if (refused) showSnackbar({ message: refusalMessage(refused) });
+    if (refused) {
+      showSnackbar({ message: refusalMessage(refused), tone: "error" });
+    }
   };
 
   return (

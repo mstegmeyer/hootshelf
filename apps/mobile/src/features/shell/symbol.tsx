@@ -52,6 +52,7 @@ const androidSymbols = {
   "wifi.slash": "wifi_off",
   "clock.arrow.circlepath": "schedule",
   "exclamationmark.triangle": "warning",
+  "exclamationmark.circle": "error",
   "exclamationmark.arrow.triangle.2.circlepath": "sync_problem",
   "arrow.down.circle": "arrow_circle_down",
   "person.2": "group",

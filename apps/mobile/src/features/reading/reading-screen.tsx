@@ -22,6 +22,7 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
+import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { TwoPane } from "../shell/two-pane.tsx";
@@ -81,11 +82,13 @@ function ReadingLists() {
   const [segment, setSegment] = useState<Segment>("reading");
   const { refreshing, onRefresh } = usePullToRefresh();
   const miniInset = useMiniPlayerInset();
+  const aboveKeyboard = useAboveKeyboard();
 
   return (
     <>
       <Stack.Screen options={{ title: t("common:nav.reading") }} />
       <ScrollView
+        {...aboveKeyboard}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
         refreshControl={

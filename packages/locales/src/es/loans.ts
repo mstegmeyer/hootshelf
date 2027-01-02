@@ -117,11 +117,6 @@ export default {
     title: "Recordatorio para {{name}}",
     label: "Texto para enviar",
   },
-  delete: {
-    title: "¿Eliminar este préstamo?",
-    text: "El préstamo desaparece también del historial. Úsalo si lo registraste por error.",
-    submit: "Eliminar préstamo",
-  },
   deleted: "Préstamo de “{{title}}” eliminado",
   loanOf: "Préstamo de “{{title}}”",
   loanGone: "Este préstamo ya no existe.",

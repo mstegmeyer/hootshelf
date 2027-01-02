@@ -51,6 +51,8 @@ export function setPaneShown(shown: boolean) {
   paneShown = shown;
 }
 
+export const isPaneShown = () => paneShown;
+
 /** Chooses the book in the pane where there is one, else pushes its page. */
 export function openBook(from: string, id: string) {
   if (paneShown && !from.startsWith("/statistics")) {

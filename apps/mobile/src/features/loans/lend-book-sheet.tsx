@@ -8,12 +8,14 @@ import { localDb } from "../../local-db.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
+import { heldBook } from "../books/removal.ts";
 import { NoneBox } from "../books/section.tsx";
 import { useSession } from "../session/session.ts";
 import { Field, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { PageScroll } from "../shell/page-scroll.tsx";
 import { Toolbar } from "../shell/toolbar";
+import { useHeld } from "../sync/held.ts";
 import { HouseholdNote } from "./household-note.tsx";
 
 const resultLimit = 8;
@@ -72,6 +74,7 @@ function BookSearch({ onChoose }: { onChoose: (bookId: string) => void }) {
   const userId = useSession().user?.id ?? "";
   const [q, setQ] = useState("");
   const query = q.trim();
+  const { has } = useHeld();
   const items = useLocalData((db) =>
     query === ""
       ? []
@@ -79,8 +82,10 @@ function BookSearch({ onChoose }: { onChoose: (bookId: string) => void }) {
           q: query,
           availability: "shelf",
           sort: "title",
-        }).items.slice(0, resultLimit),
-  );
+        }).items,
+  )
+    .filter(({ id }) => !has(heldBook(id)))
+    .slice(0, resultLimit);
 
   return (
     <View style={styles.search}>

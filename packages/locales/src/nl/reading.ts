@@ -19,6 +19,10 @@ export default {
   showAll: "Alles tonen",
   showLess: "Minder tonen",
   loadMore: "Meer laden",
+  movedToast: {
+    page: "“{{title}}” staat op pagina {{page}}",
+    time: "“{{title}}” staat op {{time}}",
+  },
   finishedToast: {
     marked: "“{{title}}” gemarkeerd als gelezen",
     markedOnly: "“{{title}}” gemarkeerd als gelezen. {{reason}}",
@@ -58,10 +62,6 @@ export default {
     cleared: "Status gewist",
     statusOf: "Je status van “{{title}}”",
     more: "Meer over je leesstatus",
-    clearTitle: "Je leesstatus wissen?",
-    clearText: "Dit wordt verwijderd:",
-    clearStatus: "Je status “{{status}}”",
-    clearProgress: "Je voortgang, tot pagina {{page}}",
     wantSince: "Op je lijst sinds {{date}}",
     updateProgress: "Bijwerken",
     finished: "Uitgelezen",

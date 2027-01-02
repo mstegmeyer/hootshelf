@@ -1,12 +1,12 @@
 import { getNetworkStateAsync } from "expo-network";
 import { router } from "expo-router";
 import { t } from "i18next";
-import { Alert } from "react-native";
 import type { DownloadTarget } from "../../data/downloads.ts";
 import { stillPlayable } from "../../data/open-player.ts";
 import { needsConnection } from "../../data/track-source.ts";
 import { isInPlayedAudio } from "../../data/transcripts.ts";
 import { localDb } from "../../local-db.ts";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { refresh } from "../sync/refresh.ts";
 import {
   getPlayerSession,
@@ -30,7 +30,10 @@ export async function canPlayNow(fileId: string) {
     () => ({ isConnected: undefined }) as const,
   );
   if (!needsConnection(localDb, fileId, isConnected !== false)) return true;
-  Alert.alert(t("errors.network", { ns: "common" }));
+  showSnackbar({
+    message: t("errors.network", { ns: "common" }),
+    tone: "error",
+  });
   return false;
 }
 
@@ -49,14 +52,17 @@ export async function playFrom(
     await refresh();
   }
   if (!stillPlayable(localDb, file)) {
-    Alert.alert(t("errors.generic", { ns: "common" }));
+    showSnackbar({
+      message: t("errors.generic", { ns: "common" }),
+      tone: "error",
+    });
     return false;
   }
   if (!isInPlayedAudio(localDb, file)) {
-    Alert.alert(
-      t("outdatedTitle", { ns: "transcripts" }),
-      t("outdatedText", { ns: "transcripts" }),
-    );
+    showSnackbar({
+      message: t("outdated", { ns: "transcripts" }),
+      tone: "error",
+    });
     return false;
   }
   if (!(await canPlayNow(file.fileId))) return false;
@@ -64,7 +70,10 @@ export async function playFrom(
     await openPlayer(file);
   } catch {
     // The system refused the audio engine, for example during a call.
-    Alert.alert(t("errors.generic", { ns: "common" }));
+    showSnackbar({
+      message: t("errors.generic", { ns: "common" }),
+      tone: "error",
+    });
     return false;
   }
   if (getPlayerSession()?.fileId !== file.fileId) return false;
@@ -82,7 +91,10 @@ export function useOpenAudiobook() {
       await openPlayer(file);
     } catch {
       // The system refused the audio engine, for example during a call.
-      Alert.alert(t("errors.generic", { ns: "common" }));
+      showSnackbar({
+        message: t("errors.generic", { ns: "common" }),
+        tone: "error",
+      });
       return;
     }
     if (playerIsOpen()) router.push("/player");

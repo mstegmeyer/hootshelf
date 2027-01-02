@@ -9,12 +9,6 @@ const genres = {
   name: "Name",
   save: "Save",
   delete: "Delete genre",
-  deleteTitle: "Delete {{name}}?",
-  deleteText_zero: "No book has this genre.",
-  deleteText_one: "{{count}} book has this genre. It will then have none.",
-  deleteText_other:
-    "{{count}} books have this genre. They will then have none.",
-  deleteSubmit: "Delete",
   deleted: "{{name}} deleted",
   exists: "There is already a genre with this name.",
   books_one: "{{count}} book",

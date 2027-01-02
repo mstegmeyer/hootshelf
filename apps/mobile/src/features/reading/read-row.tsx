@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ReadingItem } from "../../data/reading.ts";
 import { themed, useThemed } from "../../use-colors.ts";
-import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
+import { WaitingMark } from "../sync/waiting-mark.tsx";
 import { openBook } from "./open-book.ts";
 
 /**
@@ -13,15 +13,17 @@ export function ReadRow({
   item,
   meta,
   first,
+  waiting,
   action,
 }: {
   item: ReadingItem;
   meta: string;
   first: boolean;
+  /** Whether it has changes that wait to be sent. */
+  waiting: boolean;
   action?: ReactNode;
 }) {
   const styles = useThemed(themedStyles);
-  const waiting = useWaitingIds().readings.has(item.id);
   return (
     <View style={[styles.row, !first && styles.line]}>
       <Pressable

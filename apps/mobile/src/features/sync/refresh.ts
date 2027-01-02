@@ -102,14 +102,26 @@ export function useRefreshing() {
 const positionsWaitMs = 10_000;
 
 /**
- * Sends the changes that are waiting and brings the phone's copy up to date.
- * Everything that starts a sync calls this. A call while a run is in progress
- * waits for one further run that starts when that run ends, so that a change
- * made just before the call is sent; calls during the same run share it.
+ * Sends the changes that are waiting and brings the phone's copy up to date;
+ * resolves to whether it is. Everything that starts a sync calls this. A call
+ * while a run is in progress waits for one further run that starts when that
+ * run ends, so that a change made just before the call is sent; calls during
+ * the same run share it.
  */
 export function refresh(options: { waitForPositions?: boolean } = {}) {
   runningChanged(1);
   return run(options).finally(() => runningChanged(-1));
+}
+
+const waitingForCopy = new Set<() => void>();
+
+/**
+ * Refreshes and resolves once the phone's copy is up to date. While the server
+ * is out of reach, a later refresh brings that about.
+ */
+export async function refreshCopy() {
+  if (await refresh()) return;
+  await new Promise<void>((resolve) => waitingForCopy.add(resolve));
 }
 
 function tellBooksStay(titles: (string | undefined)[]) {
@@ -127,9 +139,9 @@ async function run({
 }: {
   /** Wait a little for the reading positions too; a save does not. */
   waitForPositions?: boolean;
-} = {}): Promise<void> {
+} = {}): Promise<boolean> {
   const { server, token, user } = getSession();
-  if (server === null || token === null || user === null) return;
+  if (server === null || token === null || user === null) return false;
   const result = await sync(localDb, {
     baseUrl: server,
     token,
@@ -146,8 +158,13 @@ async function run({
   ) {
     sessionExpired();
   }
+  const pulled = result.status === "synced" || result.status === "held";
+  if (pulled) {
+    for (const resolve of waitingForCopy) resolve();
+    waitingForCopy.clear();
+  }
   if (
-    (result.status === "synced" || result.status === "held") &&
+    pulled &&
     getSession().server === server &&
     getSession().token === token
   ) {
@@ -172,7 +189,7 @@ async function run({
         }
       })
       .catch(() => {});
-    if (!waitForPositions) return;
+    if (!waitForPositions) return true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([
       positions,
@@ -182,6 +199,7 @@ async function run({
     ]);
     clearTimeout(timer);
   }
+  return pulled;
 }
 
 /** A screen's pull to refresh: whether it runs, and what starts it. */

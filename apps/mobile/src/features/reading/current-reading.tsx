@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fileToOpen, isDownloaded } from "../../data/downloads.ts";
@@ -17,11 +17,19 @@ import { RowButton } from "../shell/form-controls.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
-import { PageReached } from "./book-reading.tsx";
+import { useIsCleared } from "./clear-status.ts";
 import { openBook } from "./open-book.ts";
+import { PageEdge } from "./page-edge.tsx";
 
 const coverWidth = 64;
 const cardGap = 14;
+
+/** Touches go to the button behind it, whose label a screen reader reads. */
+const onlyDrawn = {
+  pointerEvents: "none",
+  accessibilityElementsHidden: true,
+  importantForAccessibility: "no-hide-descendants",
+} as const;
 
 /** What the book is when it is not on a shelf of the household. */
 function OutsideBadge({ item }: { item: ReadingItem }) {
@@ -42,7 +50,11 @@ export function CurrentReading() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const userId = useSession().user?.id ?? "";
-  const { items } = useLocalData((db) => listCurrent(db, userId));
+  const isCleared = useIsCleared();
+  const items = useLocalData((db) => listCurrent(db, userId)).items.filter(
+    ({ id }) => !isCleared({ id, status: "reading" }),
+  );
+  const waiting = useWaitingIds().readings;
 
   return (
     <Section title={t("current.title")}>
@@ -51,7 +63,11 @@ export function CurrentReading() {
       ) : (
         <View style={styles.list}>
           {items.map((item) => (
-            <CurrentCard key={item.id} item={item} />
+            <CurrentCard
+              key={item.id}
+              item={item}
+              waiting={waiting.has(item.id)}
+            />
           ))}
         </View>
       )}
@@ -59,7 +75,14 @@ export function CurrentReading() {
   );
 }
 
-function CurrentCard({ item }: { item: ReadingItem }) {
+function CurrentCard({
+  item,
+  waiting,
+}: {
+  item: ReadingItem;
+  /** Whether it has changes that wait to be sent. */
+  waiting: boolean;
+}) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation([
     "reading",
@@ -82,44 +105,62 @@ function CurrentCard({ item }: { item: ReadingItem }) {
   const progress = downloaded ? null : transfer;
   const cannotStart = !downloaded && !reachable && !listening;
   const comesFirst = progress !== null && file?.format !== "audio";
-  const waiting = useWaitingIds();
+  const [pressed, setPressed] = useState(false);
 
   return (
     <View style={styles.card}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${item.book.title}, ${item.book.authors.join(", ")}`}
-        onPress={() => openBook(item.book.id)}
-        style={({ pressed }) => [styles.book, pressed && styles.pressed]}
-      >
-        <BookCover
-          id={item.book.id}
-          title={item.book.title}
-          authors={item.book.authors}
-          thumbnailUrl={item.book.thumbnailUrl}
-          size="small"
-          width={coverWidth}
+      <View style={[styles.book, pressed && styles.pressed]}>
+        {/* Behind the book, not around it: within a button, neither a finger
+            nor a screen reader could move the page. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${item.book.title}, ${item.book.authors.join(", ")}`}
+          onPress={() => openBook(item.book.id)}
+          onPressIn={() => setPressed(true)}
+          onPressOut={() => setPressed(false)}
+          style={StyleSheet.absoluteFill}
         />
-        <View style={styles.text}>
-          <Text style={styles.title}>{item.book.title}</Text>
-          <Text style={styles.author}>
-            {[
-              item.book.authors.join(", "),
-              item.startedOn &&
-                t("current.started", { date: format.day(item.startedOn) }),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </Text>
-          {!item.inLibrary && <OutsideBadge item={item} />}
-          <View style={styles.progress}>
-            <PageReached page={item.page} time={item.time} book={item.book} />
-          </View>
-          {waiting.readings.has(item.id) && <WaitingMark />}
+        <View {...onlyDrawn}>
+          <BookCover
+            id={item.book.id}
+            title={item.book.title}
+            authors={item.book.authors}
+            thumbnailUrl={item.book.thumbnailUrl}
+            size="small"
+            width={coverWidth}
+          />
         </View>
-      </Pressable>
-      <View style={styles.actions}>
-        {file && (
+        <View pointerEvents="box-none" style={styles.text}>
+          <View {...onlyDrawn} style={styles.words}>
+            <Text style={styles.title}>{item.book.title}</Text>
+            <Text style={styles.author}>
+              {[
+                item.book.authors.join(", "),
+                item.startedOn &&
+                  t("current.started", { date: format.day(item.startedOn) }),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+            {!item.inLibrary && <OutsideBadge item={item} />}
+          </View>
+          <View style={styles.progress}>
+            <PageEdge
+              book={item.book}
+              page={item.page}
+              time={item.time}
+              timeOnly={item.book.audiobookOnly}
+            />
+          </View>
+          {waiting && (
+            <View {...onlyDrawn}>
+              <WaitingMark />
+            </View>
+          )}
+        </View>
+      </View>
+      {file && (
+        <View style={styles.actions}>
           <RowButton
             primary
             label={
@@ -134,27 +175,14 @@ function CurrentCard({ item }: { item: ReadingItem }) {
               file.format === "audio" ? openAudiobook(file) : openFile(file)
             }
           />
-        )}
-        {file && progress !== null && (
-          <RowButton
-            label={t("common:form.cancel")}
-            onPress={() => cancelDownload(file.fileId)}
-          />
-        )}
-        {/* A file opened here tracks its own progress; by hand is on the book's page. */}
-        {!file && (
-          <RowButton
-            primary
-            label={t("book.updateProgress")}
-            onPress={() =>
-              router.push({
-                pathname: "/progress",
-                params: { bookId: item.book.id },
-              })
-            }
-          />
-        )}
-      </View>
+          {progress !== null && (
+            <RowButton
+              label={t("common:form.cancel")}
+              onPress={() => cancelDownload(file.fileId)}
+            />
+          )}
+        </View>
+      )}
       {progress !== null && (
         <Text style={styles.hint}>
           {t("downloads:progress", { percent: Math.round(progress * 100) })}
@@ -179,6 +207,7 @@ const themedStyles = themed((colors) =>
     book: { flexDirection: "row", gap: cardGap },
     pressed: { opacity: 0.7 },
     text: { flex: 1, gap: 2 },
+    words: { gap: 2 },
     title: {
       ...titleFont,
       fontSize: 17,

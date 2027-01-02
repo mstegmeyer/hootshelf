@@ -1,4 +1,4 @@
-import { toIsoDate, undoFinish } from "@hootshelf/core";
+import { actionTimes, toIsoDate, undoFinish } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
 import {
   type FinishUndone,
@@ -6,11 +6,12 @@ import {
   type RefusalCode,
   undoFinishBook,
 } from "../../data/queue.ts";
-import { callServer, useErrorMessage } from "../server/call.ts";
+import { useErrorMessage } from "../server/call.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { refresh } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { askFormat } from "./ask-format.ts";
+import { clearStatus, dropClearing } from "./clear-status.ts";
 import { useReadingRefusal } from "./refusal.ts";
 
 type Before = Parameters<typeof undoFinish>[0];
@@ -45,6 +46,7 @@ export function useFinish({
   };
 
   const takeBack = async (bookId: string, readingId: string, undo: Undo) => {
+    dropClearing(bookId);
     let outcome = tryUndo(bookId, readingId, undo);
     // The finish may be on its way: once the run is over it is either still
     // waiting, so that it can be forgotten, or on the server.
@@ -53,21 +55,19 @@ export function useFinish({
       outcome = tryUndo(bookId, readingId, undo);
     }
     if (outcome === "needs-server") {
-      // Clearing the read-through the finish made, as "Clear status" does.
+      // The read-through that the finish made.
+      const seen = { id: readingId, status: "read" } as const;
       try {
-        const { bookKept } = await callServer((api) =>
-          api.reading.books[":bookId"].$delete({
-            param: { bookId },
-            query: {},
-          }),
-        );
-        if (!bookKept) onLeave?.();
+        if (!(await clearStatus(bookId, seen))) onLeave?.();
       } catch (error) {
-        showSnackbar({ message: errorMessage(error as Error) });
+        showSnackbar({
+          message: errorMessage(error as Error),
+          tone: "error",
+        });
       }
       refresh();
     } else if (outcome !== "discarded" && outcome !== "queued") {
-      showSnackbar({ message: refusalMessage(outcome) });
+      showSnackbar({ message: refusalMessage(outcome), tone: "error" });
     }
   };
 
@@ -76,6 +76,7 @@ export function useFinish({
     before: Before,
     chosen: { date?: string; pageCount?: number } = {},
   ): { refused: RefusalCode | null; asked: boolean } => {
+    dropClearing(book.id);
     let readingId = undefined as string | undefined;
     const refused = saveChange((db, actor) => {
       readingId = finishBook(db, actor, {
@@ -90,13 +91,14 @@ export function useFinish({
     const confirm = () =>
       showSnackbar({
         message: t("finishedToast.marked", { title: book.title }),
-        action:
-          undo && finished
-            ? {
-                label: t("finishedToast.undo"),
-                onPress: () => void takeBack(book.id, finished, undo),
-              }
-            : undefined,
+        ...(undo &&
+          finished && {
+            action: {
+              label: t("finishedToast.undo"),
+              onPress: () => void takeBack(book.id, finished, undo),
+            },
+            undoMs: actionTimes.undo,
+          }),
       });
     const asked =
       finished !== undefined &&

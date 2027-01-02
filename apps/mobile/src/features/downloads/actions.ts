@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { File } from "expo-file-system";
 import { t } from "i18next";
-import { Alert, Share } from "react-native";
+import { Share } from "react-native";
 import { createApi } from "../../data/api.ts";
 import type { DownloadTarget } from "../../data/downloads.ts";
 import { resolveShareUri } from "../books/share-file.ts";
@@ -30,7 +30,10 @@ export async function downloadOrExplain(
   const explained = explainOutcome(result);
   if (explained) {
     if (explained.refresh) refresh();
-    Alert.alert(t(explained.key, { ns: "common" }));
+    showSnackbar({
+      message: t(explained.key, { ns: "common" }),
+      tone: "error",
+    });
   }
   return result;
 }
@@ -71,11 +74,12 @@ export function useRemoveFile(
       refresh();
     },
     onError: (error) =>
-      Alert.alert(
-        serverTooOld
+      showSnackbar({
+        message: serverTooOld
           ? t("status.updateServer", { ns: "sync" })
           : errorMessage(error),
-      ),
+        tone: "error",
+      }),
   });
 }
 
