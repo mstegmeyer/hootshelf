@@ -72,7 +72,7 @@ export function WishlistPreview() {
             {wishes.map(({ id, book }) => (
               <WishFace
                 key={id}
-                id={id}
+                id={book.id}
                 title={book.title}
                 authors={book.authors}
                 imageUrl={book.thumbnailUrl}
