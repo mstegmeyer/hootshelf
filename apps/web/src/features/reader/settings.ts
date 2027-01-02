@@ -64,6 +64,10 @@ export const readerPalettes: Record<ReaderTheme, ReaderPalette> = {
   },
 };
 
+/** The app's danger colour follows the app's theme, not the reader's. */
+export const dangerOn = (palette: ReaderPalette) =>
+  palette.colorScheme === "dark" ? "#f08080" : "#9b2c2c";
+
 export function normalizeTextSize(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return defaultReaderSettings.textSize;

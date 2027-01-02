@@ -350,10 +350,10 @@ export function LoanCard({
                   style={[half, isBack && styles.unseen]}
                 >
                   <RowButton
-                    label={t("phone-people:card.remind", {
+                    label={t("loans:card.remind", {
                       name: loan.contact.name,
                     })}
-                    accessibilityLabel={`${t("phone-people:card.remind", {
+                    accessibilityLabel={`${t("loans:card.remind", {
                       name: loan.contact.name,
                     })}, ${loan.book.title}`}
                     onPress={() => remind(loan)}

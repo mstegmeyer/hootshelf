@@ -27,7 +27,7 @@ export function PlaceList({
   /** The chosen place's id; empty for `none`. */
   chosen: string;
   /** The row above the tree, whose value is empty. */
-  none: Omit<Extra, "id">;
+  none?: Omit<Extra, "id">;
   /** A row under the tree. */
   last?: Extra;
   countOf?: (id: string) => string | undefined;
@@ -162,7 +162,7 @@ export function PlaceList({
           items: searching
             ? [...rows, ...adding]
             : [
-                extra({ ...none, id: "" }),
+                ...(none ? [extra({ ...none, id: "" })] : []),
                 ...rows,
                 ...(last ? [extra(last)] : []),
               ],

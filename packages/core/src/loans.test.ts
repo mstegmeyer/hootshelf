@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { isOverdue, loanChanges } from "./loans.ts";
+import { isOverdue, loanChanges, sinceChange } from "./loans.ts";
 
 it("counts an open loan as overdue from the day after it was due", () => {
   const loan = { dueOn: "2026-10-31", endedOn: null };
@@ -48,5 +48,17 @@ it("finds only what the person changed in the form of a loan", () => {
   });
   expect(loanChanges({ ...opened, note: "Signed" }, form)).toEqual({
     note: null,
+  });
+});
+
+it("takes an earlier due day along with a later first day", () => {
+  const loan = { dueOn: "2027-01-15" };
+  expect(sinceChange(loan, "2026-12-01")).toEqual({ startedOn: "2026-12-01" });
+  expect(sinceChange(loan, "2027-01-20")).toEqual({
+    startedOn: "2027-01-20",
+    dueOn: "2027-01-20",
+  });
+  expect(sinceChange({ dueOn: null }, "2027-01-20")).toEqual({
+    startedOn: "2027-01-20",
   });
 });

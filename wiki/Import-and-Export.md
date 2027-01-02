@@ -29,13 +29,18 @@ copies.
    history** and pick the CSV file. Hootshelf detects whether the file came from Goodreads or
    StoryGraph automatically and shows a preview without writing anything yet.
 2. Books already in your household library are matched by ISBN or by title and
-   first author. For unmatched books, you can optionally click **Look up in
-   catalogues** to fetch details and covers in batches; large exports can be
-   paused and resumed.
-3. Filter the preview by **Matched**, **Looked up**, **Not found**, or
-   **Already imported**, and adjust the action for any row (**Match**,
-   **Add book (not owned)**, or **Skip**).
-4. Click **Import** to save the entries.
+   first author. The others are looked up in the catalogues by themselves.
+3. The preview is sorted into groups. **Ready** rows come in as they are; open
+   the list to leave one out, or to say that a book matched by its title alone is
+   a new one. Under **Your turn** are books that no catalogue knows (add them
+   without details, one by one or all at once, or leave them out) and books that
+   stand twice in the file (take one read or both). Rows that cannot be read in
+   full are listed with their line and come in without that cell, rows without a
+   title do not come in, and reads that are in your history already are not
+   imported again.
+4. Click **Import** to save the reads. You do not need to wait for the
+   catalogues, and what still waits for your decision stays in the preview, which
+   is kept for a day.
 
 Shelves map to Hootshelf statuses as follows:
 

@@ -171,7 +171,7 @@ describe("CSV parsing (Goodreads & StoryGraph)", () => {
       ",,,,,,,,,,,,,,,,,,,,,,,",
     ].join("\n");
     const parsed = parseReadingCsv(csv);
-    expect(parsed.skippedRows).toBe(1);
+    expect(parsed.skippedLines).toEqual([2]);
     expect(parsed.rows.map((row) => row.unreadable)).toEqual([
       ["dates", "pages", "rating"],
       [],
@@ -626,6 +626,86 @@ describe("a long import", () => {
       createdReadings: 1,
       skipped: 100,
     });
+  });
+
+  it("keeps the rows that stay open, under their numbers", async () => {
+    const { db, call } = await setup();
+    const { body } = await call("/imports/reading", "POST", {
+      csv: csvOf(["First", "Second", "Third"]),
+    });
+    const apply = (rows: unknown[], keep?: number[]) =>
+      call(`/imports/reading/${body.id}/apply`, "POST", { rows, keep });
+    const first = [
+      { index: 0, action: "create" },
+      { index: 1, action: "skip" },
+      { index: 2, action: "skip" },
+    ];
+
+    expect((await apply(first, [2])).status).toBe(200);
+    const left = await call(`/imports/reading/${body.id}`);
+    expect(left.body.rows).toMatchObject([{ index: 2, title: "Third" }]);
+
+    // Sent again, or from a tab that still shows every row.
+    expect((await apply(first, [2])).status).toBe(400);
+    expect((await apply([], [0])).status).toBe(400);
+    expect(db.select().from(reading).all()).toHaveLength(1);
+
+    const rest = await apply([{ index: 2, action: "create" }]);
+    expect(rest.body.createdReadings).toBe(1);
+    expect((await call(`/imports/reading/${body.id}`)).status).toBe(404);
+  });
+
+  it("keeps no preview when no row stays open", async () => {
+    const { call } = await setup();
+    const { body } = await call("/imports/reading", "POST", {
+      csv: csvOf(["First"]),
+    });
+    await call(`/imports/reading/${body.id}/apply`, "POST", {
+      ...createAll(body.rows),
+      keep: [],
+    });
+    expect((await call(`/imports/reading/${body.id}`)).status).toBe(404);
+  });
+
+  it("is not undone by a lookup that ends after it", async () => {
+    const { call } = await setup();
+    const { body } = await call("/imports/reading", "POST", {
+      csv: csvOf(["First", "Second"]),
+    });
+    const asked = Promise.withResolvers<void>();
+    const answer = Promise.withResolvers<void>();
+    vi.stubGlobal("fetch", async () => {
+      asked.resolve();
+      await answer.promise;
+      return new Response("Not Found", { status: 404 });
+    });
+    const looking = call(`/imports/reading/${body.id}/lookup`, "POST", {});
+    await asked.promise;
+    await call(`/imports/reading/${body.id}/apply`, "POST", {
+      ...createAll(body.rows.slice(0, 1)),
+      keep: [1],
+    });
+    answer.resolve();
+    await looking;
+    const left = await call(`/imports/reading/${body.id}`);
+    expect(left.body.rows).toMatchObject([{ index: 1 }]);
+  });
+
+  it("creates a book that the person says is a new one", async () => {
+    const { db, call } = await setup();
+    await call("/books", "POST", {
+      title: "Dune",
+      authors: ["Mara"],
+      copy: {},
+    });
+    const { body } = await call("/imports/reading", "POST", {
+      csv: csvOf(["Dune"]),
+    });
+    const applied = await call(`/imports/reading/${body.id}/apply`, "POST", {
+      rows: [{ index: 0, action: "create", isNew: true }],
+    });
+    expect(applied.body.createdBooks).toBe(1);
+    expect(db.select().from(book).all()).toHaveLength(2);
   });
 
   it("is applied once when it is sent twice", async () => {

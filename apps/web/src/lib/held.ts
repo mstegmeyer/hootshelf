@@ -22,7 +22,8 @@ export type HeldKind =
   | "genre"
   | "transcript"
   | "wishlistLink"
-  | "goal";
+  | "goal"
+  | "place";
 
 export type HeldKey = `${HeldKind}:${string}`;
 

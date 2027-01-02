@@ -231,7 +231,7 @@ export default {
     onShelf: "Op de plank",
     lentTo: "Uitgeleend aan {{name}} sinds {{date}}",
     since: "{{name}} · sinds {{date}}",
-    move: "Naar een andere locatie verplaatsen",
+    move: "Naar een andere plek verplaatsen",
     moveTitle: "Dit exemplaar verplaatsen",
     location: "Plek",
     note: "Notitie (optioneel)",

@@ -70,6 +70,7 @@ function Person({ person }: { person: Contact }) {
     <>
       <PageHeader
         title={<Name person={person} />}
+        titleName={person.name}
         actions={
           // Keeps its room, or "Undo" moves under the finger.
           <div className={cn(has(heldContact(person.id)) && "invisible")}>

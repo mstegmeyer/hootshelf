@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  addAllWithoutDetails,
   buildApplyDecisions,
   defaultAction,
-  filterCounts,
-  filterRows,
   mergeLookupBatch,
+  openRepeats,
+  type RowAction,
+  readingGroupOf,
+  readingImportCount,
   repeatedRows,
   resolvedAction,
   rowBucket,
-  selectedImportCount,
-  unreadableCount,
 } from "./reading-choices";
 import type { ReadingImportPreview, ReadingImportRow } from "./reading-queries";
 
@@ -86,58 +87,113 @@ const lookedUpRow = makeRow(2, {
 const notFoundRow = makeRow(3, { lookupState: "not_found" });
 
 describe("reading-choices", () => {
-  it("classifies rows and picks sensible default actions", () => {
-    expect(rowBucket(matchedRow)).toBe("matched");
-    expect(defaultAction(matchedRow)).toBe("match");
-
-    expect(rowBucket(alreadyRow)).toBe("matched");
-    expect(defaultAction(alreadyRow)).toBe("skip");
-
-    expect(rowBucket(lookedUpRow)).toBe("looked_up");
-    expect(defaultAction(lookedUpRow)).toBe("create");
-
-    expect(rowBucket(notFoundRow)).toBe("not_found");
-    expect(defaultAction(notFoundRow)).toBe("create");
+  it("puts each kind of row in its group", () => {
+    const none = new Map<number, RowAction>();
+    const group = (row: ReadingImportRow, overrides = none) =>
+      readingGroupOf(row, overrides);
+    expect(group(matchedRow)).toBe("ready");
+    expect(group(lookedUpRow)).toBe("ready");
+    expect(group(makeRow(4, { lookupState: "pending" }))).toBe("ready");
+    expect(group(notFoundRow)).toBe("decision");
+    expect(group(alreadyRow)).toBe("here");
+    for (const action of ["create", "skip"] as const) {
+      expect(group(notFoundRow, new Map([[3, action]]))).toBe("ready");
+    }
   });
 
-  it("computes filter counts and filters rows", () => {
+  it("sends an undecided row as skip", () => {
     const rows = [matchedRow, alreadyRow, lookedUpRow, notFoundRow];
-    expect(filterCounts(rows)).toEqual({
-      all: 4,
-      matched: 2,
-      lookedUp: 1,
-      notFound: 1,
-      alreadyImported: 1,
+    expect(
+      buildApplyDecisions(rows, new Map()).map((row) => row.action),
+    ).toEqual(["match", "skip", "create", "skip"]);
+    expect(buildApplyDecisions(rows, new Map([[3, "create"]])).at(-1)).toEqual({
+      index: 3,
+      action: "create",
     });
-    expect(filterRows(rows, "matched")).toHaveLength(2);
-    expect(filterRows(rows, "looked_up")).toEqual([lookedUpRow]);
-    expect(filterRows(rows, "not_found")).toEqual([notFoundRow]);
-    expect(filterRows(rows, "already_imported")).toEqual([alreadyRow]);
+    expect(readingImportCount(rows, new Map())).toBe(2);
+    expect(defaultAction(alreadyRow)).toBe("skip");
+    expect(resolvedAction(matchedRow, new Map([[0, "skip"]]))).toBe("skip");
+    expect(rowBucket(lookedUpRow)).toBe("looked_up");
   });
 
-  it("merges lookup batches and builds apply decisions with overrides", () => {
+  it("adds without details only what is undecided", () => {
+    const rows = [
+      matchedRow,
+      notFoundRow,
+      makeRow(4, { lookupState: "not_found" }),
+    ];
+    const chosen = new Map<number, RowAction>([[4, "skip"]]);
+    expect(addAllWithoutDetails(rows, chosen)).toEqual(
+      new Map([
+        [4, "skip"],
+        [3, "create"],
+      ]),
+    );
+  });
+
+  it("asks about rows that stand twice until one of them is chosen", () => {
+    const twice = (index: number, endedOn: string) =>
+      makeRow(index, { title: "Dune", lookupState: "found", endedOn });
+    const rows = [twice(0, "2023-01-01"), twice(1, "2024-01-01")];
+    const open = openRepeats(rows, new Map());
+    expect([...open]).toEqual([0, 1]);
+    const first = rows[0] as ReadingImportRow;
+    expect(readingGroupOf(first, new Map(), open)).toBe("decision");
+    expect(readingImportCount(rows, new Map())).toBe(0);
+    const one = new Map<number, RowAction>([
+      [0, "create"],
+      [1, "skip"],
+    ]);
+    expect(openRepeats(rows, one).size).toBe(0);
+    expect(readingImportCount(rows, one)).toBe(1);
+  });
+
+  it("leaves a row that the history has out of the rows that stand twice", () => {
+    const rows = [makeRow(0, { title: "Book 1" }), { ...alreadyRow, index: 1 }];
+    expect(openRepeats(rows, new Map()).size).toBe(0);
+  });
+
+  it("counts a read that stands twice with the same day once", () => {
+    const rows = [makeRow(0, { title: "Dune" }), makeRow(1, { title: "Dune" })];
+    const both = new Map<number, RowAction>([
+      [0, "create"],
+      [1, "create"],
+    ]);
+    expect(readingImportCount(rows, both)).toBe(1);
+  });
+
+  it("does not hold an earlier answer against a match found later", () => {
+    const early = new Map<number, RowAction>([[0, "create"]]);
+    expect(resolvedAction(matchedRow, early)).toBe("match");
+    expect(buildApplyDecisions([matchedRow], early)).toEqual([
+      { index: 0, action: "match", bookId: "b1" },
+    ]);
+    const known = new Map<number, RowAction>([[1, "create"]]);
+    expect(readingGroupOf(alreadyRow, known)).toBe("here");
+    expect(resolvedAction(alreadyRow, known)).toBe("skip");
+  });
+
+  it("takes a matched row as a new book only when the person said so", () => {
+    const own = new Map<number, RowAction>([[0, "new"]]);
+    expect(readingGroupOf(matchedRow, own)).toBe("ready");
+    expect(buildApplyDecisions([matchedRow], own)).toEqual([
+      { index: 0, action: "create", isNew: true },
+    ]);
+  });
+
+  it("merges lookup batches without losing a choice", () => {
     const preview: ReadingImportPreview = {
       id: "imp-1",
       source: "goodreads",
       createdAt: 1000,
       rows: [matchedRow, makeRow(1, { lookupState: "pending" })],
       skippedRows: 0,
+      skippedLines: [],
       pendingLookups: 1,
     };
-
     const merged = mergeLookupBatch(preview, [{ ...lookedUpRow, index: 1 }], 0);
     expect(merged.pendingLookups).toBe(0);
     expect(merged.rows[1]?.lookupState).toBe("found");
-
-    const overrides = new Map<number, "match" | "create" | "skip">([
-      [0, "skip"],
-    ]);
-    expect(resolvedAction(matchedRow, overrides)).toBe("skip");
-    expect(selectedImportCount(merged.rows, overrides)).toBe(1);
-    expect(buildApplyDecisions(merged.rows, overrides)).toEqual([
-      { index: 0, action: "skip" },
-      { index: 1, action: "create" },
-    ]);
   });
 
   it("flags a book that repeats an earlier row by ISBN or title and author", () => {
@@ -158,10 +214,5 @@ describe("reading-choices", () => {
         [3, 2],
       ]),
     );
-  });
-
-  it("counts rows with unreadable cells", () => {
-    const rows = [makeRow(0), makeRow(1, { unreadable: ["dates", "rating"] })];
-    expect(unreadableCount(rows)).toBe(1);
   });
 });

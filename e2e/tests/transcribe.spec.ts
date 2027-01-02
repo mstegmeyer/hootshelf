@@ -7,6 +7,7 @@ import {
   setupAdmin,
   test,
 } from "../fixtures.ts";
+import { openTranscriptView } from "../player-view.ts";
 
 const title = "Long Road";
 
@@ -522,8 +523,7 @@ test.describe("on a computer", () => {
     await page.goto(`/books/${book.id}`);
     await page.getByRole("button", { name: "Listen", exact: true }).click();
     await page.getByRole("button", { name: "Just looking" }).click();
-    const bar = page.getByRole("region", { name: "Audiobook player" });
-    await bar.getByRole("button", { name: "Transcript", exact: true }).click();
+    const bar = await openTranscriptView(page, book.title);
     await expect(bar).toContainText("Transcribed up to 0 min");
     const options = bar.getByRole("button", { name: "Options" });
     await expect(options).toHaveCount(0);

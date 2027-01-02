@@ -14,9 +14,6 @@ export default {
   has: {
     since: "Ha <1>{{title}}</1> dal giorno {{date}}",
     sinceToday: "Ha <1>{{title}}</1> da oggi",
-    due: "Ha <1>{{title}}</1> dal giorno {{date}}, da restituire entro il giorno {{due}}",
-    dueSinceToday:
-      "Ha <1>{{title}}</1> da oggi, da restituire entro il giorno {{due}}",
     overdue_one:
       "Ha <1>{{title}}</1> dal giorno {{date}}, <2>in ritardo: scadeva il giorno {{due}}, {{count}} giorno fa</2>",
     overdue_other:
@@ -25,7 +22,6 @@ export default {
   lentUs: {
     since: "Ti ha prestato <1>{{title}}</1> il giorno {{date}}",
     sinceToday: "Ti ha prestato <1>{{title}}</1> oggi",
-    due: "Ti ha prestato <1>{{title}}</1>, da restituire entro il giorno {{due}}",
     overdue_one:
       "Ti ha prestato <1>{{title}}</1>, <2>in ritardo: scadeva il giorno {{due}}, {{count}} giorno fa</2>",
     overdue_other:
@@ -51,7 +47,7 @@ export default {
     lend: "Presta un libro a {{name}}",
     delete: "Elimina {{name}}",
     exists: "C’è già qualcuno che si chiama {{name}}",
-    renamePress: "{{name}}, rinomina",
+    renamePress: "Rinomina {{name}}",
     nameEmpty: "Il nome non può essere vuoto.",
   },
   member: {

@@ -35,7 +35,7 @@ test("the Tab key goes through the rail to its foot, then to the page", async ({
     page.getByRole("link", { name: "Skip to content" }),
     rail.getByRole("link", { name: "Hootshelf" }),
     rail.getByRole("link", { name: "Add book" }),
-    ...["Library", "Reading", "Statistics", "Loans", "Locations"].map((name) =>
+    ...["Library", "Reading", "Statistics", "Loans", "Places"].map((name) =>
       rail.getByRole("link", { name, exact: true }),
     ),
     rail.getByRole("button", { name: /^Account: / }),

@@ -1,10 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  createOpenField,
-  loanActions,
-  noteChange,
-  sinceChange,
-} from "./loan-actions.ts";
+import { createOpenField, loanActions, noteChange } from "./loan-actions.ts";
 
 const loan = {
   direction: "lent" as const,
@@ -42,19 +37,6 @@ test("a returned loan asks for no reminder, but its person can be corrected", ()
     "returned",
     "delete",
   ]);
-});
-
-test("a later first day takes an earlier due day with it", () => {
-  expect(sinceChange(loan, "2026-12-01")).toEqual({
-    startedOn: "2026-12-01",
-  });
-  expect(sinceChange(loan, "2027-01-20")).toEqual({
-    startedOn: "2027-01-20",
-    dueOn: "2027-01-20",
-  });
-  expect(sinceChange({ ...loan, dueOn: null }, "2027-01-20")).toEqual({
-    startedOn: "2027-01-20",
-  });
 });
 
 test("only a note that differs from the stored one is saved", () => {

@@ -1,16 +1,15 @@
 import { fold } from "@hootshelf/core";
+import type { Group } from "./groups";
 import type {
   ApplyRowDecision,
   ReadingImportPreview,
   ReadingImportRow,
 } from "./reading-queries";
 
-export type RowFilter =
-  "all" | "matched" | "looked_up" | "not_found" | "already_imported";
+/** "new": not the library's book that the row matched, as the person said. */
+export type RowAction = "match" | "create" | "new" | "skip";
 
-export type RowAction = "match" | "create" | "skip";
-
-/** Category used for filtering rows in the preview table. */
+/** Where a row stands against the library and the catalogues. */
 export function rowBucket(
   row: ReadingImportRow,
 ): "matched" | "looked_up" | "not_found" {
@@ -20,54 +19,100 @@ export function rowBucket(
 }
 
 /** Default action for a row when the user has not explicitly overridden it. */
-export function defaultAction(row: ReadingImportRow): RowAction {
+export function defaultAction(
+  row: ReadingImportRow,
+): ApplyRowDecision["action"] {
   if (row.match?.alreadyImported) return "skip";
   if (row.match) return "match";
   return "create";
 }
 
-/** Resolves the effective action for a row given user overrides. */
+/**
+ * What a row goes as. An answer given before the row's match was found does
+ * not hold against it.
+ */
 export function resolvedAction(
   row: ReadingImportRow,
   overrides: ReadonlyMap<number, RowAction>,
-): RowAction {
+): ApplyRowDecision["action"] {
   const override = overrides.get(row.index);
-  if (override === "match" && !row.match) return defaultAction(row);
-  return override ?? defaultAction(row);
+  if (override === "skip") return override;
+  return override === "new" ? "create" : defaultAction(row);
 }
 
-/** Counts rows per filter tab. */
-export function filterCounts(rows: readonly ReadingImportRow[]) {
-  let matched = 0;
-  let lookedUp = 0;
-  let notFound = 0;
-  let alreadyImported = 0;
+/** Per row, the line of the first row of the file that is the same book. */
+function firstLines(rows: readonly ReadingImportRow[]): Map<number, number> {
+  const repeats = repeatedRows(rows);
+  const byLine = new Map<number, number>();
+  const byIndex = new Map<number, number>();
   for (const row of rows) {
-    const bucket = rowBucket(row);
-    if (bucket === "matched") matched += 1;
-    else if (bucket === "looked_up") lookedUp += 1;
-    else notFound += 1;
-    if (row.match?.alreadyImported) alreadyImported += 1;
+    const earlier = repeats.get(row.index);
+    const first =
+      earlier === undefined ? row.line : (byLine.get(earlier) ?? earlier);
+    byLine.set(row.line, first);
+    byIndex.set(row.index, first);
   }
-  return {
-    all: rows.length,
-    matched,
-    lookedUp,
-    notFound,
-    alreadyImported,
-  };
+  return byIndex;
 }
 
-/** Filters rows according to the selected filter pill. */
-export function filterRows(
+/**
+ * The books that stand several times in the file, as far as their reads are not
+ * in the history, and none of them was decided about.
+ */
+export function openClusters(
   rows: readonly ReadingImportRow[],
-  filter: RowFilter,
-): ReadingImportRow[] {
-  if (filter === "all") return [...rows];
-  if (filter === "already_imported") {
-    return rows.filter((row) => row.match?.alreadyImported);
+  overrides: ReadonlyMap<number, RowAction>,
+): ReadingImportRow[][] {
+  const first = firstLines(rows);
+  const clusters = new Map<number, ReadingImportRow[]>();
+  for (const row of rows) {
+    if (row.match?.alreadyImported) continue;
+    const line = first.get(row.index) as number;
+    const cluster = clusters.get(line);
+    if (cluster) cluster.push(row);
+    else clusters.set(line, [row]);
   }
-  return rows.filter((row) => rowBucket(row) === filter);
+  return [...clusters.values()].filter(
+    (cluster) =>
+      cluster.length > 1 && !cluster.some((row) => overrides.has(row.index)),
+  );
+}
+
+export const openRepeats = (
+  rows: readonly ReadingImportRow[],
+  overrides: ReadonlyMap<number, RowAction>,
+): ReadonlySet<number> =>
+  new Set(openClusters(rows, overrides).flatMap((c) => c.map((r) => r.index)));
+
+/** Which group of the import a row stands in. */
+export function readingGroupOf(
+  row: ReadingImportRow,
+  overrides: ReadonlyMap<number, RowAction>,
+  twice?: ReadonlySet<number>,
+): Group {
+  if (twice?.has(row.index)) return "decision";
+  const override = overrides.get(row.index);
+  const isKnown = override !== "skip" && override !== "new";
+  if (row.match?.alreadyImported && isKnown) return "here";
+  if (override) return "ready";
+  if (!row.match && row.lookupState === "not_found") return "decision";
+  return "ready";
+}
+
+/** Takes in without details every row that no catalogue knows and waits. */
+export function addAllWithoutDetails(
+  rows: readonly ReadingImportRow[],
+  overrides: ReadonlyMap<number, RowAction>,
+): Map<number, RowAction> {
+  const twice = openRepeats(rows, overrides);
+  const next = new Map(overrides);
+  for (const row of rows) {
+    if (twice.has(row.index)) continue;
+    if (readingGroupOf(row, overrides) === "decision") {
+      next.set(row.index, "create");
+    }
+  }
+  return next;
 }
 
 /** Merges a lookup batch response into an existing preview without mutating it. */
@@ -87,33 +132,41 @@ export function mergeLookupBatch(
   };
 }
 
-/** Builds the apply request body for all rows. */
+/** Builds the apply request body; what waits for a decision is not brought in. */
 export function buildApplyDecisions(
   rows: readonly ReadingImportRow[],
   overrides: ReadonlyMap<number, RowAction>,
 ): ApplyRowDecision[] {
+  const twice = openRepeats(rows, overrides);
   return rows.map((row) => {
-    const action = resolvedAction(row, overrides);
+    const action =
+      readingGroupOf(row, overrides, twice) === "decision"
+        ? "skip"
+        : resolvedAction(row, overrides);
     if (action === "match" && row.match) {
       return { index: row.index, action: "match", bookId: row.match.bookId };
     }
-    if (action === "create") {
-      return { index: row.index, action: "create" };
+    if (overrides.get(row.index) === "new" && action === "create") {
+      return { index: row.index, action, isNew: true };
     }
-    return { index: row.index, action: "skip" };
+    return { index: row.index, action: action === "create" ? action : "skip" };
   });
 }
 
-/** Number of rows that will actually be imported (not skipped). */
-export function selectedImportCount(
+/** How many reads arrive: the server takes a book's read of one day once. */
+export function readingImportCount(
   rows: readonly ReadingImportRow[],
   overrides: ReadonlyMap<number, RowAction>,
 ): number {
-  let count = 0;
-  for (const row of rows) {
-    if (resolvedAction(row, overrides) !== "skip") count += 1;
-  }
-  return count;
+  const first = firstLines(rows);
+  const reads = new Set<string>();
+  buildApplyDecisions(rows, overrides).forEach((decision, at) => {
+    const row = rows[at] as ReadingImportRow;
+    if (decision.action === "skip") return;
+    const book = decision.bookId ?? `line ${first.get(row.index)}`;
+    reads.add(`${book}|${row.status}|${row.endedOn}`);
+  });
+  return reads.size;
 }
 
 /**
@@ -139,9 +192,4 @@ export function repeatedRows(
     }
   }
   return repeats;
-}
-
-/** Number of rows with a cell that had text but could not be read. */
-export function unreadableCount(rows: readonly ReadingImportRow[]): number {
-  return rows.filter((row) => row.unreadable.length > 0).length;
 }

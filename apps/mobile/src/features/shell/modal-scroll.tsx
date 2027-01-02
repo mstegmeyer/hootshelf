@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, useRef } from "react";
 import {
   ScrollView,
   type ScrollViewInstance,
@@ -9,6 +9,7 @@ import {
   SafeAreaInsetsContext,
   SafeAreaProvider,
 } from "react-native-safe-area-context";
+import { useCoveredHeight } from "./above-keyboard.ts";
 import { useSheetBottom } from "./sheet.tsx";
 
 /**
@@ -21,22 +22,23 @@ import { useSheetBottom } from "./sheet.tsx";
  * the front.
  */
 export function ModalScroll({
-  ref,
   contentContainerStyle,
   children,
 }: {
-  ref?: Ref<ScrollViewInstance>;
   contentContainerStyle: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
   const bottom = useSheetBottom();
+  const page = useRef<ScrollViewInstance>(null);
+  const covered = useCoveredHeight(page);
   return (
     <SafeAreaProvider>
       <SafeAreaInsetsContext.Consumer>
         {(insets) =>
           insets && (
             <ScrollView
-              ref={ref}
+              ref={page}
+              style={{ marginBottom: covered }}
               contentInset={{ top: insets.top, bottom: insets.bottom }}
               contentOffset={{ x: 0, y: -insets.top }}
               contentContainerStyle={[

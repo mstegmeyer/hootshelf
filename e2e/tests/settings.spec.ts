@@ -325,7 +325,7 @@ test("the account menu has one entry for the settings", async ({
   await openAccountMenu(page);
 
   await expect(page.getByRole("menuitem")).toHaveText([
-    ...(isMobile ? ["Household", "Locations"] : []),
+    ...(isMobile ? ["Household", "Places"] : []),
     "Settings",
     "Support Hootshelf",
     "Sign out",

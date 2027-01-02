@@ -22,6 +22,8 @@ export default {
   toDecide_other: "{{formatted}} te beslissen",
   newBooks_one: "{{formatted}} nieuw boek",
   newBooks_other: "{{formatted}} nieuwe boeken",
+  reading_one: "{{formatted}} item",
+  reading_other: "{{formatted}} items",
   ebooks_one: "{{formatted}} e-book",
   ebooks_other: "{{formatted}} e-books",
   audiobooks_one: "{{formatted}} luisterboek",

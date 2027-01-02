@@ -44,10 +44,8 @@ test("a dialog's backdrop darkens the page in dark appearance", async ({
   await page.emulateMedia({ colorScheme: "dark" });
   await setupAdmin(page);
   await page.goto("/locations");
-  await page.getByRole("button", { name: "Add location" }).click();
-  await expect(
-    page.getByRole("dialog", { name: "Add a location" }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Add place" }).click();
+  await expect(page.getByRole("dialog", { name: "Add a place" })).toBeVisible();
   // The browser may report the colour in any notation (oklab, for one), so a
   // canvas turns it into the sRGB form every browser serialises the same way.
   const backdrop = await page.evaluate(() => {

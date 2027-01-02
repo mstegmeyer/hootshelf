@@ -78,6 +78,7 @@ const ReadingImportPreview = z
     createdAt: z.number().int(),
     rows: z.array(ReadingImportRow),
     skippedRows: z.number().int(),
+    skippedLines: z.array(z.number().int()),
     pendingLookups: z.number().int(),
   })
   .openapi("ReadingImportPreview");
@@ -94,6 +95,7 @@ const ApplyRowDecision = z.object({
   index: z.number().int().min(0),
   action: z.enum(["skip", "match", "create"]),
   bookId: z.string().optional(),
+  isNew: z.boolean().optional(),
 });
 
 const ApplyResult = z
@@ -114,7 +116,7 @@ export const importsRoutes = createRouter()
       tags: ["Imports"],
       summary: "Preview a reading history CSV import",
       description:
-        "Parses a Goodreads or StoryGraph CSV export and matches rows against the library without writing. Rows without a title are left out and counted in `skippedRows`; a row lists in `unreadable` the cells (`dates`, `pages`, `rating`) that had text which could not be read. An unrecognised file gives 400 `unsupported_import_format`.",
+        "Parses a Goodreads or StoryGraph CSV export and matches rows against the library without writing. Rows without a title are left out, counted in `skippedRows` and their lines listed in `skippedLines`; a row lists in `unreadable` the cells (`dates`, `pages`, `rating`) that had text which could not be read. An unrecognised file gives 400 `unsupported_import_format`.",
       request: {
         body: {
           required: true,
@@ -201,7 +203,7 @@ export const importsRoutes = createRouter()
       tags: ["Imports"],
       summary: "Apply a reading history import",
       description:
-        "Writes the confirmed books (without copies) and reading entries for the signed-in user. When it fails midway, the rows before stay and the preview can be applied again. Existing reading entries with the same book, status and end date are skipped. The covers of new books are downloaded after the answer.",
+        "Writes the confirmed books (without copies) and reading entries for the signed-in user. When it fails midway, the rows before stay and the preview can be applied again. Existing reading entries with the same book, status and end date are skipped. The preview is removed, unless `keep` names rows that stay open: then it keeps only those, under their old `index`. A `create` row without an ISBN joins the library's book of the same title and author, unless `isNew` says it is another. The covers of new books are downloaded after the answer.",
       request: {
         params: ImportParams,
         body: {
@@ -210,6 +212,7 @@ export const importsRoutes = createRouter()
             "application/json": {
               schema: z.object({
                 rows: z.array(ApplyRowDecision),
+                keep: z.array(z.number().int().min(0)).optional(),
               }),
             },
           },
@@ -223,9 +226,9 @@ export const importsRoutes = createRouter()
     }),
     async (c) => {
       const { id } = c.req.valid("param");
-      const { rows } = c.req.valid("json");
+      const { rows, keep } = c.req.valid("json");
       return c.json(
-        await applyReadingImport(c.var, c.var.user.id, id, rows),
+        await applyReadingImport(c.var, c.var.user.id, id, rows, keep),
         200,
       );
     },

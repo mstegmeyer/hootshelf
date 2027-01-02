@@ -1,3 +1,4 @@
+import { topEntry } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { listLocations } from "../../data/locations.ts";
@@ -6,7 +7,7 @@ import { copiesAt, type Room, type Shelf } from "../../data/shelves.ts";
 import { localDb } from "../../local-db.ts";
 import { useLocationError } from "../locations/location-error.ts";
 import { changePlace } from "../locations/place-changes.ts";
-import { directChildCount, topEntry } from "../locations/targets.ts";
+import { directChildCount } from "../locations/targets.ts";
 import { callServer, errorCode } from "../server/call.ts";
 import { type MenuAction, showActionMenu } from "../shell/action-menu";
 import { showSnackbar } from "../shell/snackbar.tsx";

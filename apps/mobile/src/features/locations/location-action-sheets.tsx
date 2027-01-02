@@ -1,3 +1,4 @@
+import { mayGoNowhere } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -14,7 +15,7 @@ import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useLocationError } from "./location-error.ts";
 import { LocationRow } from "./location-row.tsx";
-import { directChildCount, mayGoNowhere } from "./targets.ts";
+import { directChildCount } from "./targets.ts";
 
 /**
  * Deletes a place that still holds books or other places, moving its contents

@@ -70,7 +70,7 @@ export function useDescribeDestination() {
       case "library": {
         const place = locations.find((l) => l.id === destination.locationId);
         return [
-          t("add:whose.ours"),
+          t("add:whose.ours", { count: 1 }),
           place ? formatPath(place.path) : t("add:whose.without"),
           destination.format && t(`books:copies.formats.${destination.format}`),
         ]
@@ -79,13 +79,14 @@ export function useDescribeDestination() {
       }
       case "borrowed": {
         const { contact } = destination;
-        return t("toAdd.borrowedFrom", {
-          name:
-            "name" in contact
-              ? contact.name
-              : contacts.find((c) => c.id === contact.id)?.name,
-          date: format.day(destination.borrowedOn),
-        });
+        const name =
+          "name" in contact
+            ? contact.name
+            : contacts.find((c) => c.id === contact.id)?.name;
+        const date = format.day(destination.borrowedOn);
+        return name
+          ? t("toAdd.borrowedFrom", { name, date })
+          : t("toAdd.borrowedFromNobody", { date });
       }
       case "reading-list":
         return t("add:whose.wishlist");

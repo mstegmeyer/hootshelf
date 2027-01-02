@@ -1,4 +1,9 @@
-import { actionTimes, loanChanges, maxLoanNote } from "@hootshelf/core";
+import {
+  actionTimes,
+  loanChanges,
+  maxLoanNote,
+  sinceChange,
+} from "@hootshelf/core";
 import { useFocusEffect } from "expo-router";
 import {
   useCallback,
@@ -32,12 +37,7 @@ import { whenInterrupted } from "../shell/while-active.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { choseDay, endChoice, holdCard } from "./due-choice.ts";
 import { ReminderNote } from "./due-day-field.tsx";
-import {
-  createOpenField,
-  type LoanField,
-  noteChange,
-  sinceChange,
-} from "./loan-actions.ts";
+import { createOpenField, type LoanField, noteChange } from "./loan-actions.ts";
 import { useLoanRefusal } from "./refusal.ts";
 import { offerLoanReminders, useRemindersState } from "./reminders.ts";
 
@@ -108,9 +108,14 @@ export function DueChip({ loan, box }: { loan: LoanItem; box: CardBox }) {
         value={loan.dueOn}
         label={
           date
-            ? t(loan.direction === "lent" ? "card.dueBack" : "card.goesBack", {
-                date,
-              })
+            ? t(
+                loan.direction === "lent"
+                  ? "loans:card.dueBack"
+                  : "loans:card.goesBack",
+                {
+                  date,
+                },
+              )
             : t("loans:lend.noDueOn")
         }
         about={loan.book.title}
@@ -293,7 +298,9 @@ function SinceField({ loan }: { loan: LoanItem }) {
   ) => {
     const { id, startedOn, dueOn } = loan;
     showSnackbar({
-      message: t("card.dueMoved", { date: format.shortDay(moved, today) }),
+      message: t("loans:card.dueMoved", {
+        date: format.shortDay(moved, today),
+      }),
       action: {
         label: t("loans:return.undo"),
         onPress: () => {
@@ -312,7 +319,7 @@ function SinceField({ loan }: { loan: LoanItem }) {
     <>
       <DateChip
         value={loan.startedOn}
-        label={t("card.since", {
+        label={t("loans:card.since", {
           date: format.shortDay(loan.startedOn, today),
         })}
         max={loan.endedOn ?? today}
@@ -407,7 +414,7 @@ function ReturnedField({ loan, box }: { loan: LoanItem; box: CardBox }) {
         value={endedOn}
         label={
           endedOn
-            ? t("phone-people:card.returnedOn", {
+            ? t("loans:card.returnedOn", {
                 date: format.shortDay(endedOn, today),
               })
             : t("return.returnedOn")

@@ -5,6 +5,7 @@ import {
   type HighlightColour,
   highlightColours,
   highlightTints,
+  isAtEnd,
   isOnPage,
   markPlace,
   type PositionMark,
@@ -25,22 +26,17 @@ import {
   ChevronRight,
   List,
   Minus,
-  MoreHorizontal,
   Plus,
+  RotateCcw,
   Search,
   Type,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../../components/ui/dropdown-menu";
 import { Segmented } from "../../components/ui/segmented";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
@@ -48,9 +44,10 @@ import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
 import { EdgeColor } from "../../lib/room";
+import { useErrorMessage } from "../../lib/use-error-message";
 import { MarkList } from "../marks/mark-list";
 import type { Mark } from "../marks/marks";
-import { NoteDialog } from "../marks/note-dialog";
+import { NoteField } from "../marks/note-field";
 import { marksQuery } from "../marks/queries";
 import { useMarkActions } from "../marks/use-mark-actions";
 import { myReadingQuery, refreshReading } from "../reading/queries";
@@ -60,7 +57,9 @@ import {
   ignoreUnlessUnauthorized,
   shouldLogProgress,
 } from "../reading/tracking";
+import { useFinish } from "../reading/use-finish";
 import type { BookHit } from "./book-search";
+import { readerContentsId } from "./contents-id";
 import {
   type Box,
   FoliateEngine,
@@ -88,6 +87,7 @@ import {
 } from "./settings";
 import { sliderScale } from "./slider-scale";
 import { useBookSearch } from "./use-book-search";
+import { useFinishOffer } from "./use-finish-offer";
 
 const saveDebounceMs = 600;
 const progressDebounceMs = 1200;
@@ -119,7 +119,8 @@ const lastColour = (): HighlightColour => {
 /** What floats over the page: the choices for a selection or a highlight. */
 type Popover =
   | { kind: "selection"; selected: Selected }
-  | { kind: "highlight"; id: string; box: Box };
+  | { kind: "highlight"; id: string; box: Box; noting?: boolean }
+  | { kind: "bookmark"; id: string };
 
 const noQuote: Quote = { before: "", highlight: "", after: "" };
 
@@ -136,7 +137,7 @@ const sameScreen = (
 ) => a?.href === b.href && a.progression === b.progression;
 
 export function ReaderPage() {
-  const { t } = useTranslation(["reader", "common", "marks"]);
+  const { t } = useTranslation(["reader", "common", "marks", "reading"]);
   const { fileId } = useParams({ from: "/_app/read/$fileId" });
   const { mark: openMark } = useSearch({ from: "/_app/read/$fileId" });
   const navigate = useNavigate();
@@ -161,11 +162,12 @@ export function ReaderPage() {
     enabled: Boolean(bookId),
   });
   const epubMarks = (marks.data ?? []).filter((m) => m.format === "epub");
-  const [noted, setNoted] = useState<Mark | null>(null);
-  const markActions = useMarkActions(setNoted);
+  const [popover, setPopover] = useState<Popover | null>(null);
+  const markActions = useMarkActions((mark) =>
+    setPopover({ kind: "bookmark", id: mark.id }),
+  );
   const toast = useToast();
   const [tab, setTab] = useState<"contents" | "bookmarks">("contents");
-  const [popover, setPopover] = useState<Popover | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const [docked] = useState(
     () => window.matchMedia("(pointer: coarse)").matches,
@@ -265,12 +267,11 @@ export function ReaderPage() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isFindKey(event)) return;
       event.preventDefault();
-      // A note being typed stays in front.
-      if (!noted) openSearch();
+      openSearch();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [openSearch, noted]);
+  }, [openSearch]);
 
   const readingStatus = readingQuery.data?.current?.status;
   const pageCount = infoQuery.data?.pageCount ?? null;
@@ -473,15 +474,52 @@ export function ReaderPage() {
     }
   };
 
-  // Held here and not in the menu, which is gone before the start has succeeded.
+  // Held here and not in the button, which is gone before the start has succeeded.
   const start = useStartReading(bookId ?? "");
-  const startFromMenu = () => {
+  const startsAgain = readingStatus === "read" || readingStatus === "abandoned";
+  const pressedStart = useRef(false);
+  const contentsButton = useRef<HTMLButtonElement>(null);
+  const bookmarkButton = useRef<HTMLButtonElement>(null);
+  const bookmarkCard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (startsAgain || !pressedStart.current) return;
+    pressedStart.current = false;
+    // The pressed button has gone with the focus.
+    if (document.activeElement === document.body) {
+      contentsButton.current?.focus();
+    }
+  }, [startsAgain]);
+  const startAgain = () => {
+    pressedStart.current = true;
     const finished = readingStatus === "read";
     start.mutate(undefined, {
       onSuccess: () => {
         if (finished) void jump((engine) => engine.goToFraction(0));
       },
     });
+  };
+
+  const current = readingQuery.data?.current;
+  const offer = useFinishOffer(
+    bookId,
+    current ?? null,
+    place !== null && isAtEnd(place),
+  );
+  const finish = useFinish();
+  const errorMessage = useErrorMessage();
+  const finishBook = (title: string) => {
+    if (!bookId || !current) return;
+    // Finishing logs the last page itself.
+    clearTimeout(progressTimer.current);
+    pendingPage.current = null;
+    flushPosition();
+    finish.mutate(
+      { book: { id: bookId, title }, before: current },
+      {
+        onError: (error) =>
+          toast({ message: errorMessage(error), tone: "error" }),
+      },
+    );
   };
 
   const chooseHit = (hit: BookHit) => {
@@ -686,10 +724,12 @@ export function ReaderPage() {
       });
       return;
     }
+    const writeNote = (id: string) =>
+      setPopover({ kind: "highlight", id, box: selected.box, noting: true });
     if (plan.kind === "same") {
-      if (withNote) setNoted(plan.mark);
+      if (withNote) writeNote(plan.mark.id);
       else if (plan.mark.colour !== colour) {
-        void markActions.edit({ ...plan.mark, colour });
+        void markActions.recolour({ ...plan.mark, colour });
       }
       return;
     }
@@ -702,11 +742,16 @@ export function ReaderPage() {
       },
       plan.replaced,
     );
-    if (withNote) setNoted(added);
+    if (withNote) writeNote(added.id);
   };
 
   const tapped =
     popover?.kind === "highlight"
+      ? epubMarks.find((mark) => mark.id === popover.id)
+      : undefined;
+
+  const bookmarkNoted =
+    popover?.kind === "bookmark"
       ? epubMarks.find((mark) => mark.id === popover.id)
       : undefined;
 
@@ -719,7 +764,7 @@ export function ReaderPage() {
     if (popover?.kind === "selection") {
       highlightSelection(popover.selected, colour, false);
     } else if (tapped) {
-      void markActions.edit({ ...tapped, colour });
+      void markActions.recolour({ ...tapped, colour });
     }
   };
 
@@ -771,6 +816,7 @@ export function ReaderPage() {
 
         <div className="flex shrink-0 items-center gap-1">
           <button
+            ref={bookmarkButton}
             type="button"
             onClick={toggleBookmark}
             disabled={!place || !marks.data}
@@ -790,6 +836,8 @@ export function ReaderPage() {
             />
           </button>
           <button
+            ref={contentsButton}
+            id={readerContentsId}
             type="button"
             onClick={() => {
               setPopover(null);
@@ -822,14 +870,28 @@ export function ReaderPage() {
           >
             <Type aria-hidden size={20} />
           </button>
-          {bookId &&
-            (readingStatus === "read" || readingStatus === "abandoned") && (
-              <StartMenu
-                status={readingStatus}
-                pending={start.isPending}
-                onStart={startFromMenu}
-              />
-            )}
+          {bookId && startsAgain && (
+            <Button
+              variant="ghost"
+              size="small"
+              pending={start.isPending}
+              onClick={startAgain}
+              title={
+                readingStatus === "read"
+                  ? t("readAgain")
+                  : t("reading:abandoned.pickUp")
+              }
+              className="max-sm:px-2"
+              style={{ color: palette.ink }}
+            >
+              <RotateCcw aria-hidden size={18} />
+              <span className="max-sm:sr-only">
+                {readingStatus === "read"
+                  ? t("readAgain")
+                  : t("reading:abandoned.pickUp")}
+              </span>
+            </Button>
+          )}
         </div>
       </header>
 
@@ -854,7 +916,7 @@ export function ReaderPage() {
                 start={savedPosition}
                 fallbackFraction={fallbackFraction}
                 settings={settings}
-                controlsBlocked={panel !== null || noted !== null}
+                controlsBlocked={panel !== null}
                 highlights={highlights}
                 paint={paint}
                 hits={markedHits}
@@ -903,6 +965,37 @@ export function ReaderPage() {
                   : t("backToPercent", { percent: percentAt(back.start) })}
               </button>
             )}
+            {bookmarkNoted && (
+              <div
+                ref={bookmarkCard}
+                role="dialog"
+                aria-label={t("marks:note")}
+                className="pointer-events-auto w-full max-w-[26rem] rounded-2xl border p-3 shadow-lg"
+                style={{
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  color: palette.ink,
+                  colorScheme: palette.colorScheme,
+                }}
+              >
+                <NoteField
+                  key={bookmarkNoted.id}
+                  mark={bookmarkNoted}
+                  onSave={markActions.saveNote}
+                  palette={palette}
+                  startOpen
+                  onClose={() => {
+                    // Not when the field was left for something else.
+                    if (
+                      bookmarkCard.current?.contains(document.activeElement)
+                    ) {
+                      bookmarkButton.current?.focus();
+                    }
+                    setPopover(null);
+                  }}
+                />
+              </div>
+            )}
             {bookId && (
               <StartBar
                 bookId={bookId}
@@ -930,17 +1023,72 @@ export function ReaderPage() {
 
       {/* Footer */}
       <footer
-        className="flex h-10 shrink-0 items-center justify-between gap-4 border-t px-4 text-xs md:px-6"
+        // As high with the offer as without, so the page is not laid out anew.
+        className="flex h-10 shrink-0 items-center justify-between gap-4 border-t px-4 text-xs md:px-6 touch:h-12"
         style={{
           backgroundColor: palette.surface,
           borderColor: palette.border,
           color: palette.muted,
         }}
       >
-        <span className="min-w-0 max-w-1/3 shrink-0 truncate">
+        {/* In the slider's place, so that no text of the last page is covered. */}
+        {/* Always there: a live region is announced only when its text changes. */}
+        <div
+          className={
+            offer.shown
+              ? "@container flex min-w-0 flex-1 items-center gap-2"
+              : "contents"
+          }
+          style={{ color: palette.ink }}
+        >
+          <p
+            role="status"
+            className={
+              offer.shown
+                ? "min-w-0 font-semibold leading-tight @max-[20rem]:sr-only"
+                : "sr-only"
+            }
+          >
+            {offer.shown && t("lastPage")}
+          </p>
+          {offer.shown && (
+            <>
+              <Button
+                size="small"
+                className="h-8 min-h-0 shrink-0 text-xs touch:min-h-[44px] touch:text-xs"
+                style={{
+                  backgroundColor: palette.accent,
+                  color: palette.page,
+                }}
+                pending={finish.isPending}
+                onClick={() => finishBook(info?.title ?? "")}
+              >
+                {t("finishBook")}
+              </Button>
+              <button
+                type="button"
+                onClick={() => {
+                  offer.dismiss();
+                  contentsButton.current?.focus();
+                }}
+                aria-label={t("close")}
+                title={t("close")}
+                className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:opacity-75 touch:min-h-[44px] touch:min-w-[44px]"
+              >
+                <X aria-hidden size={18} />
+              </button>
+            </>
+          )}
+        </div>
+        <span
+          className={cn(
+            "min-w-0 max-w-1/3 shrink-0 truncate",
+            offer.shown && "hidden",
+          )}
+        >
           {activeChapter?.title ?? ""}
         </span>
-        {place && (
+        {place && !offer.shown && (
           <PageSlider
             value={aim ?? sliderScale(pageCount).valueAt(place.start)}
             pageCount={pageCount}
@@ -952,14 +1100,17 @@ export function ReaderPage() {
           />
         )}
         <span
-          className="ml-auto shrink-0 tabular-nums"
+          className={cn(
+            "ml-auto shrink-0 tabular-nums",
+            offer.shown && "max-sm:sr-only",
+          )}
           data-testid="reader-progress"
         >
           {progressLabel}
         </span>
       </footer>
 
-      {popover?.kind === "selection" && !noted && (
+      {popover?.kind === "selection" && (
         <HighlightPopover
           ref={popoverRef}
           box={popover.selected.box}
@@ -976,7 +1127,7 @@ export function ReaderPage() {
           }}
         />
       )}
-      {popover?.kind === "highlight" && tapped?.colour && !noted && (
+      {popover?.kind === "highlight" && tapped?.colour && (
         <HighlightPopover
           box={popover.box}
           theme={settings.theme}
@@ -985,14 +1136,20 @@ export function ReaderPage() {
           noted={Boolean(tapped.note)}
           shared={tapped.shared}
           onColour={chooseColour}
-          onNote={() => {
-            setPopover(null);
-            setNoted(tapped);
-          }}
+          note={
+            <NoteField
+              key={tapped.id}
+              mark={tapped}
+              onSave={markActions.saveNote}
+              palette={palette}
+              startOpen={popover.noting}
+            />
+          }
           onShare={(shared) => void markActions.share(tapped, shared)}
           onRemove={() => {
             setPopover(null);
             markActions.remove(tapped);
+            contentsButton.current?.focus();
           }}
           onClose={() => setPopover(null)}
         />
@@ -1041,8 +1198,8 @@ export function ReaderPage() {
                     jumpToMark(mark);
                     setPanel(null);
                   }}
-                  onEdit={setNoted}
-                  onColour={(mark) => void markActions.edit(mark)}
+                  onSaveNote={markActions.saveNote}
+                  onColour={(mark) => void markActions.recolour(mark)}
                   onShare={(mark, shared) =>
                     void markActions.share(mark, shared)
                   }
@@ -1195,40 +1352,6 @@ export function ReaderPage() {
           </div>
         </DialogContent>
       </Dialog>
-
-      <NoteDialog
-        mark={noted}
-        onClose={() => setNoted(null)}
-        onSave={(mark) => void markActions.edit(mark)}
-      />
     </div>
-  );
-}
-
-function StartMenu({
-  status,
-  pending,
-  onStart,
-}: {
-  status: "read" | "abandoned";
-  pending: boolean;
-  onStart: () => void;
-}) {
-  const { t } = useTranslation(["reader", "reading"]);
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={t("more")}
-        title={t("more")}
-        className="flex size-9 cursor-pointer items-center justify-center rounded-lg transition-opacity hover:opacity-75"
-      >
-        <MoreHorizontal aria-hidden size={20} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem disabled={pending} onSelect={onStart}>
-          {status === "read" ? t("readAgain") : t("reading:abandoned.pickUp")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

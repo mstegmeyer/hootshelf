@@ -1,10 +1,12 @@
-import { chapterAt, justMarkedMs, markAtMoment } from "@hootshelf/core";
+import { chapterAt, clock, justMarkedMs, markAtMoment } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { Bookmark } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { cn } from "../../lib/cn";
+import { Button } from "../../components/ui/button";
 import type { Mark } from "../marks/marks";
+import { NoteField } from "../marks/note-field";
 import { marksQuery } from "../marks/queries";
 import { useMarkActions } from "../marks/use-mark-actions";
 import { usePlayer, usePlayerTime } from "./player";
@@ -41,18 +43,20 @@ export function usePlayerMarks() {
 export type PlayerMarks = ReturnType<typeof usePlayerMarks>;
 
 /** Sets a bookmark at this moment, or takes back the one just set. */
-export function MarkButton({
+function MarkButton({
   marks,
-  className,
+  ref,
 }: {
   marks: PlayerMarks;
-  className?: string;
+  ref: Ref<HTMLButtonElement>;
 }) {
   const { t } = useTranslation("marks");
   const { playing, line } = usePlayer();
   const time = usePlayerTime();
   const { justSet } = marks;
   const label = justSet ? t("removeBookmark") : t("bookmarkMoment");
+  const saved =
+    justSet?.time != null && t("savedAt", { time: clock(justSet.time) });
 
   const toggle = () => {
     if (justSet) {
@@ -64,41 +68,97 @@ export function MarkButton({
     const there = markAtMoment(marks.marks, time);
     if (there) {
       marks.setJustSet(there.id);
-      marks.actions.offerNote(there);
       return;
     }
     const chapter = chapterAt(line, time);
-    const added = marks.actions.add({
-      bookId: playing.bookId,
-      format: "audio",
-      locator: JSON.stringify({
-        title: chapter.title,
-        time: Math.max(0, time - chapter.start),
-      }),
-      time,
-      duration: line.duration,
-    });
+    // The button itself says so, and offers the note.
+    const added = marks.actions.add(
+      {
+        bookId: playing.bookId,
+        format: "audio",
+        locator: JSON.stringify({
+          title: chapter.title,
+          time: Math.max(0, time - chapter.start),
+        }),
+        time,
+        duration: line.duration,
+      },
+      { quiet: true },
+    );
     marks.setJustSet(added.id);
   };
 
   return (
-    <button
-      type="button"
-      aria-pressed={Boolean(justSet)}
-      aria-label={label}
-      title={label}
-      disabled={!marks.query.data}
-      onClick={toggle}
-      className={cn(
-        "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-raised md:size-10",
-        className,
+    <>
+      {/* There before it says something, so that a screen reader hears it. */}
+      <span role="status" className="sr-only">
+        {saved}
+      </span>
+      <Button
+        ref={ref}
+        variant="glass"
+        aria-pressed={Boolean(justSet)}
+        title={label}
+        // The words on it, and what pressing it again does.
+        aria-label={saved ? `${saved}. ${label}` : undefined}
+        // Never `disabled`: it keeps the focus.
+        blocked={!marks.query.data}
+        onClick={toggle}
+        className="rounded-full tabular-nums"
+      >
+        <Bookmark
+          aria-hidden
+          size={18}
+          fill={justSet ? "currentColor" : "none"}
+        />
+        {saved || label}
+      </Button>
+    </>
+  );
+}
+
+/**
+ * The bookmark button, and beside it the note of the bookmark just set, which
+ * is written here, also for one chosen in the list.
+ */
+export function BookmarkControls({ marks }: { marks: PlayerMarks }) {
+  const { t } = useTranslation(["marks", "audiobooks"]);
+  const { noted, justSet, setNoted } = marks;
+  const mark = noted && (marks.marks.find((m) => m.id === noted.id) ?? noted);
+  const button = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLDivElement>(null);
+  // The field saves as it goes, and is closed when the player is there again.
+  useEffect(() => () => setNoted(null), [setNoted]);
+  /** The focus goes back to the button only from the field, not from elsewhere. */
+  const close = () => {
+    const hadFocus = field.current?.contains(document.activeElement);
+    flushSync(() => setNoted(null));
+    if (hadFocus) button.current?.focus();
+  };
+  return (
+    <>
+      <MarkButton marks={marks} ref={button} />
+      {mark ? (
+        <div ref={field} className="basis-full text-left">
+          <NoteField
+            key={mark.id}
+            mark={mark}
+            startOpen
+            onSave={marks.actions.saveNote}
+            onClose={close}
+          />
+        </div>
+      ) : (
+        justSet && (
+          <Button
+            variant="glass"
+            onClick={() => setNoted(justSet)}
+            className="max-w-full rounded-full"
+          >
+            <span className="truncate">{justSet.note ?? t("noteField")}</span>
+          </Button>
+        )
       )}
-    >
-      <Bookmark
-        aria-hidden
-        size={20}
-        fill={justSet ? "currentColor" : "none"}
-      />
-    </button>
+    </>
   );
 }

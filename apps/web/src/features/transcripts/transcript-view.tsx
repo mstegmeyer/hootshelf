@@ -8,7 +8,6 @@ import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
-import { useDesktop } from "../../lib/use-desktop";
 import type { PlayerBook } from "../audiobooks/tracking";
 import { bookQuery } from "../books/queries";
 import { LineHits, usePlayHit } from "./line-hits";
@@ -22,7 +21,6 @@ import { ReadAlong } from "./read-along";
 import { TranscribeSection } from "./transcribe-section";
 import { TranscriptBody } from "./transcript-dialog";
 import { useKeepFocus } from "./use-keep-focus";
-import { useTranscriber } from "./use-transcriber";
 
 const limit = 100;
 
@@ -50,32 +48,14 @@ export function useDropLineSearch(fileId: string | undefined) {
   }, [fileId]);
 }
 
-/**
- * Whether the player shows the open audiobook's transcript. It closes when the
- * transcript has gone, but not while its removal can be undone or while
- * another one is being made in its place.
- */
-export function useTranscriptPanel(
-  fileId: string | undefined,
-  { desktop }: { desktop: boolean },
-) {
-  const [isOpen, setIsOpen] = useState(false);
+/** Whether a search of this audiobook was asked for and is not yet answered. */
+export function useLineSearchAsked(fileId: string | undefined) {
   const { data } = useQuery({
     ...transcriptQuery(fileId ?? ""),
     enabled: fileId !== undefined,
   });
-  const { state } = useTranscriber();
-  const isTaken =
-    state.current?.fileId === fileId ||
-    state.waiting.some((waiting) => waiting.fileId === fileId);
-  if (isOpen && data && !data.transcript && !isTaken) setIsOpen(false);
-
   const asked = useSyncExternalStore(subscribe, () => wanted);
-  // The bar and the sheet are both there; only the one on show answers.
-  const onShow = useDesktop() === desktop;
-  const isAsked = onShow && asked === fileId && !!data?.transcript;
-  if (isAsked && !isOpen) setIsOpen(true);
-  return [isOpen, setIsOpen, isAsked] as const;
+  return asked === fileId && !!data?.transcript;
 }
 
 /**

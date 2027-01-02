@@ -10,7 +10,7 @@ export default {
   expectedNone: "Hier staat nog geen boek geregistreerd",
   drawing:
     "Scan de barcode van elk boek dat hier staat. De lijst laat daarna zien welke boeken niet zijn gescand en welke ergens anders horen.",
-  inside: "Locaties erin meenemen",
+  inside: "Plekken erin meenemen",
   start: "Beginnen met scannen",
   noBarcode: "Geen barcode? Vink het boek aan in de lijst.",
   list: "Naar de lijst",

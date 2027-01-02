@@ -24,7 +24,7 @@ export function flight(from: Box, to: Box): string | null {
  * Moves a picture of `from` onto `to`, above everything. Both stay where they
  * are and can be used. Measured now, so `from` may go right after.
  */
-export function fly(from: Element, to: Element): void {
+export function fly(from: Element, to: Element): HTMLElement | undefined {
   const start = from.getBoundingClientRect();
   const transform = flight(start, to.getBoundingClientRect());
   if (!transform) return;
@@ -49,4 +49,5 @@ export function fly(from: Element, to: Element): void {
   });
   const done = () => picture.remove();
   move.finished.then(done, done);
+  return picture;
 }

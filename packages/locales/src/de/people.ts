@@ -12,8 +12,6 @@ export default {
   has: {
     since: "Hat <1>{{title}}</1> seit dem {{date}}",
     sinceToday: "Hat <1>{{title}}</1> seit heute",
-    due: "Hat <1>{{title}}</1> seit dem {{date}}, zurück bis zum {{due}}",
-    dueSinceToday: "Hat <1>{{title}}</1> seit heute, zurück bis zum {{due}}",
     overdue_one:
       "Hat <1>{{title}}</1> seit dem {{date}}, <2>überfällig: fällig war es am {{due}}, vor {{count}} Tag</2>",
     overdue_other:
@@ -22,7 +20,6 @@ export default {
   lentUs: {
     since: "Hat dir <1>{{title}}</1> am {{date}} geliehen",
     sinceToday: "Hat dir <1>{{title}}</1> heute geliehen",
-    due: "Hat dir <1>{{title}}</1> geliehen, zurück bis zum {{due}}",
     overdue_one:
       "Hat dir <1>{{title}}</1> geliehen, <2>überfällig: fällig war es am {{due}}, vor {{count}} Tag</2>",
     overdue_other:
@@ -48,7 +45,7 @@ export default {
     lend: "{{name}} ein Buch leihen",
     delete: "{{name}} löschen",
     exists: "Es gibt schon jemanden namens {{name}}",
-    renamePress: "{{name}}, umbenennen",
+    renamePress: "{{name}} umbenennen",
     nameEmpty: "Ein Name darf nicht leer sein.",
   },
   member: {

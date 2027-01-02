@@ -16,7 +16,8 @@ const add = {
     pages_other: "{{count}} pages",
   },
   whose: {
-    ours: "It is ours",
+    ours_one: "It is ours",
+    ours_other: "Ours",
     more: "One more copy",
     wishlist: "Wishlist",
     is_one: "This book is",
@@ -25,7 +26,8 @@ const add = {
     where_other: "Where do they go?",
     without: "Without a place",
     elsewhere: "Another place",
-    who: "Who does it belong to?",
+    who_one: "Who does it belong to?",
+    who_other: "Who do they belong to?",
     wishHint:
       "It goes on your wishlist, which others can see if you share it. It does not count as yours.",
   },

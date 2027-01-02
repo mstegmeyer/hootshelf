@@ -96,7 +96,7 @@ export default {
           "Iemand heeft een pagina ingevoerd die voorbij dit aantal ligt.",
         person: "De persoon is intussen verwijderd.",
         returnDate: "De uitlening begint nu na deze datum.",
-        place: "De locatie is intussen verwijderd.",
+        place: "De plek is intussen verwijderd.",
         other: "De server heeft de gegevens niet geaccepteerd.",
       },
       other: "De server heeft de wijziging niet geaccepteerd ({{code}}).",

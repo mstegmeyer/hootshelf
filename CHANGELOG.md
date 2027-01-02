@@ -19,6 +19,7 @@ Older versions are described on the
 - **Library:** all filters are in one place, and the books that stay move instead of the page going empty.
 - **Several books at once:** in the web app, moving them and giving them a genre each take one choice, with Undo.
 - **Lending** in the web app is a face to press and a day to give the book back, with Undo.
+- **Lending** in the web app is a face to press and a day to give the book back, with Undo. A loan is changed right in its row, without a window.
 - **Undo** in place of questions: for ten seconds you can bring back what you deleted. Revoking an app password or an API key asks first.
 - **What you want to read** goes into your own order, by dragging.
 - **The page you have reached** is changed by dragging the bar or typing the number.
@@ -29,6 +30,7 @@ Older versions are described on the
 - **A book's details** are changed in the phone apps right where you read them, one by one, and can be compared with the catalogues.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. It counts down on its button, and the speed says how long the rest takes.
 - **Transcripts** have a search field on top, and on the web one button makes one.
+- **The player** in the web app is a small bar that grows into a large player with the transcript.
 - **The player** in the phone apps has a large cover, its controls under your thumb, and room for the whole transcript.
 - **Phone apps:** four places instead of five tabs: Today, Library, Journal and People. One field, **Find**, finds and adds books.
 - **Finishing a book** in the web app opens one window for your stars, a note, the day and what comes next.
@@ -39,7 +41,7 @@ Older versions are described on the
 - **Web app:** a button shows when saving takes a moment, and you keep your place when you move through the page with the Tab key.
 - **Web app:** deleting asks less: for ten seconds, "Undo" brings back what you deleted.
 - **Web app:** revoking an app password or an API key asks first, because it stops working at once.
-- **Web app:** an import is sorted into what is ready, what needs your decision and what cannot be read, and starts without waiting for the catalogues.
+- **Web app:** an import, of files or of a reading history, is sorted into what is ready, what needs your decision and what cannot be read, and starts without waiting for the catalogues.
 - **Web app:** on your own page, drag your wishes into order and see your wishlist as others do.
 - **Web app:** one press marks a book as returned, and "Undo" takes it back. Another day is in the "…" menu.
 - **A loan** in the phone apps is changed on its card: due date and note right there, the rest from the "…" menu.
@@ -65,16 +67,17 @@ Older versions are described on the
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 - "Not finished yet" keeps your rating and your note.
 - A series goes by itself with its last book, and on the web you rename it right in the library.
-- **Highlights and bookmarks** of a book are one list in the phone apps, and a note is written right on its entry.
+- **Highlights and bookmarks** of a book are one list, on the web and in the phone apps, and a note is written right on its entry. On the last page the web reader offers to finish the book.
 - **Web app:** rename genres in their list or add one while choosing it, and sort the book catalogues by dragging, also by touch.
 - **Web app:** connecting a phone, an e-reader or an assistant takes three steps, and the page notices when it worked.
 - **Phone apps:** connect your phone by scanning the code in the web app: the app starts with the camera.
 - **Web app:** adding someone who can sign in takes a name and an e-mail address.
-- **Web app:** the library can show your books as spines on their shelves, and you drag a book to where it stands now.
+- **Web app:** the library can show your books as spines on their shelves: drag a book to where it stands now, and add, rename and move places right there. "Location" is now "Place" everywhere.
 
 ### Fixed
 
 - Android app: pages no longer keep the old colours when your device changes between light and dark while the app is closed.
+- Android app: the keyboard no longer covers the field for the server address when you sign in.
 
 ### App stores: English
 

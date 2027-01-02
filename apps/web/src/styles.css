@@ -319,6 +319,20 @@
       transform: translateY(100%);
     }
   }
+  /* Out of the bar and back into it, which `--from-box` leaves of the window. */
+  @keyframes player-in {
+    from {
+      clip-path: var(--from-box);
+    }
+    to {
+      clip-path: inset(0 0 0 0 round 0);
+    }
+  }
+  @keyframes player-out {
+    to {
+      clip-path: var(--from-box);
+    }
+  }
   @keyframes pulse {
     50% {
       opacity: 0.5;
@@ -335,6 +349,8 @@
   --animate-icon-out: icon-out var(--d-quick) var(--ring-delay) forwards;
   --animate-text-out: text-out var(--d-quick) var(--ring-delay) forwards;
   --animate-added: added var(--d-quick) var(--added-for) backwards;
+  --animate-player-in: player-in var(--d-settle) var(--ease-settle);
+  --animate-player-out: player-out var(--d-settle) var(--ease-settle) forwards;
   --animate-late-in: fade-in var(--d-quick) var(--late) backwards;
 }
 
@@ -542,6 +558,22 @@
   --color-danger-tint: #5c1c17;
   --color-danger-tint-hover: #70251e;
 }
+/* The large player, on the room of its book's tone. */
+.player-full {
+  /* White words stand on the switch, which the app's own colours hide. */
+  --color-segment: rgb(255 255 255 / 0.1);
+  --color-thumb: rgb(255 255 255 / 0.18);
+  /* Where `player-out` starts from, which names only where it ends. */
+  clip-path: inset(0 0 0 0 round 0);
+  --color-ink-nav: #ffffff;
+  --color-control: rgb(255 255 255 / 0.6);
+  --color-accent-tint: rgb(255 255 255 / 0.14);
+  --color-scrim: #000000;
+  /* The edge's unplayed part, which must be seen on every tone. */
+  --track: rgb(255 255 255 / 0.5);
+  --focus: #ffffff;
+}
+
 /* Two covers of Today's open books changing places. */
 ::view-transition-group(*.stage-cover) {
   animation-duration: var(--d-snap);

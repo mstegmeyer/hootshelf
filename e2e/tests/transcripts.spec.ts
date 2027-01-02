@@ -9,6 +9,7 @@ import {
   setupAdmin,
   test,
 } from "../fixtures.ts";
+import { openTranscriptView } from "../player-view.ts";
 import { toasts } from "../toast.ts";
 
 const title = "Long Road";
@@ -86,15 +87,6 @@ function noteChanges(page: Page, path: RegExp) {
 const bar = (page: Page) =>
   page.getByRole("region", { name: "Audiobook player" });
 
-/** Where the player's controls are: in the bar, or at phone width in its sheet. */
-async function controls(page: Page) {
-  if (test.info().project.name === "desktop") return bar(page);
-  await bar(page)
-    .getByRole("button", { name: "Show the player controls" })
-    .click();
-  return page.getByRole("dialog", { name: title });
-}
-
 const playedSeconds = (page: Page) =>
   page
     .locator("audio")
@@ -153,8 +145,7 @@ test("finding a line in an audiobook and playing from it", async ({
   await expect.poll(() => playedSeconds(page)).toBeGreaterThanOrEqual(10);
   expect(await playedSeconds(page)).toBeLessThan(15);
 
-  const player = await controls(page);
-  await player.getByRole("button", { name: "Transcript", exact: true }).click();
+  const player = await openTranscriptView(page, title);
   const field = player.getByRole("searchbox", { name: "Search for a line" });
   const spoken = player.locator("[data-line]");
   await expect(spoken).toHaveCount(3);
@@ -479,19 +470,6 @@ const searchField = (page: Page) =>
     .getByRole("searchbox", { name: "Search for a line" })
     .locator("visible=true");
 
-/** In the bar, or at phone width in its sheet, whichever is open already. */
-const transcriptButton = (page: Page) =>
-  page
-    .getByRole("button", { name: "Transcript", exact: true })
-    .locator("visible=true");
-
-async function expandPlayer(page: Page) {
-  if (test.info().project.name === "desktop") return;
-  await bar(page)
-    .getByRole("button", { name: "Show the player controls" })
-    .click();
-}
-
 test("another audiobook starts its transcript afresh", async ({
   page,
   audiobookDir,
@@ -499,19 +477,15 @@ test("another audiobook starts its transcript afresh", async ({
   const [first, second] = await seedTwo(page, audiobookDir);
   await page.goto(`/books/${first.id}`);
   await startListening(page);
-  await expandPlayer(page);
-  await transcriptButton(page).click();
+  await openTranscriptView(page, first.name);
   await searchField(page).fill("hinaus");
-  if (test.info().project.name !== "desktop") {
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
-  }
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
 
   await visit(page, second.name);
   await startListening(page);
-  await expandPlayer(page);
   await expect(searchField(page)).toHaveCount(0);
-  await transcriptButton(page).click();
+  await openTranscriptView(page, second.name);
   await expect(searchField(page)).toHaveValue("");
 });
 
@@ -546,15 +520,14 @@ test("a search asked for a book that another one overtakes is dropped", async ({
 test("the book's search brings the field back from under More", async ({
   page,
   audiobookDir,
-  isMobile,
 }) => {
-  test.skip(isMobile, "the sheet covers the book's page");
   const { bookId } = await seedTranscript(page, audiobookDir);
   await page.goto(`/books/${bookId}`);
   await startListening(page);
-  await transcriptButton(page).click();
-  await bar(page).getByRole("button", { name: "More", exact: true }).click();
+  const player = await openTranscriptView(page, title);
+  await player.getByRole("button", { name: "More", exact: true }).click();
   await expect(searchField(page)).toHaveCount(0);
+  await player.getByRole("button", { name: "Back to the page" }).click();
   await rowAction(page, contentsRow(page, "Audiobook"), "Search for a line");
   await expect(searchField(page)).toBeFocused();
 });
@@ -566,11 +539,10 @@ test("the focus goes to what takes the place of More and Done", async ({
   const { bookId } = await seedTranscript(page, audiobookDir);
   await page.goto(`/books/${bookId}`);
   await startListening(page);
-  await expandPlayer(page);
+  await openTranscriptView(page, title);
   const more = page
     .getByRole("button", { name: "More", exact: true })
     .locator("visible=true");
-  await transcriptButton(page).click();
   await more.press("Enter");
   const done = page
     .getByRole("button", { name: "Done", exact: true })

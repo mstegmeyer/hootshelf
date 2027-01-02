@@ -92,7 +92,6 @@ test("finishing from Today and with the last page opens the same window", async 
 test("the end in the player opens the moment", async ({
   page,
   audiobookDir,
-  isMobile,
 }) => {
   await setupAdmin(page);
   const book = await importAudiobook(page, audiobookDir, "Two Files", [
@@ -106,13 +105,8 @@ test("the end in the player opens the moment", async ({
     .click();
   const bar = page.getByRole("region", { name: "Audiobook player" });
   await expect(bar).toBeVisible();
-  let player = bar;
-  if (isMobile) {
-    await bar.getByRole("button", { name: "Show the player controls" }).click();
-    player = page.getByRole("dialog", { name: "Two Files" });
-  }
   // The two files last seconds, which play to their end by themselves.
-  await player.getByRole("button", { name: "Finish book" }).click();
+  await bar.getByRole("button", { name: "Finish Two Files" }).click();
 
   await expect(moment(page, "Two Files")).toBeVisible();
   expect((await readingOf(page, book.id)).endedOn).toBe(today(december));

@@ -22,10 +22,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import type { EditInPlaceHandle } from "../../components/ui/edit-in-place";
 import { cn } from "../../lib/cn";
 import { useToday } from "../../lib/use-today";
 import { Spine } from "../books/spine";
 import { BookLink, type BookSelection, shiftHeld } from "./book-views";
+import {
+  looseMenuId,
+  type PlaceActions,
+  PlaceMenu,
+  PlaceName,
+  placeMenuId,
+} from "./place-menu";
 import type { Shelf, ShelfSpine } from "./shelves";
 
 /** What a shelf in sight draws at once, and again near the end of it. */
@@ -73,18 +81,101 @@ export function ShelfTitle({ shelf }: { shelf: Shelf }) {
   const { t } = useTranslation("library");
   const full = useShelfName()(shelf);
   // Below a room's heading its own name says enough.
-  const own =
-    shelf.kind === "loose" && shelf.path.length > 0
-      ? t("shelves.lyingAbout")
-      : shelf.path.length > 1
-        ? shelf.path.at(-1)
-        : full;
-  if (own === full) return full;
+  if (shelf.kind === "loose" && shelf.path.length > 0) {
+    return t("shelves.lyingAbout");
+  }
+  return shelf.path.at(-1) ?? full;
+}
+
+/** What the places on the shelves can be told to do. */
+export type PlaceTools = {
+  /** Whether a filter leaves places out, so that a new one would not show. */
+  narrowed: boolean;
+  /** The place that takes the focus as soon as it stands here. */
+  focus?: string | null;
+  onFocused: () => void;
+  addInside: (placeId: string) => void;
+  move: (placeId: string) => void;
+  /** How many books stand in the place itself, whatever is filtered for. */
+  standing: (placeId: string) => number;
+  moveBooks: (placeId: string, menuId: string) => void;
+  remove: (placeId: string) => void;
+};
+
+/** The name and count of a shelf or of a room, and what can be done to it. */
+export function ShelfHeader({
+  shelf,
+  tools,
+  icon: Icon,
+  className,
+  titleClassName,
+}: {
+  shelf: Shelf;
+  tools: PlaceTools;
+  icon?: LucideIcon;
+  className: string;
+  titleClassName: string;
+}) {
+  const full = useShelfName()(shelf);
+  const { place, kind, count } = shelf;
+  /** What lies about in a room has the room's place, but is not it. */
+  const named = kind === "loose" ? undefined : (place ?? undefined);
+  const header = useRef<HTMLElement>(null);
+  const name = useRef<EditInPlaceHandle>(null);
+  const isFocused = named !== undefined && tools.focus === named.id;
+  const { onFocused } = tools;
+
+  useEffect(() => {
+    if (!isFocused) return;
+    const active = document.activeElement;
+    // Somewhere else the focus is the person's, who has gone on.
+    if (active === document.body || header.current?.contains(active)) {
+      name.current?.focus();
+      header.current?.scrollIntoView({ block: "nearest" });
+    }
+    onFocused();
+  }, [isFocused, onFocused]);
+
+  const actions: PlaceActions = named
+    ? {
+        rename: () => name.current?.edit(),
+        addInside: tools.narrowed ? undefined : () => tools.addInside(named.id),
+        move: () => tools.move(named.id),
+        remove: () => tools.remove(named.id),
+      }
+    : {};
+  const menuId =
+    place && (kind === "loose" ? looseMenuId : placeMenuId)(place.id);
+  const standing = place && kind !== "heading" ? tools.standing(place.id) : 0;
+  if (menuId && place && standing > 0) {
+    actions.moveBooks = () => tools.moveBooks(place.id, menuId);
+  }
+
   return (
-    <>
-      <span aria-hidden>{own}</span>
-      <span className="sr-only">{full}</span>
-    </>
+    <header ref={header} className={cn("flex items-center gap-3", className)}>
+      {Icon && <Icon aria-hidden size={19} className="shrink-0" />}
+      {named ? (
+        <h2 aria-label={named.name} className={cn("min-w-0", titleClassName)}>
+          <PlaceName ref={name} place={named} path={full} />
+        </h2>
+      ) : (
+        <h2 className={cn("min-w-0", titleClassName)}>
+          <ShelfTitle shelf={shelf} />
+        </h2>
+      )}
+      <span aria-hidden className="text-ink-muted tabular-nums">
+        {count}
+      </span>
+      {menuId && (named || actions.moveBooks) && (
+        <PlaceMenu
+          id={menuId}
+          name={full}
+          isRoom={shelf.path.length <= 1}
+          bookCount={standing}
+          actions={actions}
+        />
+      )}
+    </header>
   );
 }
 
@@ -109,10 +200,12 @@ export function ShelfRow({
   shelf,
   selection,
   actions,
+  tools,
 }: {
   shelf: Shelf;
   selection?: BookSelection;
   actions: ShelfActions;
+  tools: PlaceTools;
 }) {
   const { t } = useTranslation("library");
   const name = useShelfName()(shelf);
@@ -204,22 +297,20 @@ export function ShelfRow({
     <section
       {...(dropKey && actions.targetProps(dropKey))}
       aria-label={name}
-      className="flex min-w-[min(100%,330px)] max-w-full flex-[1_1_auto] flex-col justify-end pb-4"
+      className="flex flex-1 flex-col justify-end pb-4"
       style={{
         // A shelf outside the window is an empty board of the right size.
         contentVisibility: "auto",
         containIntrinsicSize: `auto ${widthOf(spines) + boardPadding}px auto ${shelfHeight}px`,
       }}
     >
-      <header className="mb-3.5 flex items-center gap-3">
-        <Icon aria-hidden size={19} className="shrink-0" />
-        <h2 className="min-w-0 font-semibold font-serif text-[21px] leading-7">
-          <ShelfTitle shelf={shelf} />
-        </h2>
-        <span aria-hidden className="text-ink-muted tabular-nums">
-          {shelf.count}
-        </span>
-      </header>
+      <ShelfHeader
+        shelf={shelf}
+        tools={tools}
+        icon={Icon}
+        className="mb-3.5"
+        titleClassName="font-semibold font-serif text-[21px] leading-7"
+      />
       <ul
         ref={board}
         aria-label={`${name}, ${count}`}

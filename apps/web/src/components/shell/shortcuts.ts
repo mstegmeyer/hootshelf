@@ -16,6 +16,8 @@ export type KeyPress = {
   target: { tagName: string; isContentEditable: boolean } | null;
   /** Whether a dialog, menu or listbox is open anywhere on the page. */
   overlayOpen: boolean;
+  /** Whether the large player is open, which the search is behind. */
+  inPlayer?: boolean;
 };
 
 export type ShortcutContext = {
@@ -41,7 +43,7 @@ export function shortcutFor(
   const key = press.key.length === 1 ? press.key.toLowerCase() : press.key;
   // Some layouts need Shift for `/` (and then Shift+/ is `?`), so `/` counts
   // whatever Shift does; `?` keeps its meaning.
-  if (key === "/") return "search";
+  if (key === "/") return press.inPlayer ? null : "search";
   if (!playerOpen || press.shiftKey) return null;
   if (key === " ") {
     // Space presses a focused button or link, and holding it must not repeat.
@@ -66,9 +68,11 @@ export function keyPressOf(event: KeyboardEvent): KeyPress {
     repeat: event.repeat,
     defaultPrevented: event.defaultPrevented,
     target,
+    // The large player takes the player's keys, what opens over it does not.
     overlayOpen:
       document.querySelector(
-        '[role="dialog"], [role="menu"], [role="listbox"]',
+        '[role="dialog"]:not([data-player-full]), [role="menu"], [role="listbox"]',
       ) !== null,
+    inPlayer: document.querySelector("[data-player-full][role]") !== null,
   };
 }

@@ -69,7 +69,7 @@ export default {
     takeOut: "Llévate tus datos",
     takeOutIntro: "Archivos CSV que abre cualquier hoja de cálculo.",
     library: "Biblioteca",
-    libraryHint: "Todos los libros con sus ubicaciones, para todo el hogar.",
+    libraryHint: "Todos los libros con sus lugares, para todo el hogar.",
     reading: "Historial de lectura",
     readingHint: "Solo el tuyo.",
     download: "Descargar",

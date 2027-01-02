@@ -286,6 +286,20 @@ describe("signIn", () => {
     });
   });
 
+  it("calls an address that is none invalid, as a wrong password", async () => {
+    const fakeFetch: typeof fetch = async () =>
+      new Response(
+        JSON.stringify({
+          error: { code: "bad_request", message: "Invalid email" },
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      );
+
+    expect(
+      await signIn("https://books.example.net", "ada", "secret", fakeFetch),
+    ).toEqual({ ok: false, error: "invalid" });
+  });
+
   it("maps invalid_credentials to invalid", async () => {
     const fakeFetch: typeof fetch = async () =>
       new Response(

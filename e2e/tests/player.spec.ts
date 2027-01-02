@@ -11,6 +11,7 @@ import {
   stopClock,
   test,
 } from "../fixtures.ts";
+import { openPlayer } from "../player-view.ts";
 import { moment, notFinished, setStatus, signIn, today } from "../reading.ts";
 import { toasts } from "../toast.ts";
 
@@ -43,17 +44,7 @@ const lengthen = (page: Page) =>
     });
   });
 
-/** Where the controls are: in the bar, or at phone width in its sheet. */
-async function controls(page: Page) {
-  if (test.info().project.name === "desktop") return bar(page);
-  const sheet = page.getByRole("dialog", { name: title });
-  if (!(await sheet.isVisible())) {
-    await bar(page)
-      .getByRole("button", { name: "Show the player controls" })
-      .click();
-  }
-  return sheet;
-}
+const controls = (page: Page) => openPlayer(page, title);
 
 async function setUp(page: Page, audiobookDir: string) {
   await setupAdmin(page);
@@ -713,7 +704,7 @@ test("the end offers to finish", async ({ page, audiobookDir }) => {
     .getByRole("slider", { name: "Position in the chapter" })
     .press("End");
   await expect(shown(player, "You reached the end.")).toBeVisible();
-  await player.getByRole("button", { name: "Finish book" }).click();
+  await player.getByRole("button", { name: `Finish ${title}` }).click();
   await expect(moment(page, title)).toBeVisible();
   await expect
     .poll(async () => (await reading(page, book.id))?.status)
@@ -861,4 +852,296 @@ test("a lost connection while saving does not interrupt listening", async ({
   await expect(page).toHaveURL(new RegExp(`/books/${book.id}$`));
   await expect(player).toBeVisible();
   await expect(player.getByRole("button", { name: "Pause" })).toBeVisible();
+});
+
+const isPhone = () => test.info().project.name === "phone";
+
+const sound = (page: Page) =>
+  page.locator("audio").evaluate((audio: HTMLAudioElement) => ({
+    at: audio.currentTime,
+    paused: audio.paused,
+  }));
+
+test("the bar keeps its few controls", async ({ page, audiobookDir }) => {
+  await setUp(page, audiobookDir);
+  await listen(page);
+  await expect(
+    bar(page).getByRole("button").locator("visible=true"),
+  ).toHaveText(
+    isPhone() ? [/Two Files/, ""] : [/Two Files/, /15/, "", /30/, "1×", "", ""],
+  );
+  await expect(bar(page).getByRole("slider")).toHaveCount(1);
+});
+
+test("the sound goes on while the player grows and shrinks", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, title, ["long.mp3"]);
+  await page.goto(`/books/${book.id}`);
+  await listen(page);
+  await expect.poll(async () => (await sound(page)).at).toBeGreaterThan(0);
+  await page.locator("audio").evaluate((audio: HTMLAudioElement) => {
+    audio.addEventListener("pause", () => {
+      audio.dataset.paused = "true";
+    });
+  });
+  const before = (await sound(page)).at;
+
+  const large = await controls(page);
+  await expect.poll(async () => (await sound(page)).at).toBeGreaterThan(before);
+  const inside = (await sound(page)).at;
+  await large.getByRole("button", { name: "Back to the page" }).click();
+  await expect(large).toBeHidden();
+  await expect.poll(async () => (await sound(page)).at).toBeGreaterThan(inside);
+  await expect(page.locator("audio")).not.toHaveAttribute("data-paused");
+});
+
+test("the large player is a dialog that Back closes", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setUp(page, audiobookDir);
+  await page.goto("/library");
+  await page.getByRole("link", { name: title }).first().click();
+  await listen(page);
+  const url = page.url();
+  const cover = bar(page).getByRole("button", {
+    name: "Show the player controls",
+  });
+
+  const large = await controls(page);
+  await expect(large).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(
+    large.getByRole("button", { name: "Play", exact: true }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(large).toBeHidden();
+  await expect(page).toHaveURL(url);
+  await expect(cover).toBeFocused();
+
+  await cover.click();
+  await page.keyboard.press("Escape");
+  await expect(large).toBeHidden();
+  await expect(cover).toBeFocused();
+  // Closing took the player's entry out again.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/library/);
+});
+
+test("a book opened from the player leaves no dead entry", async ({
+  page,
+  audiobookDir,
+}) => {
+  const book = await setUp(page, audiobookDir);
+  await listen(page);
+  await page.goto("/library");
+  const large = await controls(page);
+  await large.getByRole("link", { name: title }).click();
+  await expect(page).toHaveURL(new RegExp(`/books/${book.id}`));
+  await expect(large).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/library/);
+  await expect(large).toBeHidden();
+});
+
+test("a reload with the large player open shows the page with the bar", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setUp(page, audiobookDir);
+  await listen(page);
+  await page.goto("/library");
+  await page.getByRole("link", { name: title }).first().click();
+  await controls(page);
+  await page.reload();
+  await expect(bar(page)).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/library/);
+});
+
+test("a note for a bookmark is written where the bookmark was set", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setUp(page, audiobookDir);
+  await listen(page);
+  const large = await controls(page);
+  await large.getByRole("button", { name: "Pause" }).click();
+  await large.getByRole("button", { name: "Bookmark this moment" }).click();
+  await expect(large.getByRole("status")).toHaveText(/^Saved at 0:00/);
+  await expect(
+    large.getByRole("button", { name: /^Saved at 0:00.*\. Remove bookmark$/ }),
+  ).toBeVisible();
+  await large.getByRole("button", { name: "Add a note" }).click();
+  const field = large.getByRole("textbox", { name: "Your note" });
+  await expect(field).toBeFocused();
+  await field.fill("The swallow");
+  await field.press("ControlOrMeta+Enter");
+  await expect(field).toBeHidden();
+  await expect(large).toBeVisible();
+  await large.getByRole("button", { name: "Chapters" }).click();
+  const list = page.getByRole("dialog", { name: "Chapters" });
+  await list.getByRole("button", { name: "Bookmarks" }).click();
+  await expect(list.getByText("The swallow")).toBeVisible();
+  await list.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Edit note" }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("The swallow");
+  await field.press("Escape");
+  await expect(large).toBeVisible();
+  await expect(field).toBeHidden();
+});
+
+/** Opens the large player with the note field of a new bookmark. */
+async function writeNote(page: Page, audiobookDir: string) {
+  await setUp(page, audiobookDir);
+  await listen(page);
+  const large = await controls(page);
+  await large.getByRole("button", { name: "Pause" }).click();
+  await large.getByRole("button", { name: "Bookmark this moment" }).click();
+  await large.getByRole("button", { name: "Add a note" }).click();
+  return { large, field: large.getByRole("textbox", { name: "Your note" }) };
+}
+
+test("a refused note stays in its field with the reason", async ({
+  page,
+  audiobookDir,
+}) => {
+  const { large, field } = await writeNote(page, audiobookDir);
+  await page.route("**/api/v1/marks/*", (route) =>
+    route.request().method() === "PUT"
+      ? route.fulfill({ status: 500, json: { error: { code: "internal" } } })
+      : route.fallback(),
+  );
+  await field.fill("Keep me");
+  await field.press("ControlOrMeta+Enter");
+  await expect(large.getByRole("alert")).toBeVisible();
+  await expect(field).toHaveValue("Keep me");
+});
+
+test("going back saves the note being typed and leaves its field closed", async ({
+  page,
+  audiobookDir,
+}) => {
+  const { large, field } = await writeNote(page, audiobookDir);
+  await field.fill("On the way out");
+  await page.goBack();
+  await expect(large).toBeHidden();
+  await controls(page);
+  await expect(large.getByRole("button", { name: "Chapters" })).toBeVisible();
+  await expect(field).toBeHidden();
+  await large.getByRole("button", { name: "Chapters" }).click();
+  const list = page.getByRole("dialog", { name: "Chapters" });
+  await list.getByRole("button", { name: "Bookmarks" }).click();
+  await expect(list.getByText("On the way out")).toBeVisible();
+});
+
+test("the page behind the large player does not scroll", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setUp(page, audiobookDir);
+  await listen(page);
+  await controls(page);
+  await expect(page.locator("body")).toHaveCSS("overflow", "hidden");
+});
+
+test("a message stands at the bottom of the large player only while nothing is over it", async ({
+  page,
+  audiobookDir,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setUp(page, audiobookDir);
+  await listen(page);
+  const large = await controls(page);
+  const messages = toasts(page).getByRole("list");
+  await expect(messages).toHaveCSS("align-items", /end$/);
+  await large.getByRole("button", { name: "Chapters" }).click();
+  await expect(page.getByRole("dialog", { name: "Chapters" })).toBeVisible();
+  await expect(messages).toHaveCSS("align-items", /start$/);
+});
+
+test("Forward after closing the audiobook does not open the large player later", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setUp(page, audiobookDir);
+  await listen(page);
+  const large = await controls(page);
+  await large.getByRole("button", { name: "Close the player" }).click();
+  await expect(bar(page)).toBeHidden();
+  await expect
+    .poll(() => page.evaluate(() => history.state?.player === true))
+    .toBe(false);
+  await page.goForward();
+  await expect
+    .poll(() => page.evaluate(() => history.state?.player === true))
+    .toBe(false);
+  await listen(page);
+  await expect(bar(page)).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("Play is in sight on a phone held sideways", async ({
+  page,
+  audiobookDir,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await setUp(page, audiobookDir);
+  await listen(page);
+  const large = await controls(page);
+  await expect(
+    large.getByRole("button", { name: /^(Play|Pause)$/ }),
+  ).toBeInViewport({ ratio: 1 });
+});
+
+test("back, on and close can be hit with a finger on a wide screen", async ({
+  page,
+  audiobookDir,
+}) => {
+  test.skip(!isPhone(), "Only a touch screen.");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await setUp(page, audiobookDir);
+  await listen(page);
+  const sizes = async (where: Locator) => {
+    for (const name of [
+      /^Back \d+ seconds/,
+      /^Forward \d+ seconds/,
+      "Close the player",
+    ]) {
+      const box = await where.getByRole("button", { name }).boundingBox();
+      expect(box?.width, String(name)).toBeGreaterThanOrEqual(44);
+      expect(box?.height, String(name)).toBeGreaterThanOrEqual(44);
+    }
+  };
+  await sizes(bar(page));
+  await sizes(await controls(page));
+});
+
+test("the large player fits a phone in both views", async ({
+  page,
+  audiobookDir,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setUp(page, audiobookDir);
+  await listen(page);
+  const large = await controls(page);
+  const fits = () =>
+    expect
+      .poll(() =>
+        page.evaluate(() => {
+          const player = document.querySelector("[data-player-full]");
+          return player ? player.scrollWidth - player.clientWidth : null;
+        }),
+      )
+      .toBe(0);
+  await fits();
+  await large.getByRole("button", { name: "Transcript", exact: true }).click();
+  await expect(large.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(large.getByRole("button", { name: "Chapters" })).toBeHidden();
+  await fits();
 });

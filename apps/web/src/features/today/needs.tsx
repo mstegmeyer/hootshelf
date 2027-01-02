@@ -22,6 +22,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { HeldRow } from "../../components/ui/held-row";
+import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
 import { sessionQuery } from "../../lib/session";
@@ -29,7 +31,13 @@ import { useToday } from "../../lib/use-today";
 import { BookCover } from "../books/book-cover";
 import { GoalWindow } from "../journal/goals";
 import { withKept } from "../loans/kept-loans";
-import { useReminder } from "../loans/loan-dialogs";
+import {
+  LoanChips,
+  LoanField,
+  LoanMenu,
+  useLoanDetails,
+} from "../loans/loan-details";
+import { heldLoan, useReminder } from "../loans/loan-dialogs";
 import {
   type Given,
   type MoreTimeWeeks,
@@ -39,25 +47,28 @@ import {
 import type { Loan } from "../loans/queries";
 import { ReturnButton } from "../loans/return-button";
 import { type Kept, useKept, useReturnFromRow } from "../loans/use-kept";
+import { whichCopy } from "../people/by-person";
 import { statisticsQuery } from "../statistics/queries";
 import { useNeeds } from "./use-needs";
 
-const row =
-  "grid grid-cols-[54px_minmax(0,1fr)] items-center gap-x-5 gap-y-2.5 border-border border-b py-3.5 last:border-b-0 md:grid-cols-[54px_minmax(0,1fr)_auto]";
+const rowLine = "border-border border-b py-3.5 last:border-b-0";
+const rowGrid =
+  "grid grid-cols-[54px_minmax(0,1fr)] items-center gap-x-5 gap-y-2.5 md:grid-cols-[54px_minmax(0,1fr)_auto]";
+const row = `${rowGrid} ${rowLine}`;
 const actions = "col-start-2 flex flex-wrap items-center gap-2 md:col-start-3";
 
 /** What asks for you: late loans, and how far the goal is. */
 export function Needs() {
   const { t } = useTranslation("today");
   const today = useToday();
-  const { overdue, all, queries } = useNeeds();
+  const { rows: late, all, queries } = useNeeds();
   const kept = useKept();
   const moreTime = useMoreTime(all);
   const failed = queries.find((query) => query.isLoadingError);
 
   // A loan with "Undo" on offer keeps its row, in the place it had.
   const rows = (["lent", "borrowed"] as const).flatMap((direction) => {
-    const ofList = overdue.filter((loan) => loan.direction === direction);
+    const ofList = late.filter((loan) => loan.direction === direction);
     const given = moreTime.given.map(({ loan }) => loan);
     return withKept(direction, ofList, [...kept.loans, ...given], today);
   });
@@ -94,6 +105,7 @@ export function Needs() {
             <LoanRow
               key={loan.id}
               loan={loan}
+              among={rows}
               kept={kept}
               busy={moreTime.isBusy(loan.id)}
               onMoreTime={(weeks) => void moreTime.give(loan, weeks)}
@@ -185,17 +197,20 @@ function GivenRow({
 
 function LoanRow({
   loan,
+  among,
   kept,
   busy,
   onMoreTime,
 }: {
   loan: Loan;
+  /** The rows: a title that occurs twice says which copy it is. */
+  among: readonly Loan[];
   kept: Kept;
   /** Its new due day is being sent. */
   busy: boolean;
   onMoreTime: (weeks: MoreTimeWeeks) => void;
 }) {
-  const { t } = useTranslation(["today", "loans"]);
+  const { t } = useTranslation(["today", "loans", "books", "common"]);
   const { action, place } = useReturnFromRow(loan, kept);
   const reminder = useReminder(loan);
   const [isMenuOpen, setMenuOpen] = useState(false);
@@ -203,7 +218,15 @@ function LoanRow({
   const today = useToday();
   const isLent = loan.direction === "lent";
   const name = loan.contact.name;
-  const title = loan.book.title;
+  const twins = among.filter(
+    (other) => other.id !== loan.id && other.book.title === loan.book.title,
+  );
+  // Copies that share their place and format differ in the day they went.
+  const which =
+    whichCopy(loan, among, (format) => t(`books:copies.formats.${format}`)) ??
+    (twins.length > 0 ? day(loan.startedOn) : undefined);
+  const title = which ? `${loan.book.title} (${which})` : loan.book.title;
+  const details = useLoanDetails(loan, title);
   const Icon = isLent ? Undo2 : Check;
   const due = loan.dueOn ?? today;
   const weekWords = {
@@ -212,75 +235,89 @@ function LoanRow({
     4: t("needs.fourWeeks"),
   };
   return (
-    <li className={row} data-loan-row={loan.id}>
-      <RowCover loan={loan} />
-      <div className="min-w-0 [overflow-wrap:anywhere]">
-        <p className="font-semibold">
-          {isLent
-            ? t("needs.stillHas", { name, title })
-            : t("needs.youStillHave", { name, title })}
-        </p>
-        <p className="text-ink-muted text-sm">
-          {t(isLent ? "needs.lentOn" : "needs.borrowedOn", {
-            since: day(loan.startedOn),
-            due: day(due),
-          })}
-          {" · "}
-          <span className="font-semibold text-danger">
-            {t("needs.late", { count: daysBetween(due, today) })}
-          </span>
-        </p>
-        <ActionReason action={action} />
-      </div>
-      <div {...place} className={actions}>
-        <ReturnButton
-          action={action}
-          book={title}
-          word={t(isLent ? "loans:itsBack" : "loans:givenBack")}
-          icon={<Icon aria-hidden size={18} />}
-          className={kept.hasMoved(loan) ? "pointer-events-none" : undefined}
-        />
-        {!kept.has(loan) && (
-          <>
-            {isLent && (
-              <Button
-                variant="ghost"
-                aria-label={`${t("needs.remind", { name })}: ${title}`}
-                onClick={reminder.copy}
-              >
-                {t("needs.remind", { name })}
-              </Button>
-            )}
-            <DropdownMenu
-              open={isMenuOpen}
-              onOpenChange={(open) => setMenuOpen(open && !busy)}
-            >
-              <DropdownMenuTrigger asChild>
+    <HeldRow
+      held={heldLoan(loan)}
+      label={t("loans:deleted", { title })}
+      className={rowLine}
+    >
+      <div className={rowGrid} data-loan-row={loan.id}>
+        <RowCover loan={loan} />
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <p className="font-semibold">
+            {isLent
+              ? t("needs.stillHas", { name, title })
+              : t("needs.youStillHave", { name, title })}
+          </p>
+          <p className="text-ink-muted text-sm">
+            {t(isLent ? "needs.lentOn" : "needs.borrowedOn", {
+              since: day(loan.startedOn),
+              due: day(due),
+            })}
+            {" · "}
+            <span className="font-semibold text-danger">
+              {t("needs.late", { count: daysBetween(due, today) })}
+            </span>
+          </p>
+          {/* "More time" changes the due day here. */}
+          <LoanChips
+            details={details}
+            due={false}
+            className={cn("pt-1", kept.has(loan) && "invisible")}
+          />
+          {!kept.has(loan) && <LoanField details={details} />}
+          <ActionReason action={action} />
+        </div>
+        <div {...place} className={actions}>
+          <ReturnButton
+            action={action}
+            book={title}
+            word={t(isLent ? "loans:itsBack" : "loans:givenBack")}
+            icon={<Icon aria-hidden size={18} />}
+            className={kept.hasMoved(loan) ? "pointer-events-none" : undefined}
+          />
+          {!kept.has(loan) && (
+            <>
+              {isLent && (
                 <Button
                   variant="ghost"
-                  pending={busy}
-                  aria-label={`${t("needs.moreTime")}: ${title}`}
+                  aria-label={`${t("needs.remind", { name })}: ${title}`}
+                  onClick={reminder.copy}
                 >
-                  {t("needs.moreTime")}
-                  <ChevronDown aria-hidden size={16} />
+                  {t("needs.remind", { name })}
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {moreTimeWeeks.map((weeks) => (
-                  <DropdownMenuItem
-                    key={weeks}
-                    onSelect={() => onMoreTime(weeks)}
+              )}
+              <DropdownMenu
+                open={isMenuOpen}
+                onOpenChange={(open) => setMenuOpen(open && !busy)}
+              >
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    pending={busy}
+                    aria-label={`${t("needs.moreTime")}: ${title}`}
                   >
-                    {weekWords[weeks]}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </>
-        )}
-        {reminder.dialog}
+                    {t("needs.moreTime")}
+                    <ChevronDown aria-hidden size={16} />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {moreTimeWeeks.map((weeks) => (
+                    <DropdownMenuItem
+                      key={weeks}
+                      onSelect={() => onMoreTime(weeks)}
+                    >
+                      {weekWords[weeks]}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <LoanMenu details={details} remindInRow />
+            </>
+          )}
+          {reminder.dialog}
+        </div>
       </div>
-    </li>
+    </HeldRow>
   );
 }
 

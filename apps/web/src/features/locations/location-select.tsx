@@ -2,6 +2,7 @@ import { formatPath, placesOutside } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { type Ref, useEffect, useRef } from "react";
 import { PickerField } from "../../components/ui/picker";
+import { useHeld } from "../../lib/held";
 import { readLatest } from "./latest";
 import { type NewPlace, useCreatePlace } from "./new-place";
 import { PlaceList } from "./place-list";
@@ -18,8 +19,8 @@ export function LocationSelect({
 }: {
   label: string;
   hideLabel?: boolean;
-  /** Label of the empty choice. */
-  noneLabel: string;
+  /** Label of the empty choice; without it there is none. */
+  noneLabel?: string;
   /** Leaves out this location and everything inside it. */
   exclude?: string;
   /** Where books go: it offers the latest places and adds new ones. */
@@ -33,6 +34,7 @@ export function LocationSelect({
 }) {
   const { data: locations = [] } = useQuery(locationsQuery);
   const createPlace = useCreatePlace();
+  const held = useHeld();
   const chosen = locations.find((node) => node.id === value);
   const above = chosen?.path.slice(0, -1) ?? [];
   useEffect(
@@ -85,9 +87,11 @@ export function LocationSelect({
       {(close) => (
         <PlaceList
           label={field.label}
-          places={placesOutside(locations, exclude)}
+          places={placesOutside(locations, exclude).filter(
+            ({ id }) => !held.has(`place:${id}`),
+          )}
           chosen={value}
-          none={{ label: noneLabel }}
+          none={noneLabel ? { label: noneLabel } : undefined}
           latest={newPlace ? readLatest() : undefined}
           onCreate={
             newPlace

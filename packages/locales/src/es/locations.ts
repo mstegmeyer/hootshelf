@@ -1,14 +1,16 @@
 import type { Translation } from "../types.ts";
 
 export default {
-  title: "Ubicaciones",
-  add: "Añadir ubicación",
-  addTitle: "Añadir una ubicación",
-  addInside: "Añadir una ubicación dentro",
-  addInsideTitle: "Añadir una ubicación dentro de {{name}}",
+  title: "Lugares",
+  add: "Añadir lugar",
+  addTitle: "Añadir un lugar",
+  addInside: "Añadir un lugar dentro",
+  addInsideTitle: "Añadir un lugar dentro de {{name}}",
   addSubmit: "Añadir",
   edit: "Cambiar nombre o mover",
   editTitle: "Editar {{name}}",
+  renameNamed: "Cambiar el nombre de {{name}}",
+  nameEmpty: "El nombre no puede estar vacío.",
   menu: "Opciones de {{name}}",
   name: "Nombre",
   inside: "Dentro de",
@@ -24,9 +26,9 @@ export default {
   showInside: "Mostrar lo que hay en {{name}}",
   hideInside: "Ocultar lo que hay en {{name}}",
   save: "Guardar",
-  delete: "Eliminar ubicación",
+  delete: "Eliminar lugar",
   deleteTitle: "¿Eliminar {{name}}?",
-  deleteText: "No hay nada guardado aquí. La ubicación se eliminará.",
+  deleteText: "No hay nada guardado aquí. El lugar se eliminará.",
   deleteSubmit: "Eliminar",
   deleted: "Se eliminó {{name}}.",
   deleteMoveTo: "Mover su contenido ({{contents}}) a",
@@ -40,7 +42,7 @@ export default {
   moveBooksTitle: "Mover los libros de {{name}}",
   moveBooksTo: "Mover a",
   moveBooksChildren:
-    "Solo se mueven los libros que están directamente aquí. Los que están en las ubicaciones de dentro se quedan en su sitio.",
+    "Solo se mueven los libros que están directamente aquí. Los que están en los lugares de dentro se quedan en su sitio.",
   moveBooksSubmit: "Mover",
   booksMoved_one: "Se movió {{count}} ejemplar.",
   booksMoved_other: "Se movieron {{count}} ejemplares.",
@@ -48,5 +50,5 @@ export default {
   exists: "Ya hay un lugar con este nombre en el mismo sitio.",
   notFound: "No se encontró el lugar.",
   empty:
-    "Todavía no hay ubicaciones. Empieza por un lugar, como tu casa, y luego añade dentro habitaciones y estantes.",
+    "Todavía no hay lugares. Empieza por uno, como tu casa, y luego añade dentro habitaciones y estantes.",
 } satisfies Translation<"locations">;

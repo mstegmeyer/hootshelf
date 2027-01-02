@@ -30,7 +30,12 @@ export function ReturnedList({
     <>
       <ul>
         {loans.map((loan) => (
-          <ReturnedRow key={loan.id} loan={loan} showPerson={showPerson} />
+          <ReturnedRow
+            key={loan.id}
+            loan={loan}
+            among={loans}
+            showPerson={showPerson}
+          />
         ))}
       </ul>
       <LoadMore list={query} className="self-start">

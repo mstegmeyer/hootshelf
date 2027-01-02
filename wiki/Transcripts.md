@@ -12,8 +12,9 @@ one to try.
 
 - **In all audiobooks:** search the [Library](Library-and-Places.md). From three
   letters on, lines are listed under **In audiobooks**, below the books.
-- **In one audiobook, in the browser:** open the **Transcript** in the
-  [player](Listening.md) and type into **Search for a line** above it, or choose
+- **In one audiobook, in the browser:** open the large
+  [player](Listening.md) and type into **Search for a line** above the
+  transcript, or choose
   that in the audiobook's "…" menu on the book's page. Enter plays the first line
   found, and Escape brings the text back.
 - **In one audiobook, in the phone apps:** open the **Transcript** in the player
@@ -39,8 +40,9 @@ around them. Some limits:
 
 ## Reading along
 
-**Transcript** in the player opens the audiobook's text: above the player on a
-computer, in place of the cover on a phone. The line being spoken is marked and
+The player shows the audiobook's text: in the browser beside the cover in the
+large player, and under **Transcript** where the window is narrow; in the phone
+apps **Transcript** puts it in place of the cover. The line being spoken is marked and
 the text scrolls with it, at any speed.
 
 <img src="images/app-ios-read-along.webp" width="32%" alt="The iPhone app's full player with the text in place of the cover, the line being spoken marked">

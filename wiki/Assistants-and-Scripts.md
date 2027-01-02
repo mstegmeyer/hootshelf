@@ -114,7 +114,7 @@ use the web app there.
 Check what an assistant did, and correct it in the web app:
 
 - **A book added by mistake:** on its page, **Remove from library**. For a
-  borrowed book, use **Delete loan** on the Loans page instead, and for one that
+  borrowed book, use **Delete this entry** in the "…" menu of the loan instead, and for one that
   is only on your reading list, **Clear status** (below). If it was also added as
   being read, **Clear status** too.
 - **A file added by mistake:** on the book's page, **Remove this file** (for an
@@ -130,8 +130,8 @@ Check what an assistant did, and correct it in the web app:
   it and delete it beside its name.
 - **A wrong cover:** the pencil on the cover. The picture that was there before is
   gone.
-- **A loan:** on the Loans page, the "…" menu of the loan has **Edit loan** and
-  **Delete loan**. For a return recorded by mistake, delete it under **Returned
+- **A loan:** on the Loans page, change the due day and the note in its row; the
+  "…" menu has the rest, with **Delete this entry**. For a return recorded by mistake, delete it under **Returned
   loans** and record the loan again. A borrowed book may leave Hootshelf with
   its loan; add it again with **Add a borrowed book**.
 - **A person added by mistake:** delete them under **People** on the Loans page,

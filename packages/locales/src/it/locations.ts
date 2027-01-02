@@ -9,6 +9,8 @@ export default {
   addSubmit: "Aggiungi",
   edit: "Rinomina o sposta",
   editTitle: "Modifica {{name}}",
+  renameNamed: "Rinomina {{name}}",
+  nameEmpty: "Il nome non può essere vuoto.",
   menu: "Altre azioni per {{name}}",
   name: "Nome",
   inside: "Si trova in",

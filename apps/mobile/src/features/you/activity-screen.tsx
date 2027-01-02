@@ -7,6 +7,7 @@ import {
   type GestureResponderEvent,
   type HostInstance,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   View,
@@ -53,7 +54,12 @@ import { Arc } from "../shell/ring.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
 import { useHeld } from "../sync/held.ts";
-import { refresh, useServerReachable } from "../sync/refresh.ts";
+import {
+  refresh,
+  useAskWhenAway,
+  usePullToRefresh,
+  useServerReachable,
+} from "../sync/refresh.ts";
 import { attempt, reason, typedDetails } from "./change-words.ts";
 
 type Row = Activity | { kind: "download"; transfer: RunningTransfer };
@@ -106,13 +112,13 @@ export function ActivityScreen() {
     if (event.nativeEvent.touches.length === 0) setKnown(null);
   };
   const reachable = useServerReachable();
+  useAskWhenAway();
+  const { refreshing, onRefresh } = usePullToRefresh();
   const scans = rows.filter(({ kind }) => kind === "toAdd").length;
   // Only what was added from here, not what the scanner added before.
   const [countBefore] = useState(() => getAdded().count);
   const added = useAdded();
-  // Opened by itself, such as over the scanner, there is no page to go back to.
   const navigation = useNavigation();
-  const isFirst = navigation.getState()?.index === 0;
 
   const elements = useRef(new Map<string, HostInstance>());
   const rowRef: RowRef = (key) => (element) => {
@@ -167,15 +173,20 @@ export function ActivityScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t("activity.title") }} />
-      {isFirst && (
-        <Toolbar placement="right">
-          <Toolbar.Button variant="done" onPress={() => router.back()}>
-            {t("scan:done")}
-          </Toolbar.Button>
-        </Toolbar>
-      )}
+      <Toolbar placement="right">
+        {/* All of the sheet: the way back is the one to "You". */}
+        <Toolbar.Button
+          variant="done"
+          onPress={() => navigation.getParent()?.goBack()}
+        >
+          {t("scan:done")}
+        </Toolbar.Button>
+      </Toolbar>
       <PageScroll
         contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
         onTouchStart={() =>
           setKnown((last) => last ?? new Set(rows.map(keyOf)))
         }

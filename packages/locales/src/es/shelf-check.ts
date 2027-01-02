@@ -10,7 +10,7 @@ export default {
   expectedNone: "Aún no hay ningún libro registrado aquí",
   drawing:
     "Escanea el código de barras de cada libro que haya aquí. La lista muestra después los libros sin escanear y los que van en otro sitio.",
-  inside: "Incluir las ubicaciones de dentro",
+  inside: "Incluir los lugares de dentro",
   start: "Empezar a escanear",
   noBarcode: "¿Sin código de barras? Marca el libro en la lista.",
   list: "Ver la lista",

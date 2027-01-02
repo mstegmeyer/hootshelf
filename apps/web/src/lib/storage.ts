@@ -7,6 +7,7 @@ export const userPrefixes = {
   readerEntry: "reader.entry.",
   playerEntry: "player.entry.",
   playerLooking: "player.looking.",
+  lastPage: "reader.lastPage.",
   upload: "uploads.upload",
 };
 const userKeys = new Set([

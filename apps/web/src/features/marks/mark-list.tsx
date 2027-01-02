@@ -7,6 +7,7 @@ import {
   sortMarks,
 } from "@hootshelf/core";
 import { Bookmark, MoreHorizontal } from "lucide-react";
+import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   DropdownMenu,
@@ -20,6 +21,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
 import type { Mark } from "./marks";
+import { NoteField } from "./note-field";
 import { Swatch } from "./tint";
 
 type Props = {
@@ -31,17 +33,20 @@ type Props = {
   /** Saves a highlight's new colour. */
   onColour?: (mark: Mark) => void;
   onShare?: (mark: Mark, shared: boolean) => void;
-  onEdit: (mark: Mark) => void;
+  /** Opens the note in a window of its own, where none is typed on the card. */
+  onEdit?: (mark: Mark) => void;
+  onSaveNote?: (mark: Mark, note: string | null) => Promise<void>;
   onRemove: (mark: Mark) => void;
 };
 
-function Row({
+export function MarkRow({
   mark,
   pageCount,
   onJump,
   onColour,
   onShare,
   onEdit,
+  onSaveNote,
   onRemove,
 }: Omit<Props, "marks"> & {
   mark: Mark;
@@ -58,7 +63,8 @@ function Row({
       : null;
   const main =
     place?.format === "audio"
-      ? clock(place.time)
+      ? // The place counts from its chapter, and all else from the book's start.
+        clock(mark.time ?? place.time)
       : place?.format === "pdf"
         ? t("pageInApp", { page: place.index + 1 })
         : excerpt(place?.text.highlight ?? "") ||
@@ -72,6 +78,25 @@ function Row({
   ]
     .filter(Boolean)
     .join(" · ");
+
+  const nameId = useId();
+  const row = useRef<HTMLLIElement>(null);
+  /** What takes the focus when this row is removed, found while it is here. */
+  const successor = useRef<HTMLElement>(null);
+
+  /** The next row, else the one before, else the list's heading. */
+  const findSuccessor = () => {
+    const list = row.current?.closest("[data-mark-list]");
+    const rows = [...(list?.querySelectorAll("[data-mark-row]") ?? [])];
+    const at = rows.indexOf(row.current as HTMLLIElement);
+    const next = rows[at + 1] ?? rows[at - 1];
+    return (
+      next?.querySelector("button") ??
+      // The heading goes with the last row.
+      list?.querySelector<HTMLElement>("[data-mark-heading]") ??
+      document.getElementById("main")
+    );
+  };
 
   const content = (
     <>
@@ -94,6 +119,7 @@ function Row({
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span
+          id={nameId}
           className={cn(
             "line-clamp-2 text-sm",
             place?.format === "epub" && "font-serif",
@@ -101,7 +127,7 @@ function Row({
         >
           {main}
         </span>
-        {mark.note && (
+        {mark.note && !onSaveNote && (
           <span className="line-clamp-3 whitespace-pre-line font-semibold text-sm">
             {mark.note}
           </span>
@@ -118,56 +144,79 @@ function Row({
   const box = "flex min-h-11 min-w-0 flex-1 items-center gap-3 px-2 py-2.5";
 
   return (
-    <li className="flex items-center gap-1">
-      {jump ? (
-        <button
-          type="button"
-          onClick={jump}
-          className={`${box} cursor-pointer rounded-lg text-left hover:bg-raised`}
-        >
-          {content}
-        </button>
-      ) : (
-        <div className={box}>{content}</div>
-      )}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={t("reader:more")}
-          className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink"
-        >
-          <MoreHorizontal aria-hidden size={18} />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {colour && (
-            <>
-              <DropdownMenuLabel>{t("marks:colour")}</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={colour}>
-                {highlightColours.map((choice) => (
-                  <DropdownMenuRadioItem
-                    key={choice}
-                    value={choice}
-                    onSelect={() => onColour?.({ ...mark, colour: choice })}
-                  >
-                    {t(`marks:${choice}`)}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          <DropdownMenuItem onSelect={() => onEdit(mark)}>
-            {mark.note ? t("editNote") : t("addNote")}
-          </DropdownMenuItem>
-          {colour && (
-            <DropdownMenuItem onSelect={() => onShare?.(mark, !mark.shared)}>
-              {mark.shared ? t("marks:stopSharing") : t("marks:share")}
+    <li ref={row} data-mark-row>
+      <div className="flex items-center gap-1">
+        {jump ? (
+          <button
+            type="button"
+            onClick={jump}
+            className={`${box} cursor-pointer rounded-lg text-left hover:bg-raised`}
+          >
+            {content}
+          </button>
+        ) : (
+          <div className={box}>{content}</div>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={t("reader:more")}
+            aria-describedby={nameId}
+            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink touch:size-11"
+          >
+            <MoreHorizontal aria-hidden size={18} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => {
+              if (!successor.current) return;
+              event.preventDefault();
+              successor.current.focus();
+              successor.current = null;
+            }}
+          >
+            {colour && (
+              <>
+                <DropdownMenuLabel>{t("marks:colour")}</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={colour}>
+                  {highlightColours.map((choice) => (
+                    <DropdownMenuRadioItem
+                      key={choice}
+                      value={choice}
+                      onSelect={() => onColour?.({ ...mark, colour: choice })}
+                    >
+                      {t(`marks:${choice}`)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            {onEdit && (
+              <DropdownMenuItem onSelect={() => onEdit(mark)}>
+                {mark.note ? t("editNote") : t("addNote")}
+              </DropdownMenuItem>
+            )}
+            {colour && (
+              <DropdownMenuItem onSelect={() => onShare?.(mark, !mark.shared)}>
+                {mark.shared ? t("marks:stopSharing") : t("marks:share")}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem
+              onSelect={() => {
+                successor.current = findSuccessor();
+                onRemove(mark);
+              }}
+            >
+              {colour ? t("marks:removeHighlight") : t("marks:remove")}
             </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onSelect={() => onRemove(mark)}>
-            {colour ? t("marks:removeHighlight") : t("marks:remove")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      {onSaveNote && (
+        <div className="pr-10 pl-2">
+          <NoteField mark={mark} onSave={onSaveNote} about={nameId} />
+        </div>
+      )}
     </li>
   );
 }
@@ -179,12 +228,12 @@ export function MarkList({ marks: all, ...actions }: Props) {
   const rows = (marks: Mark[]) => (
     <ul className="-mx-2 flex flex-col">
       {marks.map((mark) => (
-        <Row key={mark.id} {...actions} mark={mark} />
+        <MarkRow key={mark.id} {...actions} mark={mark} />
       ))}
     </ul>
   );
   return (
-    <div className="flex flex-col gap-4">
+    <div data-mark-list className="flex flex-col gap-4">
       {found.length > 0 && rows(found)}
       {earlier.length > 0 && (
         <section className="flex flex-col gap-1">

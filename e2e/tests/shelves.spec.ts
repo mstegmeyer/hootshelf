@@ -2,7 +2,8 @@ import type { Page } from "@playwright/test";
 import { createBook, createCopy, createLocation } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
 import { lendCopy } from "../loans.ts";
-import { pick } from "../pick.ts";
+import { choose, pick } from "../pick.ts";
+import { toasts } from "../toast.ts";
 
 const shelf = (page: Page, name: string) =>
   page.getByRole("region", { name, exact: true });
@@ -394,7 +395,7 @@ test("a shelf under a room is named by its own name", async ({ page }) => {
   const big = shelf(page, "Living room, Big shelf");
   await expect(big.getByText("Big shelf", { exact: true })).toBeVisible();
   await expect(
-    big.getByRole("heading", { name: "Living room, Big shelf" }),
+    big.getByRole("heading", { name: "Big shelf", exact: true }),
   ).toBeVisible();
 });
 
@@ -425,4 +426,378 @@ test("a long shelf is found again as it was left", async ({
   await expect(page).toHaveURL(/\/books\//);
   await page.goBack();
   await expect(last).toBeInViewport();
+});
+
+const moreFor = (page: Page, place: string) =>
+  page.getByRole("button", { name: `More for ${place}`, exact: true });
+
+async function placeMenu(page: Page, place: string, item: string) {
+  await moreFor(page, place).click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
+}
+
+const heading = (page: Page, name: string) =>
+  page.getByRole("heading", { name, exact: true });
+
+const nameField = (page: Page) =>
+  page.getByRole("textbox", { name: /^(Name|Rename)/ });
+
+const addPlace = (page: Page) =>
+  page.getByRole("button", { name: "Add a place", exact: true });
+
+async function typeName(page: Page, name: string) {
+  await expect(nameField(page)).toBeFocused();
+  await nameField(page).fill(name);
+  await nameField(page).press("Enter");
+}
+
+test("places are added, renamed and moved where the books stand", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library?view=shelves");
+
+  await addPlace(page).click();
+  await expect(nameField(page)).toBeFocused();
+  await nameField(page).press("Escape");
+  await expect(nameField(page)).toHaveCount(0);
+  await expect(addPlace(page)).toBeFocused();
+
+  await addPlace(page).click();
+  await typeName(page, "Home");
+  await expect(page.getByRole("button", { name: "Rename Home" })).toBeFocused();
+
+  await placeMenu(page, "Home", "Add a place inside");
+  await typeName(page, "Living room");
+  await expect(shelf(page, "Home, Living room")).toBeVisible();
+  await expect(heading(page, "Living room")).toBeVisible();
+  // The empty heading is gone and nothing moves under the pointer any more.
+  await expect(
+    page.getByRole("button", { name: "Rename Home, Living room" }),
+  ).toBeFocused();
+
+  await page.getByRole("button", { name: "Rename Home, Living room" }).click();
+  await typeName(page, "Lounge");
+  await expect(shelf(page, "Home, Lounge")).toBeVisible();
+
+  await placeMenu(page, "Home", "Add a place inside");
+  await typeName(page, "Lounge");
+  await expect(page.getByRole("alert")).toContainText(
+    "There is already a place with this name",
+  );
+  await expect(nameField(page)).toHaveValue("Lounge");
+  await nameField(page).fill("");
+  await nameField(page).blur();
+  await expect(nameField(page)).toHaveCount(0);
+
+  await placeMenu(page, "Home, Lounge", "Rename");
+  await expect(nameField(page)).toHaveValue("Lounge");
+  await nameField(page).press("Escape");
+
+  await placeMenu(page, "Home, Lounge", "Move this shelf to…");
+  await pick(page, "Nothing, it is a place of its own");
+  await expect(shelf(page, "Lounge")).toBeVisible();
+});
+
+test("with a home, a place goes to the top as a room of it", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const home = await createLocation(page, "Home");
+  const living = await createLocation(page, "Living room", home.id);
+  await createLocation(page, "Big shelf", living.id);
+  await createLocation(page, "Study", home.id);
+  await page.goto("/library?view=shelves");
+
+  // It is a room already.
+  await placeMenu(page, "Study", "Move this room to…");
+  await expect(page.getByRole("treeitem")).toHaveText([
+    "Living room",
+    "Big shelf",
+  ]);
+  await page.keyboard.press("Escape");
+
+  await placeMenu(page, "Living room, Big shelf", "Move this shelf to…");
+  // Without this shelf the home would be a room again.
+  await expect(page.getByRole("treeitem")).toHaveText(["Living room", "Study"]);
+  await page.keyboard.press("Escape");
+
+  await createLocation(
+    page,
+    "Top board",
+    (await createLocation(page, "Rack", living.id)).id,
+  );
+  await page.reload();
+  await placeMenu(page, "Living room, Big shelf", "Move this shelf to…");
+  await pick(page, "As a room of its own");
+  await expect(shelf(page, "Big shelf")).toBeVisible();
+
+  await addPlace(page).click();
+  await typeName(page, "Attic");
+  await expect(shelf(page, "Attic")).toBeVisible();
+});
+
+test("a place added far down is scrolled to and has the focus", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await setupAdmin(page);
+  for (const name of ["Attic", "Bedroom", "Cellar", "Garage", "Hall"]) {
+    await createLocation(page, name);
+  }
+  await page.goto("/library?view=shelves");
+  await placeMenu(page, "Attic", "Add a place inside");
+  await typeName(page, "Trunk");
+  await expect(
+    page.getByRole("button", { name: "Rename Attic, Trunk" }),
+  ).toBeFocused();
+
+  await addPlace(page).click();
+  await typeName(page, "Workshop");
+  const added = page.getByRole("button", { name: "Rename Workshop" });
+  await expect(added).toBeFocused();
+  await expect(added).toBeInViewport({ ratio: 1 });
+});
+
+test("a filter for a place shows its shelves and those inside", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const home = await createLocation(page, "Home");
+  const study = await createLocation(page, "Study", home.id);
+  await createBook(page, { title: "Dune", copy: { locationId: study.id } });
+  await createBook(page, { title: "Momo", copy: {} });
+  await page.goto(`/library?view=shelves&location=${home.id}`);
+
+  await expect(
+    shelf(page, "Home, Study").getByRole("link", { name: "Dune" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Momo" })).toHaveCount(0);
+  // An empty place would not be seen here.
+  await expect(addPlace(page)).toHaveCount(0);
+});
+
+test("all books of a place move at once", async ({ page }) => {
+  await setupAdmin(page);
+  const study = await createLocation(page, "Study");
+  await createLocation(page, "Attic");
+  await createBook(page, { title: "Dune", copy: { locationId: study.id } });
+  await createBook(page, { title: "Momo", copy: { locationId: study.id } });
+  await page.goto("/library?view=shelves");
+
+  await placeMenu(page, "Study", "Move all 2 books…");
+  const dialog = page.getByRole("dialog", { name: "Move the books in Study" });
+  await choose(dialog.getByLabel("Move to"), "Attic");
+  await dialog.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(
+    shelf(page, "Attic").getByRole("link", { name: "Momo" }),
+  ).toBeVisible();
+});
+
+test("an empty place goes with undo, and stays when something was put there", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  const attic = await createLocation(page, "Attic");
+  await page.goto("/library?view=shelves");
+  const undo = page.getByRole("button", { name: "Undo: Attic deleted." });
+
+  await placeMenu(page, "Attic", "Delete");
+  await expect(undo).toBeFocused();
+  await expect(shelf(page, "Attic")).toHaveCount(0);
+  await undo.click();
+  await expect(shelf(page, "Attic")).toBeVisible();
+
+  await placeMenu(page, "Attic", "Delete");
+  await expect(undo).toBeVisible();
+  await createBook(page, { title: "Dune", copy: { locationId: attic.id } });
+  // As when the page is left, which sends what waits.
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: true }),
+    ),
+  );
+  await expect(toasts(page)).toContainText(
+    "Attic could not be deleted. Something was put there meanwhile, so it stays.",
+  );
+  await expect(
+    shelf(page, "Attic").getByRole("link", { name: "Dune" }),
+  ).toBeVisible();
+});
+
+test("deleting a place with books asks once where they go", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const home = await createLocation(page, "Home");
+  const study = await createLocation(page, "Study", home.id);
+  await createBook(page, { title: "Dune", copy: { locationId: study.id } });
+  await createBook(page, { title: "Momo", copy: { locationId: study.id } });
+  await page.goto("/library?view=shelves");
+
+  await placeMenu(page, "Home, Study", "Delete");
+  const dialog = page.getByRole("dialog", { name: "Delete Study?" });
+  const target = dialog.getByLabel("Where do its 2 books go?");
+  await expect(target).toHaveText("Home");
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect(toasts(page)).toContainText("Study deleted.");
+  await expect(
+    shelf(page, "Home").getByRole("link", { name: "Dune" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rename Home" })).toBeFocused();
+});
+
+test("a name refused after the page was left is still said", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  await createLocation(page, "Attic");
+  await page.goto("/library?view=shelves");
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/locations/*", async (route) => {
+    await released;
+    await route.continue();
+  });
+
+  await page.getByRole("button", { name: "Rename Study" }).click();
+  await typeName(page, "Attic");
+  await page.getByRole("link", { name: "Reading", exact: true }).click();
+  await expect(page).toHaveURL(/\/reading$/);
+  await expect(nameField(page)).toHaveCount(0);
+  release();
+  await expect(toasts(page)).toContainText(
+    "Attic was not saved. There is already a place with this name",
+  );
+});
+
+/** A room of the home with two loose books and one on its shelf. */
+async function seedRoom(page: Page) {
+  await setupAdmin(page);
+  const home = await createLocation(page, "Home");
+  const living = await createLocation(page, "Living room", home.id);
+  const big = await createLocation(page, "Big shelf", living.id);
+  const study = await createLocation(page, "Study", home.id);
+  for (const [title, locationId] of [
+    ["Dune", living.id],
+    ["Emma", living.id],
+    ["Momo", big.id],
+  ] as const) {
+    await createBook(page, { title, copy: { locationId } });
+  }
+  return { home, living, big, study };
+}
+
+test("move all names the books that stand there, also under a filter", async ({
+  page,
+}) => {
+  await seedRoom(page);
+  await page.goto("/library?view=shelves");
+  await moreFor(page, "Living room, Lying about").click();
+  await expect(
+    page.getByRole("menuitem", { name: "Move all 2 books…" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(moreFor(page, "Living room, Lying about")).toBeFocused();
+
+  await page.goto("/library?view=shelves&q=Dune");
+  await placeMenu(page, "Living room, Lying about", "Move all 2 books…");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel" })
+    .click();
+  // The heading of the room has a menu of its own.
+  await expect(moreFor(page, "Living room, Lying about")).toBeFocused();
+  const ids = await page
+    .locator('[id^="place-menu-"]')
+    .evaluateAll((all) => all.map(({ id }) => id));
+  expect(new Set(ids).size).toBe(ids.length);
+});
+
+test("a room with shelves in a home is not deleted to without a place", async ({
+  page,
+}) => {
+  const { study, living } = await seedRoom(page);
+  await page.goto("/library?view=shelves");
+  await placeMenu(page, "Living room", "Delete");
+  const dialog = page.getByRole("dialog", { name: "Delete Living room?" });
+  const target = dialog.getByLabel("Move its 3 books and 1 place to");
+  await expect(target).toHaveText("Home");
+  await target.click();
+  await expect(page.getByRole("treeitem")).toHaveText(["Home", "Study"]);
+  await pick(page, "Study");
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect(toasts(page)).toContainText("Living room deleted.");
+  await expect(
+    shelf(page, "Study, Big shelf").getByRole("link", { name: "Momo" }),
+  ).toBeVisible();
+  await expect(
+    shelf(page, "Study, Lying about").getByRole("link", { name: "Dune" }),
+  ).toBeVisible();
+  expect(study.id).not.toBe(living.id);
+});
+
+test("a shelf on its way out does not count for the room's deletion", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const living = await createLocation(page, "Living room");
+  await createLocation(page, "Box", living.id);
+  await page.goto("/library?view=shelves");
+
+  await placeMenu(page, "Living room, Box", "Delete");
+  await expect(
+    page.getByRole("button", { name: "Undo: Box deleted." }),
+  ).toBeVisible();
+  const sent = page.waitForResponse(
+    (res) => res.request().method() === "DELETE",
+  );
+  await placeMenu(page, "Living room", "Delete");
+  expect((await sent).status()).toBe(204);
+  await expect(
+    page.getByRole("button", { name: "Undo: Living room deleted." }),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("two shelves of one name are told apart by their buttons", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  for (const name of ["Study", "Cellar"]) {
+    const room = await createLocation(page, name);
+    await createLocation(page, "Shelf 1", room.id);
+  }
+  await page.goto("/library?view=shelves");
+  for (const name of ["Rename Study, Shelf 1", "Rename Cellar, Shelf 1"]) {
+    await expect(page.getByRole("button", { name })).toHaveCount(1);
+  }
+  await expect(heading(page, "Shelf 1")).toHaveCount(2);
+});
+
+test("a name is a target of 44 px for a finger", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "a finger's screen only");
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  await page.goto("/library?view=shelves");
+  const box = await page
+    .getByRole("button", { name: "Rename Study" })
+    .boundingBox();
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+});
+
+test("a shelf moved out of the filtered place leaves the focus on the page", async ({
+  page,
+}) => {
+  const { living, study } = await seedRoom(page);
+  await page.goto(`/library?view=shelves&location=${living.id}`);
+  await placeMenu(page, "Living room, Big shelf", "Move this shelf to…");
+  await pick(page, "Study");
+  await expect(shelf(page, "Study, Big shelf")).toHaveCount(0);
+  await expect(heading(page, "Library")).toBeFocused();
+  expect(study.id).toBeTruthy();
 });

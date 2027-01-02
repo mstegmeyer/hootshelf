@@ -30,8 +30,8 @@ export type ParsedRow = {
 export type ParsedImport = {
   source: ImportSource;
   rows: ParsedRow[];
-  /** Rows with other cells but no title, which are left out of `rows`. */
-  skippedRows: number;
+  /** The lines with other cells but no title, which are left out of `rows`. */
+  skippedLines: number[];
 };
 
 const DATE_PATTERN = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/;
@@ -248,7 +248,7 @@ export function parseReadingCsv(csv: string): ParsedImport {
   };
 
   const rows: ParsedRow[] = [];
-  let skippedRows = 0;
+  const skippedLines: number[] = [];
 
   for (let i = 1; i < grid.length; i++) {
     const row = grid[i];
@@ -256,7 +256,7 @@ export function parseReadingCsv(csv: string): ParsedImport {
 
     const title = cut(cell(row, "title"), bookLimits.title);
     if (!title) {
-      skippedRows += 1;
+      skippedLines.push(i);
       continue;
     }
 
@@ -345,5 +345,5 @@ export function parseReadingCsv(csv: string): ParsedImport {
     }
   }
 
-  return { source, rows, skippedRows };
+  return { source, rows, skippedLines };
 }

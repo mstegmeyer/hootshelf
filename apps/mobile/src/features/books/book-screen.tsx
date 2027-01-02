@@ -188,9 +188,13 @@ function Page({
     });
   // White over the head. In a pane the status bar is over the list too.
   useLightStatusBar(isFocused && !inPane && !isPast);
-  // iOS keeps the scrolled page clear of the navigation bar itself.
-  const headTop =
-    process.env.EXPO_OS === "ios" ? 16 : inPane ? 16 : top + androidBar;
+  // iOS keeps the scrolled page clear of the navigation bar itself, and on a
+  // small iPhone the main button has to end above the tab bar.
+  const headTop = inPane
+    ? 16
+    : process.env.EXPO_OS === "ios"
+      ? 4
+      : top + androidBar;
 
   const parts = (
     <>

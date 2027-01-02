@@ -69,7 +69,7 @@ export default {
     takeOut: "Je gegevens meenemen",
     takeOutIntro: "Csv-bestanden die elk spreadsheetprogramma opent.",
     library: "Bibliotheek",
-    libraryHint: "Alle boeken met hun locatie, voor het hele huishouden.",
+    libraryHint: "Alle boeken met hun plek, voor het hele huishouden.",
     reading: "Leesgeschiedenis",
     readingHint: "Alleen die van jou.",
     download: "Downloaden",

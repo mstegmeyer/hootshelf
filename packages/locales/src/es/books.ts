@@ -229,7 +229,7 @@ export default {
     onShelf: "En el estante",
     lentTo: "Prestado a {{name}} desde el {{date}}",
     since: "{{name}} · desde el {{date}}",
-    move: "Mover a otra ubicación",
+    move: "Mover a otro lugar",
     moveTitle: "Mover este ejemplar",
     location: "Lugar",
     note: "Nota (opcional)",

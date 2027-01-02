@@ -17,7 +17,7 @@ export type MoreTimeWeeks = (typeof moreTimeWeeks)[number];
 export type Given = { loan: Loan; dueOn: string };
 
 /** So many weeks from today, not from the old due day. */
-function weeksFromToday(weeks: MoreTimeWeeks) {
+export function weeksFromToday(weeks: MoreTimeWeeks) {
   const day = new Date();
   day.setDate(day.getDate() + weeks * 7);
   return todayIso(day);

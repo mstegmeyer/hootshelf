@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
   // The sheet below lies over its lower edge.
   head: {
     alignItems: "center",
-    gap: 14,
+    gap: 10,
     paddingHorizontal: pageMargin,
     paddingBottom: 44,
   },

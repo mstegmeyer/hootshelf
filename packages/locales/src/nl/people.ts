@@ -12,9 +12,6 @@ export default {
   has: {
     since: "Heeft <1>{{title}}</1> sinds {{date}}",
     sinceToday: "Heeft <1>{{title}}</1> sinds vandaag",
-    due: "Heeft <1>{{title}}</1> sinds {{date}}, uiterlijk terug op {{due}}",
-    dueSinceToday:
-      "Heeft <1>{{title}}</1> sinds vandaag, uiterlijk terug op {{due}}",
     overdue_one:
       "Heeft <1>{{title}}</1> sinds {{date}}, <2>te laat: moest terug op {{due}}, {{count}} dag geleden</2>",
     overdue_other:
@@ -23,7 +20,6 @@ export default {
   lentUs: {
     since: "Heeft <1>{{title}}</1> op {{date}} aan je uitgeleend",
     sinceToday: "Heeft <1>{{title}}</1> vandaag aan je uitgeleend",
-    due: "Heeft <1>{{title}}</1> aan je uitgeleend, uiterlijk terug op {{due}}",
     overdue_one:
       "Heeft <1>{{title}}</1> aan je uitgeleend, <2>te laat: moest terug op {{due}}, {{count}} dag geleden</2>",
     overdue_other:
@@ -49,7 +45,7 @@ export default {
     lend: "{{name}} een boek lenen",
     delete: "{{name}} verwijderen",
     exists: "Er is al iemand die {{name}} heet",
-    renamePress: "{{name}}, naam wijzigen",
+    renamePress: "Naam van {{name}} wijzigen",
     nameEmpty: "Een naam mag niet leeg zijn.",
   },
   member: {

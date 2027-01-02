@@ -48,7 +48,7 @@ export function ImportGroups({
           {(id) => (
             <>
               <Rows id={id}>{problems.rows}</Rows>
-              <div>{problems.again}</div>
+              {problems.again && <div>{problems.again}</div>}
             </>
           )}
         </GroupSection>
