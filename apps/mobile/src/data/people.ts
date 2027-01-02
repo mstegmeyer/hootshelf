@@ -40,6 +40,25 @@ export const openLoans = (
           : 0,
     }));
 
+export type PersonLoans = {
+  person: { id: string; name: string };
+  loans: OpenLoan[];
+};
+
+/** The loans of each person, whoever is late the longest first. */
+export function byPerson(loans: readonly OpenLoan[]): PersonLoans[] {
+  const people = new Map<string, PersonLoans>();
+  for (const open of loans) {
+    const person = open.loan.contact;
+    const of = people.get(person.id) ?? { person, loans: [] };
+    of.loans.push(open);
+    people.set(person.id, of);
+  }
+  const latest = (of: PersonLoans) =>
+    Math.max(...of.loans.map(({ daysLate }) => daysLate));
+  return [...people.values()].sort((a, b) => latest(b) - latest(a));
+}
+
 /**
  * What came back from one person, or went back to them, without the loans in
  * `kept`: those still have their card, with "Undo".

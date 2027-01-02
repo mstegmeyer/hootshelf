@@ -34,6 +34,10 @@ async function openNeeds(page: Page) {
   await page.goto("/today");
   await bell(page).click();
 }
+const button = (scope: Locator, name: string) =>
+  scope.getByRole("button", { name, exact: true });
+const moreFor = (page: Page, title: string) =>
+  button(needs(page), `More for ${title}, lent to Lena`);
 const onStage = (page: Page, title: string) =>
   stage(page).getByRole("heading", { level: 1, name: title });
 
@@ -229,29 +233,33 @@ test("Today does not wait for statistics that fail", async ({ page }) => {
   await expect(onStage(page, "No book is open")).toBeVisible({ timeout: 3000 });
 });
 
-test("an overdue loan is given more time, and that is undone", async ({
-  page,
-}) => {
+test("an overdue loan is given more time in its sheet", async ({ page }) => {
   await stopClock(page, december);
   await setupAdmin(page);
   await lendOverdue(page, "Der Schwarm");
   await openNeeds(page);
+  await expect(needs(page)).toContainText("Lena still has Der Schwarm");
+  await expect(needs(page)).toContainText("15 days late");
 
-  const section = needs(page);
-  await expect(section).toContainText("Lena still has Der Schwarm");
-  await expect(section).toContainText("15 days late");
-  await section.getByRole("button", { name: /More time/ }).click();
+  await moreFor(page, "Der Schwarm").click();
+  const sheet = page.getByRole("dialog", { name: "Der Schwarm" });
+  await expect(sheet).toContainText("15 days late");
+  await button(sheet, "November 30, Back by").click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "One more week",
+    "One more month",
+    "Another day",
+    "Remove date",
+  ]);
   await page.getByRole("menuitem", { name: "One more week" }).click();
-  await expect(section).toContainText("Lena has more time");
-  await expect(section).toContainText("Der Schwarm is due back on December 22");
-  await section.getByRole("button", { name: /Undo/ }).click();
-  await expect(section).toContainText("Lena still has Der Schwarm");
+  await expect(button(sheet, "December 22, Back by")).toBeVisible();
+  await expect(sheet).toContainText("Lena has it");
 
-  await section.getByRole("button", { name: /More time/ }).click();
-  await page.getByRole("menuitem", { name: "One more week" }).click();
-  await page.reload();
-  await expect(goal(page)).toBeVisible();
+  // It was the last one, so the list behind the bell closes too.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(bell(page)).toHaveCount(0);
+  await expect(page.locator("body")).not.toBeFocused();
 });
 
 /** A change that the page hears of by itself ends its offer of an Undo. */
@@ -260,30 +268,6 @@ const loansRefreshed = (page: Page) =>
     (res) =>
       res.url().includes("/loans/lent") && res.request().method() === "GET",
   );
-
-test("Undo leaves a due day alone that was changed meanwhile", async ({
-  page,
-}) => {
-  await stopClock(page, december);
-  await setupAdmin(page);
-  const loan = await lendOverdue(page, "Der Schwarm");
-  await openNeeds(page);
-  await needs(page)
-    .getByRole("button", { name: /More time/ })
-    .click();
-  const refreshed = loansRefreshed(page);
-  await page.getByRole("menuitem", { name: "One more week" }).click();
-  await expect(needs(page)).toContainText("Lena has more time");
-  await refreshed;
-  await page.request.patch(`/api/v1/loans/${loan.id}`, {
-    data: { dueOn: "2027-03-01" },
-  });
-
-  await needs(page).getByRole("button", { name: /Undo/ }).click();
-  await expect(toasts(page)).toContainText("changed this loan meanwhile");
-  const lent = await page.request.get("/api/v1/loans/lent");
-  expect((await lent.json()).items[0].dueOn).toBe("2027-03-01");
-});
 
 test("Undo of a return leaves a return of another day alone", async ({
   page,
@@ -583,132 +567,20 @@ test("a book that comes back to the stage by itself takes no press at once", asy
   expect(finishes).toBe(0);
 });
 
-/** Holds back the changes of loans until `answer` is called. */
-async function holdLoanChanges(page: Page) {
-  const held = Promise.withResolvers<void>();
-  const sent: string[] = [];
-  await page.route("**/api/v1/loans/*", async (route) => {
-    if (route.request().method() === "PATCH") {
-      sent.push(route.request().postData() ?? "");
-      await held.promise;
-    }
-    await route.fallback();
-  });
-  return { sent, answer: () => held.resolve() };
-}
-
-test("one change of a loan at a time, and the focus stays in its row", async ({
-  page,
-}) => {
-  await stopClock(page, december);
-  await setupAdmin(page);
-  await lendOverdue(page, "Der Schwarm");
-  await openNeeds(page);
-  const section = needs(page);
-  const moreTime = section.getByRole("button", { name: /More time/ });
-
-  const first = await holdLoanChanges(page);
-  await moreTime.click();
-  await page.getByRole("menuitem", { name: "One more week" }).click();
-  await expect(moreTime).toHaveAttribute("aria-busy", "true");
-  await moreTime.click({ force: true });
-  await expect(page.getByRole("menuitem")).toHaveCount(0);
-  first.answer();
-  await expect(section).toContainText("Lena has more time");
-  expect(first.sent).toHaveLength(1);
-
-  await page.unrouteAll({ behavior: "wait" });
-  const second = await holdLoanChanges(page);
-  const undo = section.getByRole("button", { name: /Undo/ });
-  await undo.focus();
-  await page.keyboard.press("Enter");
-  await expect(undo).toHaveAttribute("aria-busy", "true");
-  await page.keyboard.press("Enter");
-  second.answer();
-  await expect(
-    section.getByRole("button", { name: /It's back/ }),
-  ).toBeFocused();
-  expect(second.sent).toHaveLength(1);
-  await expect(toasts(page)).not.toContainText("changed this loan");
-});
-
-test("a late loan gets a month more, or a day of one's own", async ({
-  page,
-}) => {
-  await stopClock(page, december);
-  await setupAdmin(page);
-  await lendOverdue(page, "Der Schwarm");
-  await openNeeds(page);
-  const section = needs(page);
-  const moreTime = section.getByRole("button", { name: /More time/ });
-  const undo = section.getByRole("button", { name: /Undo/ });
-  await moreTime.click();
-  await expect(page.getByRole("menuitem")).toHaveText([
-    "One more week",
-    "One more month",
-    "Pick a day",
-  ]);
-  await page.getByRole("menuitem", { name: "One more month" }).click();
-  await expect(section).toContainText("is due back on Jan 15, 2027");
-  await undo.click();
-
-  await moreTime.click();
-  await page.getByRole("menuitem", { name: "Pick a day" }).click();
-  const day = section.getByLabel("Back by");
-  await expect(day).toBeFocused();
-  // In the place of the button that opened it.
-  await expect(moreTime).toBeHidden();
-  await page.keyboard.press("Escape");
-  await expect(moreTime).toBeFocused();
-
-  await moreTime.click();
-  await page.getByRole("menuitem", { name: "Pick a day" }).click();
-  await day.fill("2026-11-01");
-  await page.keyboard.press("Enter");
-  await expect(section).toContainText("Choose a day from");
-  await day.fill("2027-03-05");
-  await page.keyboard.press("Enter");
-  await expect(section).toContainText("is due back on Mar 5, 2027");
-  await expect(undo).toBeFocused();
-});
-
 test("the focus goes beside a row whose offer ends", async ({ page }) => {
   await setupAdmin(page);
   await lendOverdue(page, "Der Schwarm");
   await openNeeds(page);
-  const section = needs(page);
-  await section.getByRole("button", { name: /More time/ }).click();
-  await page.getByRole("menuitem", { name: "One more week" }).click();
-  const undo = section.getByRole("button", { name: /Undo/ });
+  await needs(page)
+    .getByRole("button", { name: /It's back/ })
+    .click();
+  const undo = needs(page).getByRole("button", { name: /Undo/ });
   await undo.focus();
 
   await expect(undo).toHaveCount(0, { timeout: 10_000 });
   // The last one is done with.
   await expect(needs(page)).toHaveCount(0);
   await expect(page.locator("body")).not.toBeFocused();
-});
-
-test("Undo without a connection says why and keeps the offer", async ({
-  page,
-}) => {
-  await stopClock(page, december);
-  await setupAdmin(page);
-  await lendOverdue(page, "Der Schwarm");
-  await openNeeds(page);
-  await needs(page)
-    .getByRole("button", { name: /More time/ })
-    .click();
-  await page.getByRole("menuitem", { name: "One more week" }).click();
-  const undo = needs(page).getByRole("button", { name: /Undo/ });
-  await expect(undo).toBeVisible();
-
-  await page.context().setOffline(true);
-  await undo.click();
-  await expect(toasts(page).locator(".bg-danger")).toBeVisible();
-  await expect(undo).toBeVisible();
-  await page.context().setOffline(false);
-  await undo.click();
-  await expect(needs(page)).toContainText("Lena still has Der Schwarm");
 });
 
 test("a household where nothing happened has no bare headings", async ({
@@ -764,28 +636,6 @@ test("a failed fetch in the background leaves the page as it is", async ({
   await expect.poll(() => failures, { timeout: 20_000 }).toBeGreaterThan(3);
   await page.waitForTimeout(500);
   await expect(onStage(page, "Middlemarch")).toBeVisible();
-});
-
-test("two reminders to one person say which book each is about", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  const lena = await lendOverdue(page, "Der Schwarm");
-  const book = await createBook(page, { title: "Emma", copy: {} });
-  await lendCopy(
-    page,
-    book.copies[0]?.id ?? "",
-    { id: lena.contact.id },
-    "2026-10-02",
-    "2026-11-30",
-  );
-  await openNeeds(page);
-
-  for (const title of ["Der Schwarm", "Emma"]) {
-    await expect(
-      needs(page).getByRole("button", { name: `Remind Lena: ${title}` }),
-    ).toBeVisible();
-  }
 });
 
 test("a long title keeps clear of the other open books", async ({

@@ -27,7 +27,6 @@ export default {
   needs: {
     late_one: "{{count}} dag te laat",
     late_other: "{{count}} dagen te laat",
-    remind: "{{name}} herinneren",
     bell_one: "{{count}} ding wacht op je",
     bell_other: "{{count}} dingen wachten op je",
     changed:
@@ -38,12 +37,8 @@ export default {
     lentOn: "Uitgeleend op {{since}}, terug op {{due}}",
     borrowedOn: "Geleend op {{since}}, terug op {{due}}",
     moreTime: "Meer tijd",
-    hasMore: "{{name}} heeft meer tijd",
-    youHaveMore: "Je hebt meer tijd",
-    dueBack: "{{title}} moet op {{date}} terug zijn",
     oneWeek: "Een week langer",
     oneMonth: "Een maand langer",
-    notLater: "Kies een dag vanaf {{date}}.",
     activity_one: "{{count}} ding om te bekijken",
     activity_other: "{{count}} dingen om te bekijken",
   },

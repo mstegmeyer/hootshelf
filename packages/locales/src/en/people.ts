@@ -7,29 +7,22 @@ const people = {
     empty: "Every book is at home.",
     showAll: "Show all {{count}}",
   },
-  /**
-   * What somebody has, under their name. `1` is the book, `2` stands out. The
-   * dates are such as "October 18", or "Oct 18, 2026" in another year.
-   */
-  has: {
-    since: "Has <1>{{title}}</1> since {{date}}",
-    sinceToday: "Has <1>{{title}}</1> since today",
-    overdue_one:
-      "Has <1>{{title}}</1> since {{date}}, <2>overdue: due {{due}}, {{count}} day ago</2>",
-    overdue_other:
-      "Has <1>{{title}}</1> since {{date}}, <2>overdue: due {{due}}, {{count}} days ago</2>",
+  /** Beside a person's name: how many books are between us. */
+  counts: {
+    has_one: "has {{count}} book",
+    has_other: "has {{count}} books",
+    lentYou_one: "lent you {{count}} book",
+    lentYou_other: "lent you {{count}} books",
   },
-  /** What somebody has lent us, under their name. */
-  lentUs: {
-    since: "You have <1>{{title}}</1> of theirs since {{date}}",
-    sinceToday: "You have <1>{{title}}</1> of theirs since today",
-    overdue_one:
-      "You have <1>{{title}}</1> of theirs, <2>overdue: due {{due}}, {{count}} day ago</2>",
-    overdue_other:
-      "You have <1>{{title}}</1> of theirs, <2>overdue: due {{due}}, {{count}} days ago</2>",
+  /** The one line under a book's title in a person's card. */
+  card: {
+    sinceToday: "Since today",
+    late_one: "{{count}} day late",
+    late_other: "{{count}} days late",
+    itsPlace: "Its place is {{place}}",
+    noPlace: "It has no place yet",
+    hasItAgain: "{{name}} has it again",
   },
-  /** Under "Undo" of a book that has just come back. */
-  itsPlace: "Its place is {{place}}",
   home: {
     title: "Household",
     invite: "Invite someone",

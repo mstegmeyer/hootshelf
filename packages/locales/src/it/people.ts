@@ -11,23 +11,20 @@ export default {
     empty: "Tutti i libri sono a casa.",
     showAll: "Mostra tutto ({{count}})",
   },
-  has: {
-    since: "Ha <1>{{title}}</1> dal giorno {{date}}",
-    sinceToday: "Ha <1>{{title}}</1> da oggi",
-    overdue_one:
-      "Ha <1>{{title}}</1> dal giorno {{date}}, <2>in ritardo: scadeva il giorno {{due}}, {{count}} giorno fa</2>",
-    overdue_other:
-      "Ha <1>{{title}}</1> dal giorno {{date}}, <2>in ritardo: scadeva il giorno {{due}}, {{count}} giorni fa</2>",
+  counts: {
+    has_one: "ha {{count}} libro",
+    has_other: "ha {{count}} libri",
+    lentYou_one: "ti ha prestato {{count}} libro",
+    lentYou_other: "ti ha prestato {{count}} libri",
   },
-  lentUs: {
-    since: "Ti ha prestato <1>{{title}}</1> il giorno {{date}}",
-    sinceToday: "Ti ha prestato <1>{{title}}</1> oggi",
-    overdue_one:
-      "Ti ha prestato <1>{{title}}</1>, <2>in ritardo: scadeva il giorno {{due}}, {{count}} giorno fa</2>",
-    overdue_other:
-      "Ti ha prestato <1>{{title}}</1>, <2>in ritardo: scadeva il giorno {{due}}, {{count}} giorni fa</2>",
+  card: {
+    sinceToday: "Da oggi",
+    late_one: "{{count}} giorno di ritardo",
+    late_other: "{{count}} giorni di ritardo",
+    itsPlace: "Il suo posto: {{place}}",
+    noPlace: "Non ha ancora un posto",
+    hasItAgain: "{{name}} lo ha di nuovo",
   },
-  itsPlace: "Il suo posto: {{place}}",
   home: {
     title: "Casa",
     invite: "Invita qualcuno",

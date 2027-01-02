@@ -1,7 +1,12 @@
 import { StyleSheet, View } from "react-native";
 import { useColors } from "../../use-colors.ts";
 
-const rotation = { left: "135deg", right: "-45deg", down: "45deg" } as const;
+const rotation = {
+  left: "135deg",
+  right: "-45deg",
+  down: "45deg",
+  up: "-135deg",
+} as const;
 
 /** A drawn arrowhead, since the app carries no icon set. */
 export function Chevron({

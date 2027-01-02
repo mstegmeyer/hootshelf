@@ -18,7 +18,7 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
 import { showShelfAt } from "../library/library-view.ts";
-import { openLoanField } from "../loans/loan-details.tsx";
+import { openLoan } from "../loans/loan-sheet.tsx";
 import { ReturnButton } from "../loans/return-button.tsx";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { showActionMenu } from "../shell/action-menu";
@@ -108,7 +108,6 @@ export function CopyRow({
       })),
     });
   const whyDimmed = () => {
-    if (lentLoan) return undefined;
     if (!reachable) return t("sync:needsServer");
     return stays ? t("ebook.staysMeanwhile") : undefined;
   };
@@ -117,38 +116,25 @@ export function CopyRow({
       title: name,
       message: whyDimmed(),
       cancel: t("common:form.cancel"),
-      actions: lentLoan
-        ? [
-            {
-              label: t("loans:menu.returnedOn"),
-              onPress: () => {
-                openLoanField("person", lentLoan.id, "returned");
-                router.push({
-                  pathname: "/people/contacts/[id]",
-                  params: { id: lentLoan.contact.id },
-                });
+      actions: [
+        ...(copy.location
+          ? [
+              {
+                label: t("house.showShelf"),
+                onPress: () => {
+                  if (copy.location) showShelfAt(copy.location.id);
+                  openLibrary();
+                },
               },
-            },
-          ]
-        : [
-            ...(copy.location
-              ? [
-                  {
-                    label: t("house.showShelf"),
-                    onPress: () => {
-                      if (copy.location) showShelfAt(copy.location.id);
-                      openLibrary();
-                    },
-                  },
-                ]
-              : []),
-            {
-              label: t("copies.remove"),
-              destructive: true,
-              disabled: !reachable || stays,
-              onPress: () => removeCopy(copy.id),
-            },
-          ],
+            ]
+          : []),
+        {
+          label: t("copies.remove"),
+          destructive: true,
+          disabled: !reachable || stays,
+          onPress: () => removeCopy(copy.id),
+        },
+      ],
     });
 
   return (
@@ -251,7 +237,9 @@ export function CopyRow({
           <MoreButton
             label={t("contents.more", { name })}
             disabled={isBookHeld}
-            onPress={openMenu}
+            onPress={() =>
+              lentLoan ? openLoan(lentLoan.id, "book") : openMenu()
+            }
           />
         </View>
       </View>

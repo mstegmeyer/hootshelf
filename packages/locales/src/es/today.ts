@@ -27,7 +27,6 @@ export default {
   needs: {
     late_one: "{{count}} día de retraso",
     late_other: "{{count}} días de retraso",
-    remind: "Recordárselo a {{name}}",
     bell_one: "{{count}} cosa te espera",
     bell_other: "{{count}} cosas te esperan",
     changed:
@@ -38,12 +37,8 @@ export default {
     lentOn: "Prestado el {{since}}, vence el {{due}}",
     borrowedOn: "Tomado prestado el {{since}}, vence el {{due}}",
     moreTime: "Más tiempo",
-    hasMore: "{{name}} tiene más tiempo",
-    youHaveMore: "Tienes más tiempo",
-    dueBack: "{{title}} debe volver el {{date}}",
     oneWeek: "Una semana más",
     oneMonth: "Un mes más",
-    notLater: "Elige un día a partir del {{date}}.",
     activity_one: "{{count}} cosa que revisar",
     activity_other: "{{count}} cosas que revisar",
   },

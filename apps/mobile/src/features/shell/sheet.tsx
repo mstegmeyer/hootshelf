@@ -48,7 +48,7 @@ export function SheetContent({
   inSight,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   children: ReactNode;
   footer: ReactNode;
   /** The title's colour over a ground that is not the app's, as the reader's. */

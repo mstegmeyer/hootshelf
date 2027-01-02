@@ -4,13 +4,8 @@ import { useTranslation } from "react-i18next";
 import { HeldRow } from "../../components/ui/held-row";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
-import {
-  LoanChips,
-  LoanField,
-  LoanMenu,
-  useLoanDetails,
-} from "../loans/loan-details";
 import { heldLoan } from "../loans/loan-dialogs";
+import { LoanLine, LoanMore, type OpenLoan } from "../loans/loan-sheet";
 import type { Loan } from "../loans/queries";
 import { whichCopy } from "./by-person";
 import { personPage } from "./links";
@@ -46,12 +41,14 @@ export function ReturnedRow({
   loan,
   among,
   showPerson,
+  onOpen,
 }: {
   loan: Loan;
   /** The loans of the list, to tell two of one book and person apart. */
   among: readonly Loan[];
   /** Where the list is not about one person. */
   showPerson?: boolean;
+  onOpen: OpenLoan;
 }) {
   const { t } = useTranslation(["loans", "books"]);
   const period = useLoanPeriod();
@@ -71,10 +68,6 @@ export function ReturnedRow({
     (twins.some((other) => period(other) !== period(loan))
       ? period(loan)
       : undefined);
-  const details = useLoanDetails(
-    loan,
-    which ? `${book.title} (${which})` : book.title,
-  );
   return (
     <HeldRow
       held={heldLoan(loan)}
@@ -112,12 +105,13 @@ export function ReturnedRow({
             {period(loan)} ·{" "}
             {days === 0 ? t("sameDay") : t("days", { count: days })}
           </p>
-          <LoanChips details={details} />
+          <LoanLine loan={loan} />
         </div>
-        <LoanMenu details={details} />
-      </div>
-      <div className="pt-2 empty:hidden">
-        <LoanField details={details} />
+        <LoanMore
+          loan={loan}
+          name={which ? `${book.title} (${which})` : book.title}
+          onOpen={onOpen}
+        />
       </div>
     </HeldRow>
   );

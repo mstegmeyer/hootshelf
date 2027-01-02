@@ -17,6 +17,7 @@ import { useColors } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { cancelDownload } from "../downloads/files.ts";
 import { useFileDownload } from "../downloads/open-buttons.tsx";
+import { openLoan } from "../loans/loan-sheet.tsx";
 import { useReturnLoan } from "../loans/return-button.tsx";
 import { useIsListening } from "../player/open-audiobook.ts";
 import type { BookStatus } from "../reading/book-reading.tsx";
@@ -163,12 +164,7 @@ export function HeadButtons({
           <HeadButton
             label={t("today:needs.moreTime")}
             room={room}
-            onPress={() =>
-              router.push({
-                pathname: "/more-time",
-                params: { loanId: due.id, from: "book" },
-              })
-            }
+            onPress={() => openLoan(due.id, "book", "due")}
           />
         )}
       </View>

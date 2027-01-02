@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 import {
   type HostInstance,
   Pressable,
-  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -20,19 +19,13 @@ import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { sectionTitleStyle } from "../books/section.tsx";
-import {
-  LoanDetails,
-  LoanNote,
-  useFirstOpenLoan,
-  useOpenLoanField,
-} from "../loans/loan-details.tsx";
-import { heldLoan, useLoanMenu } from "../loans/loan-menu.ts";
+import { heldLoan } from "../loans/delete-loan.ts";
+import { openLoan } from "../loans/loan-sheet.tsx";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
-import { useCoveredHeight } from "../shell/above-keyboard.ts";
 import { useCard } from "../shell/card.ts";
-import { FactColumn } from "../shell/fact-line.tsx";
+import { Chevron } from "../shell/chevron.tsx";
 import {
   Field,
   PrimaryButton,
@@ -41,15 +34,12 @@ import {
 } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { readableColumn } from "../shell/layout.ts";
-import { MoreButton } from "../shell/more-button.tsx";
-import { openFromPage } from "../shell/open-from-page.ts";
 import { RefusalText } from "../shell/sheet.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { useHeld } from "../sync/held.ts";
 import { refresh, refreshCopy, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
-import { putFirst } from "./held-order.ts";
-import { LoanCard } from "./loan-card.tsx";
+import { LoansByPerson } from "./loans-by-person.tsx";
 import { useKeptLoans, useOpenLoans } from "./open-loans.ts";
 
 /** One person: what they have now, what came back, and their name. */
@@ -71,10 +61,7 @@ function Person({ person }: { person: ContactItem }) {
   const sectionTitle = useThemed(sectionTitleStyle);
   const { t } = useTranslation(["phone-people", "loans", "contacts", "common"]);
   const { id, name } = person;
-  const cards = putFirst(
-    useOpenLoans("person", id),
-    useFirstOpenLoan("person"),
-  );
+  const cards = useOpenLoans("person", id);
   const kept = useKeptLoans("person").ids;
   const returned = useLocalData((db) => returnedBeside(db, id, kept));
   const waiting = useWaitingIds().loans;
@@ -83,9 +70,6 @@ function Person({ person }: { person: ContactItem }) {
   const { hold } = useHeld();
   const { inset, scroll } = usePageEnd();
   const [isRenaming, setIsRenaming] = useState(false);
-  // For the note of a loan.
-  const list = useRef<ScrollViewInstance>(null);
-  const covered = useCoveredHeight(list);
 
   const remove = () => {
     hold({
@@ -128,12 +112,6 @@ function Person({ person }: { person: ContactItem }) {
         )}
       </Toolbar>
       <FlashList
-        ref={(flash) => {
-          list.current = (flash?.getNativeScrollRef() ??
-            null) as ScrollViewInstance | null;
-        }}
-        style={{ marginBottom: covered }}
-        automaticallyAdjustKeyboardInsets
         {...scroll}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
@@ -153,15 +131,10 @@ function Person({ person }: { person: ContactItem }) {
             {isRenaming && (
               <Rename person={person} onDone={() => setIsRenaming(false)} />
             )}
-            {cards.map(({ loan, daysLate }) => (
-              <LoanCard
-                key={loan.id}
-                loan={loan}
-                daysLate={daysLate}
-                box="person"
-                waiting={waiting.has(loan.id)}
-              />
-            ))}
+            <LoansByPerson
+              people={cards.length > 0 ? [{ person, loans: cards }] : []}
+              box="person"
+            />
             {returned.length > 0 && (
               <Text
                 accessibilityRole="header"
@@ -254,9 +227,7 @@ function Returned({ loan, waiting }: { loan: LoanItem; waiting: boolean }) {
   const card = useCard();
   const { t } = useTranslation(["loans", "sync"]);
   const format = useFormat();
-  const openMenu = useLoanMenu();
-  const open = useOpenLoanField("person", loan.id);
-  const title = useRef<HostInstance>(null);
+  const book = useRef<HostInstance>(null);
   const endedOn = loan.endedOn ?? loan.startedOn;
   const lines = [
     loan.direction === "lent"
@@ -268,6 +239,7 @@ function Returned({ loan, waiting }: { loan: LoanItem; waiting: boolean }) {
           start: format.day(loan.startedOn),
           end: format.day(endedOn),
         })} · ${t("days", { count: daysBetween(loan.startedOn, endedOn) })}`,
+    loan.note,
   ].filter((line) => line !== null);
 
   return (
@@ -275,68 +247,47 @@ function Returned({ loan, waiting }: { loan: LoanItem; waiting: boolean }) {
       <HeldRow
         held={heldLoan(loan)}
         label={t("deleted", { title: loan.book.title })}
-        nameRef={title}
+        nameRef={book}
         slimStyle={styles.row}
       >
-        <View style={card}>
-          <View style={styles.row}>
-            <Pressable
-              ref={title}
-              accessibilityRole="button"
-              accessibilityLabel={[
-                loan.book.title,
-                ...lines,
-                waiting && t("sync:waitingMark"),
-              ]
-                .filter(Boolean)
-                .join(", ")}
-              onPress={() => openFromPage("people", loan.book.id)}
-              style={({ pressed }) => [styles.book, pressed && styles.pressed]}
-            >
-              <BookCover
-                id={loan.book.id}
-                title={loan.book.title}
-                authors={loan.book.authors}
-                thumbnailUrl={loan.book.thumbnailUrl}
-                size="spine"
-                width={besideCover.width}
-              />
-              <View style={styles.text}>
-                <Text style={styles.title} numberOfLines={2}>
-                  {loan.book.title}
-                </Text>
-                {lines.map((line) => (
-                  <Text key={line} style={styles.note}>
-                    {line}
-                  </Text>
-                ))}
-                {waiting && <WaitingMark />}
-              </View>
-            </Pressable>
-            <MoreButton
-              label={t("menu.label", { title: loan.book.title })}
-              onPress={() => openMenu(loan, "person")}
-            />
+        <Pressable
+          ref={book}
+          accessibilityRole="button"
+          accessibilityLabel={[
+            loan.book.title,
+            ...lines,
+            waiting && t("sync:waitingMark"),
+          ]
+            .filter(Boolean)
+            .join(", ")}
+          onPress={() => openLoan(loan.id, "person")}
+          style={({ pressed }) => [card, styles.row, pressed && styles.pressed]}
+        >
+          <BookCover
+            id={loan.book.id}
+            title={loan.book.title}
+            authors={loan.book.authors}
+            thumbnailUrl={loan.book.thumbnailUrl}
+            size="spine"
+            width={36}
+          />
+          <View style={styles.text}>
+            <Text style={styles.title} numberOfLines={2}>
+              {loan.book.title}
+            </Text>
+            {lines.map((line) => (
+              <Text key={line} style={styles.note}>
+                {line}
+              </Text>
+            ))}
+            {waiting && <WaitingMark />}
           </View>
-          {(loan.note !== null || open !== null) && (
-            <View style={styles.unfolded}>
-              <FactColumn.Provider value={besideCover}>
-                {(loan.note !== null || open === "note") && (
-                  <LoanNote loan={loan} box="person" />
-                )}
-              </FactColumn.Provider>
-              {open !== "note" && (
-                <LoanDetails loan={loan} box="person" open={open} />
-              )}
-            </View>
-          )}
-        </View>
+          <Chevron direction="right" />
+        </Pressable>
       </HeldRow>
     </View>
   );
 }
-
-const besideCover = { width: 36, gap: 12 };
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
@@ -356,17 +307,9 @@ const themedStyles = themed((colors) =>
     row: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
-      paddingLeft: 14,
-      paddingRight: 4,
+      gap: 12,
+      paddingHorizontal: 14,
       paddingVertical: 8,
-    },
-    unfolded: { paddingHorizontal: 14, paddingBottom: 8, gap: 8 },
-    book: {
-      flex: 1,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: besideCover.gap,
     },
     pressed: { opacity: 0.7 },
     text: { flex: 1, gap: 2 },

@@ -14,7 +14,7 @@ Older versions are described on the
 - **Four places** in place of the old menu and tabs: Today, Library, Journal and People. Old bookmarks still lead there.
 - **Today** is the new start page: the book you are reading, your goal and the household. A bell shows up only while something needs you, such as a book that is late.
 - **Journal**, in place of Statistics: your year as a shelf of the books you finished, as print, e-book or audiobook, with your lists, goals and figures.
-- **People**, in place of Loans: who has which book, and a page for everyone at home and everyone you lend to.
+- **People**, in place of Loans: who has which book, and a page for everyone at home and everyone you lend to. Open a loan to see and change all of it. The reminder text to copy is gone.
 - **Lending** is one face, and a day only if you want one. One press says that a book is back. Both can be undone.
 - **Find or add** is one field for everything (⌘K or Ctrl K on the web): it finds your books and people, and adds new books on a short card.
 - **Many new books:** scan one after the other in the phone apps and put the whole pile on a shelf, or switch on "Keep adding" on the web.

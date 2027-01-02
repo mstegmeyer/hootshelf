@@ -19,15 +19,11 @@ export function useNeeds() {
   const isListed = (loan: Loan) =>
     !has(heldBook(loan.book.id)) && !has(`contact:${loan.contact.id}`);
   const isThere = (loan: Loan) => !has(heldLoan(loan)) && isListed(loan);
-  const all =
-    lent.data && borrowed.data
-      ? [...lent.data, ...borrowed.data].filter(isThere)
-      : undefined;
   const rows = [lent, borrowed].flatMap((list) =>
     (list.data ?? [])
       .filter((loan) => isOverdue(loan, today) && isListed(loan))
       .sort((a, b) => (a.dueOn ?? "").localeCompare(b.dueOn ?? "")),
   );
   const count = rows.filter(isThere).length;
-  return { rows, all, count };
+  return { rows, count };
 }

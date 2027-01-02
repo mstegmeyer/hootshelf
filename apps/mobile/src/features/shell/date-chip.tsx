@@ -9,7 +9,6 @@ import { useColors } from "../../use-colors.ts";
 import { useToday } from "../../use-today.ts";
 import { showActionMenu } from "./action-menu";
 import { Calendar } from "./calendar.tsx";
-import { FactLine } from "./fact-line.tsx";
 
 /**
  * A pill that says a day (`label`). A press offers today, yesterday, another
@@ -24,10 +23,6 @@ export function DateChip({
   unknown = false,
   disabled = false,
   save,
-  onOpenChange,
-  days: offered,
-  asLine = false,
-  about,
   colors: given,
 }: {
   value: string | null;
@@ -38,14 +33,6 @@ export function DateChip({
   /** What is saved on the server only, dimmed while that is out of reach. */
   disabled?: boolean;
   save: (day: string | null) => RefusalCode | null | Promise<void>;
-  /** Told when the calendar of iOS unfolds and closes; Android has a dialog. */
-  onOpenChange?: (isOpen: boolean) => void;
-  /** The days to pick from at once, in place of today and yesterday. */
-  days?: { label: string; day: string }[];
-  /** A `FactLine` in place of the pill, where a card has buttons of its own. */
-  asLine?: boolean;
-  /** What the day is of, for a screen reader where there are several. */
-  about?: string;
   /** For a chip on a ground that is not the app's, such as a book's room. */
   colors?: Colors;
 }) {
@@ -66,26 +53,21 @@ export function DateChip({
     maximumDate: max ? fromIsoDate(max) : undefined,
     onValueChange: (_: unknown, date: Date) => {
       save(toIsoDate(date));
-      // Saved first: whoever hears that it closed has the day by then.
-      if (process.env.EXPO_OS !== "android") show(false);
+      if (process.env.EXPO_OS !== "android") setOpen(false);
     },
-  };
-  const show = (open: boolean) => {
-    setOpen(open);
-    onOpenChange?.(open);
   };
   const chooseAnother = () => {
     if (process.env.EXPO_OS === "android") DateTimePickerAndroid.open(picker);
-    else show(true);
+    else setOpen(true);
   };
   const choose = (day: string | null) => {
     save(day);
-    if (isOpen) show(false);
+    setOpen(false);
   };
 
   const press = () => {
-    if (isOpen) return show(false);
-    const days = offered ?? [
+    if (isOpen) return setOpen(false);
+    const days = [
       { label: t("dayMenu.today"), day: today },
       { label: t("dayMenu.yesterday"), day: toIsoDate(dayBefore) },
     ];
@@ -112,23 +94,19 @@ export function DateChip({
 
   return (
     // The calendar needs a whole line, also where the chip stands beside others.
-    <View style={[styles.box, isOpen && styles.open, asLine && styles.atStart]}>
+    <View style={[styles.box, isOpen && styles.open]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={about && `${label}, ${about}`}
         accessibilityState={{ expanded: isOpen, disabled }}
         disabled={disabled}
         onPress={press}
         style={({ pressed }) => [
-          !asLine && [styles.chip, { borderColor: colors.control }],
+          styles.chip,
+          { borderColor: colors.control },
           (pressed || disabled) && styles.pressed,
         ]}
       >
-        {asLine ? (
-          <FactLine symbol="calendar" text={label} opens />
-        ) : (
-          <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
-        )}
+        <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
       </Pressable>
       {isOpen && <Calendar {...picker} isOnRoom={given !== undefined} />}
     </View>
@@ -138,7 +116,6 @@ export function DateChip({
 const styles = StyleSheet.create({
   box: { alignSelf: "stretch", alignItems: "center", gap: 8 },
   open: { width: "100%" },
-  atStart: { alignItems: "flex-start" },
   chip: {
     minHeight: 44,
     justifyContent: "center",

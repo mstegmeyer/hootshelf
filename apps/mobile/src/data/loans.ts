@@ -43,8 +43,8 @@ const overdueRank = (today = "") =>
 
 /**
  * Active lent or borrowed loans, or finished loans of both directions, most
- * recently returned first; `copyId`, `bookId` and `contactId` keep the loans
- * of one copy, book or person. With `today`, active loans that are overdue
+ * recently returned first; `loanId`, `copyId`, `bookId` and `contactId` keep
+ * that loan or those of one copy, book or person. With `today`, active loans that are overdue
  * come first, the longest overdue first, and the others follow newest first.
  * The loans in `kept` stay where they were before they were returned.
  */
@@ -52,6 +52,7 @@ export function listLoans(
   db: LocalDb,
   list: LoanList,
   query: {
+    loanId?: string;
     copyId?: string;
     bookId?: string;
     contactId?: string;
@@ -95,6 +96,7 @@ export function listLoans(
     .where(
       and(
         inList(list, query.kept ?? []),
+        query.loanId ? eq(loan.id, query.loanId) : undefined,
         query.copyId ? eq(loan.copyId, query.copyId) : undefined,
         query.bookId ? eq(loan.bookId, query.bookId) : undefined,
         query.contactId ? eq(loan.contactId, query.contactId) : undefined,
@@ -127,6 +129,12 @@ export function listLoans(
   }));
   return { items, total: items.length };
 }
+
+/** A loan, open or returned, or undefined once it is deleted. */
+export const findLoan = (db: LocalDb, loanId: string): LoanItem | undefined =>
+  (["lent", "borrowed", "returned"] as const)
+    .flatMap((list) => listLoans(db, list, { loanId }).items)
+    .at(0);
 
 /** The lent books that were due back before `today`. */
 export const lateBookIds = (db: LocalDb, today: string): Set<string> =>

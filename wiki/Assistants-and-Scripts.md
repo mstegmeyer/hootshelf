@@ -119,7 +119,7 @@ use the web app there.
 Check what an assistant did, and correct it in the web app:
 
 - **A book added by mistake:** on its page, **Remove from library** in the "…"
-  menu. For a borrowed book, use **Delete this entry** in the "…" menu of the
+  menu. For a borrowed book, use **Delete this entry** behind the "…" of the
   loan instead, and for one that
   is only on your reading list, **Clear status** (below). If it was also added as
   being read, **Clear status** too.
@@ -136,8 +136,8 @@ Check what an assistant did, and correct it in the web app:
   it and delete it beside its name.
 - **A wrong cover:** the pencil on the cover. The picture that was there before is
   gone.
-- **A loan:** on **People**, change the due day and the note in its row; the
-  "…" menu has the rest, with **Delete this entry**. For a return recorded by
+- **A loan:** on **People**, the "…" in its row opens all of it, to change or
+  with **Delete this entry**. For a return recorded by
   mistake, delete it under **Everything that came back** and record the loan
   again. A borrowed book may leave Hootshelf with its loan; add it again with
   **Add a book you borrowed**.

@@ -5,16 +5,6 @@ export default {
   addBorrowed: "Añadir un libro que te han prestado",
   addPerson: "Añadir a alguien",
   nothingAway: "No hay nada prestado, y nada de aquí es de otra persona.",
-  card: {
-    has: "{{name}} tiene {{title}}",
-    youHave: "{{name}} te ha prestado {{title}}",
-    late_one: "{{count}} día de retraso",
-    late_other: "{{count}} días de retraso",
-    isBack: "{{title}} está de vuelta",
-    itsPlace: "Su sitio: {{place}}",
-    noPlace: "Todavía no tiene sitio",
-    hasItAgain: "{{name}} lo tiene otra vez",
-  },
   before: {
     title: "Personas a las que ya prestaste algo",
     last: "la última vez en {{month}}",

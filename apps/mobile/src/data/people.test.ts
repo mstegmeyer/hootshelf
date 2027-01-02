@@ -1,8 +1,9 @@
 import { createTestApp } from "@hootshelf/server/test";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, test } from "vitest";
-import { listLoans } from "./loans.ts";
+import { findLoan, listLoans } from "./loans.ts";
 import {
+  byPerson,
   findPerson,
   houseFaces,
   memberReading,
@@ -283,4 +284,40 @@ test("the history of a book is who had it, the latest first", async () => {
       ({ contact, endedOn }) => [contact.name, endedOn],
     ),
   ).toEqual([["Lena", "2026-11-20"]]);
+});
+
+test("open loans stand under their person, the longest late first", async () => {
+  const { db } = await copyOfLibrary();
+  const [lena] = openLoans(db, "2026-12-28");
+  const people = byPerson([
+    {
+      loan: { ...lena?.loan, contact: { id: "j", name: "Jonas" } },
+      daysLate: 0,
+    },
+    { loan: { ...lena?.loan, contact: { id: "t", name: "Tom" } }, daysLate: 2 },
+    {
+      loan: { ...lena?.loan, contact: { id: "j", name: "Jonas" } },
+      daysLate: 6,
+    },
+  ] as Parameters<typeof byPerson>[0]);
+
+  expect(
+    people.map(({ person, loans }) => [
+      person.name,
+      loans.map(({ daysLate }) => daysLate),
+    ]),
+  ).toEqual([
+    ["Jonas", [0, 6]],
+    ["Tom", [2]],
+  ]);
+});
+
+test("a loan is found by its id, open and returned", async () => {
+  const { db } = await copyOfLibrary();
+  for (const list of ["lent", "borrowed", "returned"] as const) {
+    const [item] = listLoans(db, list).items;
+    expect(item).toBeDefined();
+    expect(findLoan(db, item?.id ?? "")).toEqual(item);
+  }
+  expect(findLoan(db, "gone")).toBeUndefined();
 });

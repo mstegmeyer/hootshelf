@@ -24,7 +24,6 @@ const today = {
   needs: {
     late_one: "{{count}} day late",
     late_other: "{{count}} days late",
-    remind: "Remind {{name}}",
     bell_one: "{{count}} thing needs you",
     bell_other: "{{count}} things need you",
     changed:
@@ -35,12 +34,8 @@ const today = {
     lentOn: "Lent on {{since}}, due {{due}}",
     borrowedOn: "Borrowed on {{since}}, due {{due}}",
     moreTime: "More time",
-    hasMore: "{{name}} has more time",
-    youHaveMore: "You have more time",
-    dueBack: "{{title}} is due back on {{date}}",
     oneWeek: "One more week",
     oneMonth: "One more month",
-    notLater: "Choose a day from {{date}} on.",
     activity_one: "{{count}} thing to look at",
     activity_other: "{{count}} things to look at",
   },

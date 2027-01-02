@@ -9,23 +9,20 @@ export default {
     empty: "Alle boeken zijn thuis.",
     showAll: "Alle {{count}} tonen",
   },
-  has: {
-    since: "Heeft <1>{{title}}</1> sinds {{date}}",
-    sinceToday: "Heeft <1>{{title}}</1> sinds vandaag",
-    overdue_one:
-      "Heeft <1>{{title}}</1> sinds {{date}}, <2>te laat: moest terug op {{due}}, {{count}} dag geleden</2>",
-    overdue_other:
-      "Heeft <1>{{title}}</1> sinds {{date}}, <2>te laat: moest terug op {{due}}, {{count}} dagen geleden</2>",
+  counts: {
+    has_one: "heeft {{count}} boek",
+    has_other: "heeft {{count}} boeken",
+    lentYou_one: "heeft {{count}} boek aan je uitgeleend",
+    lentYou_other: "heeft {{count}} boeken aan je uitgeleend",
   },
-  lentUs: {
-    since: "Heeft <1>{{title}}</1> op {{date}} aan je uitgeleend",
-    sinceToday: "Heeft <1>{{title}}</1> vandaag aan je uitgeleend",
-    overdue_one:
-      "Heeft <1>{{title}}</1> aan je uitgeleend, <2>te laat: moest terug op {{due}}, {{count}} dag geleden</2>",
-    overdue_other:
-      "Heeft <1>{{title}}</1> aan je uitgeleend, <2>te laat: moest terug op {{due}}, {{count}} dagen geleden</2>",
+  card: {
+    sinceToday: "Sinds vandaag",
+    late_one: "{{count}} dag te laat",
+    late_other: "{{count}} dagen te laat",
+    itsPlace: "Hoort hier: {{place}}",
+    noPlace: "Heeft nog geen plek",
+    hasItAgain: "{{name}} heeft het weer",
   },
-  itsPlace: "Zijn plek: {{place}}",
   home: {
     title: "Huishouden",
     invite: "Iemand uitnodigen",
