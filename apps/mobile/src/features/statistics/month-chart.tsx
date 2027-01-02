@@ -13,6 +13,9 @@ import Animated, {
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 
+/** Room for "100 Std.", the longest label in any language. */
+const axisLabelWidth = 50;
+
 /** A round axis maximum whose half, the middle grid line, is whole too. */
 function axisTop(max: number) {
   for (let scale = 1; ; scale *= 10) {
@@ -59,7 +62,7 @@ export function MonthChart({
   const max = Math.max(...values);
   const top = axisTop(max);
   const highest = values.indexOf(max);
-  const axisWidth = 40 * textScale + 8;
+  const axisWidth = axisLabelWidth * textScale + 8;
 
   return (
     <View style={[styles.chart, { paddingTop: 24 * textScale + 4 }]}>
